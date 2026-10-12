@@ -1,0 +1,76 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Gcs.Transport.Mqtt;
+using Gcs.Transport.Serial;
+
+namespace Gcs.Transport.Settings;
+
+/// <summary>
+/// Root of appsettings.json: everything the app remembers between runs.
+/// Lives next to the transport options because that is what needs persisting
+/// (broker, credentials, serial port); the WPF layer only reads/writes it.
+/// </summary>
+public sealed record AppSettings
+{
+    /// <summary>Team id used for the MQTT topic, the CSV file names and the SIMP commands.</summary>
+    public int TeamId { get; init; } = 2722;
+
+    /// <summary>Cosmetic team label shown in the UI; not used in file names or topics.</summary>
+    public string TeamName { get; init; } = string.Empty;
+
+    public SerialPortOptions Serial { get; init; } = new();
+
+    public MqttOptions Mqtt { get; init; } = new();
+
+    /// <summary>
+    /// Single source of truth for the team id: forces <see cref="MqttOptions.TeamId"/> to
+    /// match <see cref="TeamId"/> so the topic can never drift from the rest of the app.
+    /// </summary>
+    [JsonIgnore]
+    public MqttOptions EffectiveMqtt
+        => Mqtt.TeamId == TeamId ? Mqtt : Mqtt with { TeamId = TeamId };
+
+    /// <summary>Auto-derived MQTT topic: teams/{TeamId}.</summary>
+    [JsonIgnore]
+    public string MqttTopic => $"teams/{TeamId}";
+
+    /// <summary>Clamps values the UI may have left in a bad state. Never throws.</summary>
+    public AppSettings Normalized()
+    {
+        var teamId = TeamId > 0 ? TeamId : 2722;
+        var mqtt = Mqtt.TeamId == teamId ? Mqtt : Mqtt with { TeamId = teamId };
+        mqtt = mqtt with
+        {
+            Port = mqtt.Port is > 0 and <= 65535 ? mqtt.Port : 1883,
+            Host = string.IsNullOrWhiteSpace(mqtt.Host) ? "broker.hivemq.com" : mqtt.Host.Trim(),
+        };
+        var serial = Serial with
+        {
+            BaudRate = SerialPortOptions.StandardBaudRates.Contains(Serial.BaudRate)
+                ? Serial.BaudRate
+                : 115200,
+            PortName = Serial.PortName.Trim(),
+        };
+        return this with
+        {
+            TeamId = teamId,
+            TeamName = TeamName.Trim(),
+            Mqtt = mqtt,
+            Serial = serial,
+        };
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
+
+    public static AppSettings FromJson(string json)
+        => JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)?.Normalized() ?? new AppSettings();
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+}

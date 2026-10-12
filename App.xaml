@@ -1,0 +1,14 @@
+﻿<Application x:Class="Omega_Ground_Control_Station.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Omega_Ground_Control_Station"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- OmegaOS light tokens (colors, fonts, radii, shadows) + control styles -->
+                <ResourceDictionary Source="Themes/OmegaTheme.Light.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

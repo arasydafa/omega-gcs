@@ -1,0 +1,235 @@
+<UserControl x:Class="Omega_Ground_Control_Station.Views.MapView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gmap="clr-namespace:GMap.NET.WindowsPresentation;assembly=GMap.NET.WindowsPresentation">
+
+    <!--
+        Map tab - layout mirrors the legacy MapTab/MapPanel (Form1.Designer.cs L2032-2288):
+        three layer buttons stacked left of the map, the GCS status / coordinates / distance
+        strip under it, and the zoom slider across the bottom. All behaviour lives in
+        Services/GMapHost.cs (map chrome) and ViewModels/MapViewModel.cs (data).
+    -->
+    <UserControl.Resources>
+
+        <!-- Omega slider: hairline track, navy fill up to the thumb, round thumb. -->
+        <Style x:Key="Slider.MapZoom" TargetType="Slider">
+            <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Focusable" Value="True" />
+            <Setter Property="IsMoveToPointEnabled" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent" Margin="0,11">
+                            <Border Height="6" CornerRadius="3"
+                                    Background="{TemplateBinding Background}"
+                                    VerticalAlignment="Center" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}"
+                                                  Focusable="False"
+                                                  BorderThickness="0"
+                                                  Background="Transparent">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="6" CornerRadius="3"
+                                                        Background="{StaticResource Brush.Navy}" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}"
+                                                  Focusable="False"
+                                                  BorderThickness="0"
+                                                  Background="Transparent" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Width="18" Height="18"
+                                                         Fill="{StaticResource Brush.Navy}"
+                                                         Stroke="{StaticResource Brush.White}"
+                                                         StrokeThickness="2"
+                                                         ToolTip="Drag to zoom" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Text pair used by the GCS read-out: muted caption + mono value. -->
+        <Style x:Key="Text.MapCaption" TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+
+        <Style x:Key="Text.MapValue" TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,24,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Legacy MapSatelliteButton / MapDefaultButton / MapTerrainButton (L858-871). -->
+        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+            <Button Style="{StaticResource Button.Secondary}"
+                    ToolTip="Satellite"
+                    Command="{Binding SelectSatelliteCommand}"
+                    Padding="8" Margin="0,0,0,12" Width="104" Height="104">
+                <Image Source="pack://siteoforigin:,,,/Assets/Icons/map-satellite.png"
+                       Width="76" Height="76" Stretch="Uniform" />
+            </Button>
+
+            <Button Style="{StaticResource Button.Secondary}"
+                    ToolTip="Default map"
+                    Command="{Binding SelectDefaultCommand}"
+                    Padding="8" Margin="0,0,0,12" Width="104" Height="104">
+                <Image Source="pack://siteoforigin:,,,/Assets/Icons/map-default.png"
+                       Width="76" Height="76" Stretch="Uniform" />
+            </Button>
+
+            <Button Style="{StaticResource Button.Secondary}"
+                    ToolTip="Terrain"
+                    Command="{Binding SelectTerrainCommand}"
+                    Padding="8" Margin="0,0,0,12" Width="104" Height="104">
+                <Image Source="pack://siteoforigin:,,,/Assets/Icons/map-terrain.png"
+                       Width="76" Height="76" Stretch="Uniform" />
+            </Button>
+
+            <Border Style="{StaticResource Border.Chip}" Margin="0,4,0,0">
+                <TextBlock Text="Layer" Style="{StaticResource Text.Muted}" />
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- The map itself; MapView.xaml.cs hands it to GMapHost on Loaded. -->
+            <Border Grid.Row="0"
+                    Style="{StaticResource Border.Card}"
+                    Padding="3"
+                    MinHeight="320">
+                <gmap:GMapControl x:Name="Map"
+                                  Loaded="OnMapLoaded"
+                                  Unloaded="OnMapUnloaded"
+                                  Background="{StaticResource Brush.Surface2}" />
+            </Border>
+
+            <!-- Legacy bottom strip: GCS status, coordinates, distance. -->
+            <Grid Grid.Row="1" Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0"
+                        CornerRadius="6"
+                        Padding="18,7"
+                        MinWidth="280"
+                        VerticalAlignment="Center">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding LocationOk}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock HorizontalAlignment="Center"
+                               Text="{Binding LocationStatus}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding LocationOk}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="GCS Latitude" Style="{StaticResource Text.MapCaption}" />
+                    <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MapValue}" />
+                    <TextBlock Text="GCS Longitude" Style="{StaticResource Text.MapCaption}" />
+                    <TextBlock Text="{Binding GcsLongitudeText}"
+                               Style="{StaticResource Text.MapValue}"
+                               Margin="0,0,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                    <TextBlock Text="GCS Distance" Style="{StaticResource Text.MapCaption}" />
+                    <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MapValue}" />
+                    <TextBlock Text="{Binding DistanceUnit}"
+                               Style="{StaticResource Text.Muted}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Legacy MapZoomSlider: 0..20 under the map (L2231-2275). -->
+            <Grid Grid.Row="2" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="Zoom"
+                           Style="{StaticResource Text.Label}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,12,0" />
+
+                <Slider Grid.Column="1"
+                        Minimum="0"
+                        Maximum="20"
+                        SmallChange="1"
+                        LargeChange="1"
+                        TickFrequency="1"
+                        IsSnapToTickEnabled="True"
+                        Value="{Binding Zoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        Style="{StaticResource Slider.MapZoom}" />
+
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Zoom, StringFormat={}{0:0}}"
+                           Style="{StaticResource Text.MonoValue}"
+                           MinWidth="26"
+                           TextAlignment="Right"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0" />
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

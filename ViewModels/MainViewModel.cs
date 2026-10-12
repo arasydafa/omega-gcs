@@ -1,0 +1,107 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Omega_Ground_Control_Station.Services;
+
+namespace Omega_Ground_Control_Station.ViewModels;
+
+/// <summary>
+/// Root view model: composes the shared flight state and every feature view model, and
+/// owns the window-level commands (Power, Restart, Settings).
+/// The Map / Graph / CSV view models are added by their own views and exposed here too so
+/// the shell can bind them once.
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject, IDisposable
+{
+    public MainViewModel(GcsAppServices services, IAppDialogs dialogs)
+    {
+        Services = services;
+        Dialogs = dialogs;
+
+        State = new FlightState { TeamId = services.Settings.TeamId };
+        Serial = new SerialViewModel(services);
+        FlightData = new FlightDataViewModel(services, State);
+        Cmd = new CmdViewModel(services, State);
+        Logs = new LogViewModel(services);
+        Simulation = new SimulationViewModel(services, State, dialogs);
+        Map = new MapViewModel(services);
+        Graph = new GraphViewModel(services);
+        Settings = new SettingsViewModel(services);
+        CsvContainer = new CsvContainerViewModel(services);
+        CsvPayload = new CsvPayloadViewModel(services);
+        CsvData = new CsvDataViewModel(services);
+    }
+
+    public GcsAppServices Services { get; }
+
+    public IAppDialogs Dialogs { get; }
+
+    public FlightState State { get; }
+
+    public SerialViewModel Serial { get; }
+
+    public FlightDataViewModel FlightData { get; }
+
+    public CmdViewModel Cmd { get; }
+
+    public LogViewModel Logs { get; }
+
+    public SimulationViewModel Simulation { get; }
+
+    /// <summary>Map tab (container + GCS markers, zoom and Google layers).</summary>
+    public MapViewModel Map { get; }
+
+    /// <summary>Graph tab (altitude / temperature / voltage / rotation rate trends).</summary>
+    public GraphViewModel Graph { get; }
+
+    /// <summary>MQTT Setting tab (station identity + broker link).</summary>
+    public SettingsViewModel Settings { get; }
+
+    /// <summary>CSV Container tab (rows written by the container log switch).</summary>
+    public CsvContainerViewModel CsvContainer { get; }
+
+    /// <summary>CSV Payload tab (payload 1 and payload 2 logs).</summary>
+    public CsvPayloadViewModel CsvPayload { get; }
+
+    /// <summary>CSV Data tab (the imported CSV, legacy BindData).</summary>
+    public CsvDataViewModel CsvData { get; }
+
+    /// <summary>Window title - the legacy window called itself Bamantara EEPISAT GCS.</summary>
+    public string Title => "Bamantara EEPISAT GCS - Omega Ground Control Station";
+
+    [RelayCommand]
+    private void Restart()
+    {
+        if (!Dialogs.Confirm("Do you want to restart the application?", "Restart Application"))
+            return;
+
+        // WPF has no Application.Restart(): relaunch the same executable, then close this one.
+        var exe = Environment.ProcessPath;
+        if (exe is not null)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                UseShellExecute = true,
+            });
+        }
+
+        System.Windows.Application.Current?.Shutdown();
+    }
+
+    [RelayCommand]
+    private void Power()
+    {
+        if (Dialogs.Confirm("Do you want to exit the application?", "Exit Application"))
+            System.Windows.Application.Current?.Shutdown();
+    }
+
+    /// <summary>
+    /// Unsubscribes the view models that hold service events. Runs before
+    /// <see cref="GcsAppServices.Dispose"/> so no handler fires into a dead view model.
+    /// </summary>
+    public void Dispose()
+    {
+        Map.Dispose();
+        Graph.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

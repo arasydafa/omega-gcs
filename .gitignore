@@ -1,0 +1,21 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+
+# IDE / user state
+.vs/
+*.user
+*.suo
+
+# Test / coverage
+TestResults/
+*.trx
+coverage*.json
+coverage*.xml
+
+# Runtime artifacts written next to the app (appsettings.json lives in bin/)
+MapCache/
+
+# Local scratch
+_sactest/

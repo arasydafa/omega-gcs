@@ -1,0 +1,93 @@
+<UserControl x:Class="Omega_Ground_Control_Station.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="640" d:DesignWidth="960">
+    <!-- MQTT / station settings (legacy: MQTT Setting tab with static config fields, only
+         TeamID editable on the form). DataContext is a SettingsViewModel; the topic is
+         derived from the team id, never typed. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24" MaxWidth="760">
+
+            <TextBlock Text="Station" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
+
+            <TextBlock Text="Team ID" Style="{StaticResource Text.Label}" />
+            <TextBox Text="{Binding TeamId, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Team id used for the topic and for the CMD,2722,... command table" />
+
+            <TextBlock Text="Team Name" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
+            <TextBox Text="{Binding TeamName, UpdateSourceTrigger=PropertyChanged}" />
+
+            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
+
+            <TextBlock Text="MQTT link" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
+
+            <CheckBox Content="Enable MQTT publishing"
+                      IsChecked="{Binding MqttEnabled, UpdateSourceTrigger=PropertyChanged}"
+                      Margin="0,0,0,12" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Broker host" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="e.g. broker.hivemq.com" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <TextBlock Text="Port" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="{StaticResource Font.Mono}" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="Topic (derived from Team ID)" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
+            <Border Style="{StaticResource Border.Chip}">
+                <TextBlock Text="{Binding Topic}" Style="{StaticResource Text.Mono}" />
+            </Border>
+
+            <Grid Margin="0,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Username" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <TextBlock Text="Password (stored in appsettings.json)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="{StaticResource Font.Mono}" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,16,0,0">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasError}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Status}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,20,0,0">
+                <Button Content="Save" Style="{StaticResource Button.Primary}"
+                        Command="{Binding SaveCommand}" MinWidth="120" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

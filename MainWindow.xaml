@@ -1,0 +1,55 @@
+﻿<Window x:Class="Omega_Ground_Control_Station.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:views="clr-namespace:Omega_Ground_Control_Station.Views"
+        mc:Ignorable="d"
+        Title="{Binding Title}"
+        Height="1080" Width="1920"
+        MinHeight="760" MinWidth="1280"
+        WindowState="Maximized"
+        Background="{StaticResource Brush.Surface}"
+        FontFamily="{StaticResource Font.Ui}">
+    <!-- Shell: top bar, left rail (status + serial + simulation), tabbed work area.
+         Same seven tabs as the legacy Form1: Flight Data, Map, Graph, CSV Container,
+         CSV Payload, CSV Data, MQTT Setting. -->
+    <DockPanel>
+        <views:TopBarView DockPanel.Dock="Top" />
+        <views:StatusRailView DockPanel.Dock="Left" />
+
+        <TabControl Style="{StaticResource Tabs.Root}"
+                    ItemContainerStyle="{StaticResource Tabs.Item}"
+                    Padding="16"
+                    Background="Transparent">
+            <TabItem Header="Flight Data">
+                <views:FlightDataView />
+            </TabItem>
+
+            <!-- Legacy tab order: Flight Data, Map, Graph, CSVs, MQTT Setting. -->
+            <TabItem Header="Map">
+                <views:MapView DataContext="{Binding Map}" />
+            </TabItem>
+
+            <TabItem Header="Graph">
+                <views:GraphView DataContext="{Binding Graph}" />
+            </TabItem>
+
+            <TabItem Header="CSV Container">
+                <views:CsvContainerView DataContext="{Binding CsvContainer}" />
+            </TabItem>
+
+            <TabItem Header="CSV Payload">
+                <views:CsvPayloadView DataContext="{Binding CsvPayload}" />
+            </TabItem>
+
+            <TabItem Header="CSV Data">
+                <views:CsvDataView DataContext="{Binding CsvData}" />
+            </TabItem>
+
+            <TabItem Header="MQTT Setting">
+                <views:SettingsView DataContext="{Binding Settings}" />
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

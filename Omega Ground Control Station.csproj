@@ -1,0 +1,53 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows 10 2004+ API level is required so NuGet picks the modern
+         net8.0-windows10.0.19041 assets of SkiaSharp.Views.WPF / OpenTK
+         (LiveCharts) instead of the .NET Framework 4.6.2 fallback (NU1701). -->
+    <TargetFramework>net10.0-windows10.0.19041</TargetFramework>
+    <RootNamespace>Omega_Ground_Control_Station</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+
+    <!-- Sibling projects (Gcs.*) live in this same folder; keep their sources,
+         resources and build output out of the WPF app's default globs. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Gcs.*/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Domain libraries composed by the app (Services/GcsAppServices.cs). -->
+    <ProjectReference Include="Gcs.Core\Gcs.Core.csproj" />
+    <ProjectReference Include="Gcs.Transport\Gcs.Transport.csproj" />
+    <ProjectReference Include="Gcs.Logging\Gcs.Logging.csproj" />
+    <ProjectReference Include="Gcs.Simulation\Gcs.Simulation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="GMap.NET.WindowsPresentation" Version="1.9.6" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.5" />
+
+    <!-- GMap.NET.Core pins Newtonsoft.Json 12.0.3 (GHSA-5crp-9r3c-p9vr) and
+         System.Data.SqlClient 4.7.0 (GHSA-8g2p-5pqh-5jmc, GHSA-98g6-xh36-x2p7).
+         Both are direct, official nuget.org packages that restore above the
+         vulnerable versions and are backward compatible with GMap's usage. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Bundled OFL fonts (Plus Jakarta Sans for UI, JetBrains Mono for telemetry),
+         copied loose next to the exe; Themes/OmegaFonts.cs points the theme's
+         Font.Ui/Font.Mono keys at them by absolute path. -->
+    <Content Include="Assets\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Domain icons copied from the legacy Resources folder (read-only base repo). -->
+    <Content Include="Assets\Icons\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

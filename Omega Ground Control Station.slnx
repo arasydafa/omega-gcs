@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="Gcs.Core/Gcs.Core.csproj" />
+  <Project Path="Gcs.Demo/Gcs.Demo.csproj" />
+  <Project Path="Gcs.Logging/Gcs.Logging.csproj" />
+  <Project Path="Gcs.Simulation/Gcs.Simulation.csproj" />
+  <Project Path="Gcs.Tests/Gcs.Tests.csproj" />
+  <Project Path="Gcs.Transport/Gcs.Transport.csproj" />
+  <Project Path="Omega Ground Control Station.csproj" />
+</Solution>

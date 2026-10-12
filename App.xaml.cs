@@ -1,0 +1,336 @@
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using Omega_Ground_Control_Station.Services;
+using Omega_Ground_Control_Station.ViewModels;
+
+namespace Omega_Ground_Control_Station;
+
+/// <summary>
+/// Application bootstrap - the only place where the composition root and the shell meet.
+/// No StartupUri: services and the root view model are created here, handed to the window
+/// as DataContext, and torn down when the app exits.
+/// </summary>
+public partial class App : Application
+{
+    private GcsAppServices? _services;
+    private MainViewModel? _viewModel;
+
+    static App()
+    {
+        // Runs before InitializeComponent() parses App.xaml, so the theme's
+        // "./Assets/Fonts/#..." family sources resolve against the output folder even
+        // when the process was started from somewhere else (shortcut, file association).
+        try
+        {
+            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        }
+        catch
+        {
+            // Best effort: the default working directory still has the assets next to the exe.
+        }
+    }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        try
+        {
+            _services = new GcsAppServices();
+
+            var dialogs = new WpfAppDialogs();
+            var viewModel = new MainViewModel(_services, dialogs);
+            _viewModel = viewModel;
+            var window = new MainWindow { DataContext = viewModel };
+
+            MainWindow = window;
+            window.Show();
+
+            // TEMP DIAGNOSTIC: OMEGA_SELFTEST=1 replays generated frames through the real
+            // pipeline and renders the selected tab to a PNG (OMEGA_SELFTEST_TAB, default 0)
+            // so the UI can be verified without screen capture. Removed once the visual
+            // regression pass is done.
+            if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1")
+                _ = RunSelfTestAsync(window, _services);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"The station could not start:{Environment.NewLine}{ex.Message}",
+                "Omega GCS",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(-1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        // View models first (unhook service events), then the services themselves.
+        _viewModel?.Dispose();
+        _viewModel = null;
+        _services?.Dispose();
+        _services = null;
+        base.OnExit(e);
+    }
+
+    // ----- self test -------------------------------------------------------
+
+    private static async Task RunSelfTestAsync(Window window, GcsAppServices services)
+    {
+        try
+        {
+            var csv = Path.Combine(Path.GetTempPath(), "omega-gcs-selftest-frames.csv");
+            File.WriteAllLines(
+                csv,
+                new[]
+                {
+                    // Row 0 is the header, like the legacy LogDataFile flight logs.
+                    "Team ID, Mission Time, Packet Count, Packet Type, Mode, SP1 Released, " +
+                    "SP2 Released, Altitude, Temperature, Voltage, GPS Time, GPS Latitude, " +
+                    "GPS Longitude, GPS Altitude, GPS Satellites, Software State, " +
+                    "SP1 Packet Count, SP2 Packet Count, CMD Echo",
+                }
+                .Concat(BuildSelfTestFrames()));
+
+            services.ImportSimulationCsv(csv);
+            services.Replay.Interval = 35;
+
+            services.CsvLogger.Start(Gcs.Logging.CsvLogKind.Container);
+            services.CsvLogger.Start(Gcs.Logging.CsvLogKind.Payload1);
+            services.CsvLogger.Start(Gcs.Logging.CsvLogKind.Payload2);
+
+            services.StartSimulation();
+            await Task.Delay(2200);
+
+            var tab = int.TryParse(Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TAB"), out var t)
+                ? t
+                : 0;
+
+            var header = "unknown";
+            await window.Dispatcher.InvokeAsync(() =>
+            {
+                if (FindTabControl(window) is { } tabs && tab >= 0 && tab < tabs.Items.Count)
+                {
+                    tabs.SelectedIndex = tab;
+                    header = (tabs.SelectedItem as System.Windows.Controls.TabItem)
+                                 ?.Header
+                                 ?.ToString()
+                             ?? "unknown";
+                }
+            });
+
+            await Task.Delay(900);
+
+            await window.Dispatcher.InvokeAsync(() =>
+            {
+                var width = Math.Max(1, (int)window.ActualWidth);
+                var height = Math.Max(1, (int)window.ActualHeight);
+
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                    width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                bitmap.Render(window);
+
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+
+                var slug = string.Concat(header.Select(c => char.IsLetterOrDigit(c) ? c : '-'));
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Temp", "opencode");
+                Directory.CreateDirectory(dir);
+
+                var pngPath = Path.Combine(dir, $"omega-gcs-selftest-tab{tab}-{slug}.png");
+                using (var stream = File.Create(pngPath))
+                {
+                    encoder.Save(stream);
+                }
+
+                // Text twin of the screenshot: every visible string on that tab, so the
+                // regression pass can be read as text even when the PNG cannot be viewed.
+                var textPath = Path.Combine(dir, $"omega-gcs-selftest-tab{tab}-{slug}.txt");
+                var text = CollectText(window);
+                text.InsertRange(0, FontDiagnostics());
+                File.WriteAllLines(textPath, text);
+            });
+
+            services.StopSimulation();
+            await window.Dispatcher.InvokeAsync(() => Application.Current?.Shutdown(0));
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                File.WriteAllText(
+                    Path.Combine(Path.GetTempPath(), "omega-selftest-error.txt"),
+                    ex.ToString());
+            }
+            catch
+            {
+                // Diagnostics only.
+            }
+
+            await window.Dispatcher.InvokeAsync(() => Application.Current?.Shutdown(-2));
+        }
+    }
+
+    /// <summary>Visual-tree lookup: the shell keeps its TabControl anonymous in XAML.</summary>
+    private static System.Windows.Controls.TabControl? FindTabControl(DependencyObject root)
+    {
+        if (root is System.Windows.Controls.TabControl tabs)
+            return tabs;
+
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var found = FindTabControl(System.Windows.Media.VisualTreeHelper.GetChild(root, i));
+            if (found is not null)
+                return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Every string actually painted on screen, in tree order (TextBlocks, text boxes,
+    /// button/checkbox/tab captions) - the readable twin of the screenshot.
+    /// </summary>
+    private static List<string> CollectText(DependencyObject root)
+    {
+        var lines = new List<string>();
+        CollectText(root, lines);
+        return lines;
+    }
+
+    private static void CollectText(DependencyObject node, List<string> lines)
+    {
+        if (lines.Count >= 800)
+            return;
+
+        if (node is System.Windows.UIElement { IsVisible: false })
+            return;
+
+        switch (node)
+        {
+            case System.Windows.Controls.TextBlock text:
+                Add(text.Text);
+                break;
+
+            case System.Windows.Controls.TextBox box:
+                Add(box.Text);
+                break;
+
+            case System.Windows.Controls.ContentControl control when control.Content is string content:
+                Add(content);
+                break;
+
+            case System.Windows.Controls.HeaderedContentControl headed when headed.Header is string header:
+                Add(header);
+                break;
+        }
+
+        void Add(string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                lines.Add(value.Trim());
+        }
+
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            CollectText(System.Windows.Media.VisualTreeHelper.GetChild(node, i), lines);
+        }
+    }
+
+    /// <summary>
+    /// Proves the two custom families really load from the output folder (a missing
+    /// Plus Jakarta Sans / JetBrains Mono would silently fall back to Segoe UI).
+    /// </summary>
+    private static List<string> FontDiagnostics()
+    {
+        var lines = new List<string>();
+
+        try
+        {
+            foreach (var key in new[] { "Font.Ui", "Font.Mono" })
+            {
+                if (Application.Current.TryFindResource(key) is System.Windows.Media.FontFamily family)
+                    lines.Add($"[{key}] source={family.Source} names={string.Join("|", family.FamilyNames.Values)}");
+            }
+
+            var folder = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts");
+            lines.Add($"[Assets/Fonts] {string.Join(", ", Directory.Exists(folder) ? Directory.GetFiles(folder, "*.ttf").Select(Path.GetFileName) : Array.Empty<string>())}");
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"[fonts] {ex.Message}");
+        }
+
+        lines.Add("---");
+        return lines;
+    }
+
+    /// <summary>
+    /// 60 telemetry frames in the Data_Dummy_GUI_Bamantara.ino shape (33 fields) with
+    /// drifting values, so altitude/voltage/temperature cards and the CSV grids show life.
+    /// </summary>
+    private static string[] BuildSelfTestFrames()
+    {
+        const int count = 60;
+        var lines = new string[count];
+
+        for (var i = 0; i < count; i++)
+        {
+            var seconds = (10 + i) % 60;
+            var minutes = (10 + i) / 60;
+            var mission = $"15:{minutes:00}:{seconds:00}";
+            var gpsTime = $"03:{minutes:00}:{seconds:00}";
+
+            var altitude = 380 - (i * 4) + ((i % 5) * 3);
+            var temperature = 29.5 + ((i % 7) * 0.4);
+            var voltage = Math.Round(29.7 - (i * 0.02), 2);
+            var sp1Altitude = 435 - (i * 3);
+            var sp2Altitude = 400 - (i * 2);
+
+            lines[i] = string.Join(",", new[]
+            {
+                "2722",
+                mission,
+                $"{100 + i:0000}",
+                "C",
+                "F",
+                "N",
+                "N",
+                altitude.ToString("0"),
+                temperature.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+                voltage.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+                gpsTime,
+                "-7.2802",
+                "112.7831",
+                "62.8",
+                "6",
+                "SP2Release",
+                $"{45 + i:0000}",
+                $"{20 + i:0000}",
+                "SP2XON",
+                "2722",
+                mission,
+                $"{45 + i:0000}",
+                "SP1",
+                sp1Altitude.ToString(),
+                "29.7",
+                "37",
+                "2722",
+                mission,
+                $"{20 + i:0000}",
+                "SP2",
+                sp2Altitude.ToString(),
+                "30",
+                "35",
+            });
+        }
+
+        return lines;
+    }
+}
