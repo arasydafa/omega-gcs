@@ -1,0 +1,352 @@
+using Gcs.Core.Parsing;
+
+namespace Gcs.Core.Profile;
+
+/// <summary>
+/// A mission profile: the complete, versioned description of one telemetry wire format
+/// and its command set. Profiles are loaded from JSON (<see cref="ProfileLoader"/>); the
+/// built-in legacy profile (<see cref="LegacyMissionProfile"/>) is the fallback when no
+/// file is present, so the app never depends on a file to start.
+/// </summary>
+public sealed record MissionProfile
+{
+    /// <summary>Schema version this build writes and understands.</summary>
+    public const int CurrentVersion = 1;
+
+    public int Version { get; init; } = CurrentVersion;
+
+    /// <summary>Human name of the mission / wire format.</summary>
+    public string Name { get; init; } = string.Empty;
+
+    public WireProfile Wire { get; init; } = new();
+
+    /// <summary>Canonical container fields bound to frame positions (index order).</summary>
+    public IReadOnlyList<FieldBinding> Container { get; init; } = Array.Empty<FieldBinding>();
+
+    /// <summary>Payload blocks ("sp1"/"sp2") bound by absolute frame positions.</summary>
+    public IReadOnlyList<PayloadBinding> Payloads { get; init; } = Array.Empty<PayloadBinding>();
+
+    /// <summary>Command templates this mission understands.</summary>
+    public IReadOnlyList<CommandDefinition> Commands { get; init; } = Array.Empty<CommandDefinition>();
+
+    /// <summary>Optional dashboard limits; consumed by the widget layer.</summary>
+    public IReadOnlyList<FieldLimit> Limits { get; init; } = Array.Empty<FieldLimit>();
+
+    /// <summary>
+    /// Validates the document; returns human-readable errors (empty when the profile
+    /// is usable). Never throws.
+    /// </summary>
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+
+        if (Version != CurrentVersion)
+            errors.Add($"Unsupported profile version {Version}; this build understands {CurrentVersion}.");
+
+        if (string.IsNullOrWhiteSpace(Name))
+            errors.Add("Profile name must not be empty.");
+
+        ValidateWire(errors);
+        ValidateContainer(errors);
+        ValidatePayloads(errors);
+        ValidateCommands(errors);
+        ValidateLimits(errors);
+
+        return errors;
+    }
+
+    /// <summary>Builds parser options (envelope, delimiter, gates) from the wire section.</summary>
+    public ParserOptions ToParserOptions(int? expectedTeamId = null)
+        => new()
+        {
+            Header = Wire.Header ?? string.Empty,
+            Footer = Wire.Footer ?? string.Empty,
+            Delimiter = TryParseDelimiter(Wire.Delimiter, out FieldDelimiter delimiter)
+                ? delimiter
+                : FieldDelimiter.Comma,
+            StrictEnvelope = Wire.StrictEnvelope,
+            RequireFieldCount = Wire.RequireFieldCount,
+            RejectNonPrintable = Wire.RejectNonPrintable,
+            LegacyLengthValidation = Wire.LegacyLengthGate,
+            ExpectedTeamId = expectedTeamId,
+        };
+
+    /// <summary>Builds the runtime field layout from the container/payload sections.</summary>
+    public TelemetrySchema ToTelemetrySchema()
+        => new()
+        {
+            Container = Container
+                .Select(binding => new SchemaField
+                {
+                    Name = binding.Field,
+                    Index = binding.Index,
+                    Scale = binding.Scale,
+                })
+                .ToList(),
+            Payloads = Payloads
+                .Select(block => new PayloadSchema
+                {
+                    Name = block.Name,
+                    Fields = block.Fields
+                        .Select(binding => new SchemaField
+                        {
+                            Name = binding.Field,
+                            Index = binding.Index,
+                            Scale = binding.Scale,
+                        })
+                        .ToList(),
+                })
+                .ToList(),
+        };
+
+    /// <summary>Maps a single-character JSON string onto the parser delimiter enum.</summary>
+    public static bool TryParseDelimiter(string? text, out FieldDelimiter delimiter)
+    {
+        delimiter = FieldDelimiter.Comma;
+
+        if (string.IsNullOrEmpty(text) || text.Length != 1)
+            return false;
+
+        switch (text[0])
+        {
+            case ',': delimiter = FieldDelimiter.Comma; return true;
+            case ';': delimiter = FieldDelimiter.Semicolon; return true;
+            case '|': delimiter = FieldDelimiter.Pipe; return true;
+            default: return false;
+        }
+    }
+
+    private void ValidateWire(List<string> errors)
+    {
+        if (!TryParseDelimiter(Wire.Delimiter, out _))
+            errors.Add($"Wire delimiter '{Wire.Delimiter}' is not supported; use ',', ';' or '|'.");
+
+        if (Wire.RequireFieldCount < 0)
+            errors.Add("Wire requireFieldCount must not be negative.");
+    }
+
+    private void ValidateContainer(List<string> errors)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var indexes = new HashSet<int>();
+
+        foreach (FieldBinding binding in Container)
+        {
+            if (string.IsNullOrWhiteSpace(binding.Field))
+            {
+                errors.Add("A container field declares an empty name.");
+                continue;
+            }
+
+            if (!TelemetrySchema.IsKnownContainerField(binding.Field))
+                errors.Add($"Unknown container field '{binding.Field}'.");
+
+            if (binding.Index < 0)
+            {
+                errors.Add($"Field '{binding.Field}' must declare a non-negative index.");
+            }
+            else if (Wire.RequireFieldCount > 0 && binding.Index >= Wire.RequireFieldCount)
+            {
+                errors.Add($"Field '{binding.Field}' is bound at index {binding.Index} " +
+                           $"but the wire requires only {Wire.RequireFieldCount} fields.");
+            }
+
+            if (!names.Add(binding.Field))
+                errors.Add($"Container field '{binding.Field}' is bound more than once.");
+
+            if (binding.Index >= 0 && !indexes.Add(binding.Index))
+                errors.Add($"Frame index {binding.Index} is bound more than once in the container.");
+        }
+    }
+
+    private void ValidatePayloads(List<string> errors)
+    {
+        var blockNames = new HashSet<string>(StringComparer.Ordinal);
+        var allIndexes = new HashSet<int>();
+
+        foreach (PayloadBinding block in Payloads)
+        {
+            if (!string.Equals(block.Name, "sp1", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(block.Name, "sp2", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"Unknown payload block '{block.Name}'; use 'sp1' or 'sp2'.");
+            }
+
+            if (!blockNames.Add(block.Name.ToLowerInvariant()))
+                errors.Add($"Payload block '{block.Name}' is declared more than once.");
+
+            var names = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (FieldBinding binding in block.Fields)
+            {
+                if (string.IsNullOrWhiteSpace(binding.Field))
+                {
+                    errors.Add($"Payload '{block.Name}' declares an empty field name.");
+                    continue;
+                }
+
+                if (!TelemetrySchema.IsKnownPayloadField(binding.Field))
+                    errors.Add($"Unknown payload field '{binding.Field}' in block '{block.Name}'.");
+
+                if (binding.Index < 0)
+                {
+                    errors.Add($"Field '{binding.Field}' in block '{block.Name}' must declare a non-negative index.");
+                }
+                else if (Wire.RequireFieldCount > 0 && binding.Index >= Wire.RequireFieldCount)
+                {
+                    errors.Add($"Field '{binding.Field}' is bound at index {binding.Index} " +
+                               $"but the wire requires only {Wire.RequireFieldCount} fields.");
+                }
+
+                if (!names.Add(binding.Field))
+                    errors.Add($"Payload '{block.Name}' binds field '{binding.Field}' more than once.");
+
+                if (binding.Index >= 0 && !allIndexes.Add(binding.Index))
+                    errors.Add($"Frame index {binding.Index} is bound more than once across payloads.");
+            }
+        }
+    }
+
+    private void ValidateCommands(List<string> errors)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (CommandDefinition command in Commands)
+        {
+            if (string.IsNullOrWhiteSpace(command.Id))
+            {
+                errors.Add("A command declares an empty id.");
+                continue;
+            }
+
+            if (!ids.Add(command.Id))
+                errors.Add($"Command id '{command.Id}' is declared more than once.");
+
+            if (string.IsNullOrWhiteSpace(command.Template))
+                errors.Add($"Command '{command.Id}' has an empty template.");
+
+            if (command.Separator is not { Length: 1 })
+                errors.Add($"Command '{command.Id}' separator must be a single character.");
+
+            if (command.SendCount < 1)
+                errors.Add($"Command '{command.Id}' must send at least once.");
+
+            var parameterNames = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (CommandParameter parameter in command.Parameters)
+            {
+                if (string.IsNullOrWhiteSpace(parameter.Name))
+                    errors.Add($"Command '{command.Id}' declares a parameter without a name.");
+                else if (!parameterNames.Add(parameter.Name))
+                    errors.Add($"Command '{command.Id}' declares parameter '{parameter.Name}' more than once.");
+            }
+
+            foreach (string placeholder in command.Placeholders)
+            {
+                if (!string.Equals(placeholder, CommandTemplate.TeamPlaceholder, StringComparison.Ordinal)
+                    && !parameterNames.Contains(placeholder))
+                {
+                    errors.Add($"Command '{command.Id}' uses undeclared placeholder '{{{placeholder}}}'.");
+                }
+            }
+        }
+    }
+
+    private void ValidateLimits(List<string> errors)
+    {
+        foreach (FieldLimit limit in Limits)
+        {
+            bool isContainer = string.Equals(limit.Scope, "container", StringComparison.OrdinalIgnoreCase);
+
+            if (!isContainer
+                && !string.Equals(limit.Scope, "sp1", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(limit.Scope, "sp2", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"Unknown limit scope '{limit.Scope}'; use 'container', 'sp1' or 'sp2'.");
+                continue;
+            }
+
+            bool known = isContainer
+                ? TelemetrySchema.IsKnownContainerField(limit.Field)
+                : TelemetrySchema.IsKnownPayloadField(limit.Field);
+
+            if (string.IsNullOrWhiteSpace(limit.Field) || !known)
+                errors.Add($"Limit field '{limit.Field}' is not a {limit.Scope} field.");
+
+            if (limit.Min is double min && limit.Max is double max && min > max)
+                errors.Add($"Limit for '{limit.Field}' has min {min} above max {max}.");
+
+            if (!string.Equals(limit.Severity, "warn", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(limit.Severity, "danger", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"Limit severity '{limit.Severity}' is unknown; use 'warn' or 'danger'.");
+            }
+        }
+    }
+}
+
+/// <summary>Envelope and gate settings of the wire format.</summary>
+public sealed record WireProfile
+{
+    /// <summary>Leading frame marker; may be empty (no header).</summary>
+    public string Header { get; init; } = "#";
+
+    /// <summary>Trailing frame marker; may be empty (no footer).</summary>
+    public string Footer { get; init; } = "~";
+
+    /// <summary>Field separator: a single character from ',', ';' or '|'.</summary>
+    public string Delimiter { get; init; } = ",";
+
+    /// <summary>When true the envelope must be present in full.</summary>
+    public bool StrictEnvelope { get; init; }
+
+    /// <summary>Exact field count the firmware emits; 0 disables the length gate.</summary>
+    public int RequireFieldCount { get; init; } = 33;
+
+    /// <summary>Reject characters outside printable ASCII (legacy regex gate).</summary>
+    public bool RejectNonPrintable { get; init; } = true;
+
+    /// <summary>Opt-in byte-for-byte legacy length gate from the base WinForms parser.</summary>
+    public bool LegacyLengthGate { get; init; }
+}
+
+/// <summary>One canonical field bound to a frame position inside a profile document.</summary>
+public sealed record FieldBinding
+{
+    /// <summary>Canonical field name, e.g. "altitude".</summary>
+    public string Field { get; init; } = string.Empty;
+
+    /// <summary>Absolute zero-based index within the split frame.</summary>
+    public int Index { get; init; } = -1;
+
+    /// <summary>Wire unit to canonical unit factor (e.g. 0.01 for cm to m); 1 keeps the value as-is.</summary>
+    public double Scale { get; init; } = 1.0;
+
+    /// <summary>Documentation of the wire unit (e.g. "cm"); not used in computation.</summary>
+    public string Unit { get; init; } = string.Empty;
+}
+
+/// <summary>A payload block (SP1 / SP2) inside a profile document.</summary>
+public sealed record PayloadBinding
+{
+    /// <summary>Canonical block name: "sp1" or "sp2".</summary>
+    public string Name { get; init; } = string.Empty;
+
+    public IReadOnlyList<FieldBinding> Fields { get; init; } = Array.Empty<FieldBinding>();
+}
+
+/// <summary>Optional dashboard limit for one canonical field.</summary>
+public sealed record FieldLimit
+{
+    /// <summary>Which frame section the field belongs to: "container", "sp1" or "sp2".</summary>
+    public string Scope { get; init; } = "container";
+
+    public string Field { get; init; } = string.Empty;
+
+    public double? Min { get; init; }
+
+    public double? Max { get; init; }
+
+    /// <summary>"warn" or "danger".</summary>
+    public string Severity { get; init; } = "warn";
+}
