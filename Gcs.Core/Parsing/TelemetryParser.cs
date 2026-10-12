@@ -5,10 +5,12 @@ using Gcs.Core.Models;
 namespace Gcs.Core.Parsing;
 
 /// <summary>
-/// Splitter / validator for the CanSat telemetry line format.
+/// Splitter / validator for CanSat telemetry lines.
 ///
-/// Field layout comes from the reference firmware (Data_Dummy_GUI_Bamantara.ino) and the
-/// legacy WinForms parser (Form1.cs CheckTelemetryData), with two deliberate corrections:
+/// The field layout is driven by a <see cref="TelemetrySchema"/> (canonical field name to
+/// frame position, plus optional unit scaling), so the parser is mission-format agnostic.
+/// The default schema is the reference firmware layout (Data_Dummy_GUI_Bamantara.ino as
+/// parsed by legacy Form1.cs CheckTelemetryData), with two deliberate corrections:
 /// the container latitude/longitude are taken from split[11]/split[12] (the legacy GUI
 /// never assigned them, so its map marker stayed at 0,0), and everything numeric is
 /// converted with the invariant culture.
@@ -18,40 +20,8 @@ namespace Gcs.Core.Parsing;
 /// </summary>
 public sealed class TelemetryParser
 {
+    /// <summary>Field count of the reference firmware frame.</summary>
     public const int CanonicalFieldCount = 33;
-
-    // Container field indices.
-    private const int IdxTeamId = 0;
-    private const int IdxMissionTime = 1;
-    private const int IdxPacketCount = 2;
-    private const int IdxPacketType = 3;
-    private const int IdxMode = 4;
-    private const int IdxSp1Released = 5;
-    private const int IdxSp2Released = 6;
-    private const int IdxAltitude = 7;
-    private const int IdxTemperature = 8;
-    private const int IdxVoltage = 9;
-    private const int IdxGpsTime = 10;
-    private const int IdxLatitude = 11;
-    private const int IdxLongitude = 12;
-    private const int IdxGpsAltitude = 13;
-    private const int IdxGpsSatellites = 14;
-    private const int IdxSoftwareState = 15;
-    private const int IdxSp1PacketCount = 16;
-    private const int IdxSp2PacketCount = 17;
-    private const int IdxCmdEcho = 18;
-
-    // Payload field offsets (7 fields each).
-    private const int Sp1Base = 19;
-    private const int Sp2Base = 26;
-    private const int PayloadFieldCount = 7;
-    private const int PayloadIdxTeamId = 0;
-    private const int PayloadIdxMissionTime = 1;
-    private const int PayloadIdxPacketCount = 2;
-    private const int PayloadIdxPacketType = 3;
-    private const int PayloadIdxAltitude = 4;
-    private const int PayloadIdxTemperature = 5;
-    private const int PayloadIdxRotationRate = 6;
 
     private readonly ConcurrentDictionary<ParseError, long> _rejectedByError = new();
 
@@ -59,10 +29,16 @@ public sealed class TelemetryParser
     private long _accepted;
     private long _rejected;
 
-    public TelemetryParser(ParserOptions? options = null)
-        => Options = options ?? ParserOptions.Default;
+    public TelemetryParser(ParserOptions? options = null, TelemetrySchema? schema = null)
+    {
+        Options = options ?? ParserOptions.Default;
+        Schema = schema ?? TelemetrySchema.Legacy;
+    }
 
     public ParserOptions Options { get; }
+
+    /// <summary>Field layout this parser reads.</summary>
+    public TelemetrySchema Schema { get; }
 
     public long ReceivedCount => Interlocked.Read(ref _received);
     public long AcceptedCount => Interlocked.Read(ref _accepted);
@@ -150,41 +126,65 @@ public sealed class TelemetryParser
             return ParseResult.Fail(ParseError.FieldCountMismatch,
                 $"Expected {Options.RequireFieldCount} fields, got {fields.Length}.", raw, fields);
 
-        if (fields.Length <= Sp2Base + PayloadFieldCount - 1)
+        if (fields.Length <= Schema.MaxIndex)
             return ParseResult.Fail(ParseError.FieldCountMismatch,
                 $"Frame has only {fields.Length} fields; payload 2 is incomplete.", raw, fields);
 
-        if (!TryInt(fields[IdxTeamId], out int teamId))
-            return Numeric(raw, fields, IdxTeamId, fields[IdxTeamId]);
-        if (!TryDouble(fields[IdxAltitude], out double altitude))
-            return Numeric(raw, fields, IdxAltitude, fields[IdxAltitude]);
-        if (!TryDouble(fields[IdxTemperature], out double temperature))
-            return Numeric(raw, fields, IdxTemperature, fields[IdxTemperature]);
-        if (!TryDouble(fields[IdxVoltage], out double voltage))
-            return Numeric(raw, fields, IdxVoltage, fields[IdxVoltage]);
-        if (!TryDouble(fields[IdxLatitude], out double latitude))
-            return Numeric(raw, fields, IdxLatitude, fields[IdxLatitude]);
-        if (!TryDouble(fields[IdxLongitude], out double longitude))
-            return Numeric(raw, fields, IdxLongitude, fields[IdxLongitude]);
-        if (!TryDouble(fields[IdxGpsAltitude], out double gpsAltitude))
-            return Numeric(raw, fields, IdxGpsAltitude, fields[IdxGpsAltitude]);
-        if (!TryInt(fields[IdxGpsSatellites], out int gpsSatellites))
-            return Numeric(raw, fields, IdxGpsSatellites, fields[IdxGpsSatellites]);
-        if (!TryInt(fields[IdxPacketCount], out int packetCount))
-            return Numeric(raw, fields, IdxPacketCount, fields[IdxPacketCount]);
-        if (!TryInt(fields[IdxSp1PacketCount], out int sp1PacketCount))
-            return Numeric(raw, fields, IdxSp1PacketCount, fields[IdxSp1PacketCount]);
-        if (!TryInt(fields[IdxSp2PacketCount], out int sp2PacketCount))
-            return Numeric(raw, fields, IdxSp2PacketCount, fields[IdxSp2PacketCount]);
+        // Container: read every bound field in schema order; numbers are converted (and
+        // scaled to canonical units) with the invariant culture, text is carried verbatim.
+        var numbers = new Dictionary<string, double>(StringComparer.Ordinal);
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        if (!TryParsePayload(fields, Sp1Base, out PayloadTelemetry? sp1, out int sp1BadIndex))
-            return Numeric(raw, fields, sp1BadIndex, fields[sp1BadIndex]);
-        if (!TryParsePayload(fields, Sp2Base, out PayloadTelemetry? sp2, out int sp2BadIndex))
-            return Numeric(raw, fields, sp2BadIndex, fields[sp2BadIndex]);
+        foreach (SchemaField field in Schema.Container)
+        {
+            ParseResult? failure = ReadField(raw, fields, field, numbers, texts);
+            if (failure is not null)
+                return failure;
+        }
 
-        if (Options.ExpectedTeamId is int expected && teamId != expected)
+        // Payload blocks; a schema without payload blocks yields empty payloads.
+        PayloadTelemetry sp1 = new();
+        PayloadTelemetry sp2 = new();
+
+        foreach (PayloadSchema block in Schema.Payloads)
+        {
+            var blockNumbers = new Dictionary<string, double>(StringComparer.Ordinal);
+            var blockTexts = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            foreach (SchemaField field in block.Fields)
+            {
+                ParseResult? failure = ReadField(raw, fields, field, blockNumbers, blockTexts);
+                if (failure is not null)
+                    return failure;
+            }
+
+            var payload = new PayloadTelemetry
+            {
+                TeamId = ReadInt(blockNumbers, "teamId"),
+                MissionTime = ReadText(blockTexts, "missionTime"),
+                PacketCount = ReadInt(blockNumbers, "packetCount"),
+                PacketType = ReadText(blockTexts, "packetType"),
+                Altitude = ReadDouble(blockNumbers, "altitude"),
+                Temperature = ReadDouble(blockNumbers, "temperature"),
+                RotationRate = ReadDouble(blockNumbers, "rotationRate"),
+            };
+
+            if (string.Equals(block.Name, "sp1", StringComparison.OrdinalIgnoreCase))
+                sp1 = payload;
+            else if (string.Equals(block.Name, "sp2", StringComparison.OrdinalIgnoreCase))
+                sp2 = payload;
+        }
+
+        // Team enforcement only applies when the caller configured an expected team AND
+        // the wire format actually carries a team field (mission-agnostic frames pass).
+        int teamId = ReadInt(numbers, "teamId");
+        if (Options.ExpectedTeamId is int expected
+            && Schema.HasContainerField("teamId")
+            && teamId != expected)
+        {
             return ParseResult.Fail(ParseError.TeamIdMismatch,
                 $"TeamId {teamId} does not match expected {expected}.", raw, fields);
+        }
 
         if (Options.LegacyLengthValidation && !TryLegacyValidate(fields, out string legacyFailure))
             return ParseResult.Fail(ParseError.LegacyValidationFailed, legacyFailure, raw, fields);
@@ -192,31 +192,31 @@ public sealed class TelemetryParser
         var container = new ContainerTelemetry
         {
             TeamId = teamId,
-            MissionTime = fields[IdxMissionTime],
-            PacketCount = packetCount,
-            PacketType = fields[IdxPacketType],
-            Mode = fields[IdxMode],
-            Sp1Released = fields[IdxSp1Released],
-            Sp2Released = fields[IdxSp2Released],
-            Altitude = altitude,
-            Temperature = temperature,
-            Voltage = voltage,
-            GpsTime = fields[IdxGpsTime],
-            Latitude = latitude,
-            Longitude = longitude,
-            GpsAltitude = gpsAltitude,
-            GpsSatellites = gpsSatellites,
-            SoftwareState = fields[IdxSoftwareState],
-            Sp1PacketCount = sp1PacketCount,
-            Sp2PacketCount = sp2PacketCount,
-            CmdEcho = fields[IdxCmdEcho],
+            MissionTime = ReadText(texts, "missionTime"),
+            PacketCount = ReadInt(numbers, "packetCount"),
+            PacketType = ReadText(texts, "packetType"),
+            Mode = ReadText(texts, "mode"),
+            Sp1Released = ReadText(texts, "sp1Released"),
+            Sp2Released = ReadText(texts, "sp2Released"),
+            Altitude = ReadDouble(numbers, "altitude"),
+            Temperature = ReadDouble(numbers, "temperature"),
+            Voltage = ReadDouble(numbers, "voltage"),
+            GpsTime = ReadText(texts, "gpsTime"),
+            Latitude = ReadDouble(numbers, "latitude"),
+            Longitude = ReadDouble(numbers, "longitude"),
+            GpsAltitude = ReadDouble(numbers, "gpsAltitude"),
+            GpsSatellites = ReadInt(numbers, "gpsSatellites"),
+            SoftwareState = ReadText(texts, "softwareState"),
+            Sp1PacketCount = ReadInt(numbers, "sp1PacketCount"),
+            Sp2PacketCount = ReadInt(numbers, "sp2PacketCount"),
+            CmdEcho = ReadText(texts, "cmdEcho"),
         };
 
         var packet = new TelemetryPacket
         {
             Container = container,
-            Sp1 = sp1!,
-            Sp2 = sp2!,
+            Sp1 = sp1,
+            Sp2 = sp2,
             RawLine = raw,
             RawFields = fields,
             ReceivedAt = DateTimeOffset.UtcNow,
@@ -225,44 +225,56 @@ public sealed class TelemetryParser
         return ParseResult.Ok(packet, raw, fields);
     }
 
-    private static bool TryParsePayload(
-        string[] fields,
-        int baseIndex,
-        out PayloadTelemetry? payload,
-        out int badIndex)
+    /// <summary>
+    /// Reads one schema-bound field: numbers are parsed and scaled into the canonical
+    /// dictionary, text goes verbatim. Returns a failure result when a numeric field
+    /// cannot be converted (message identical to the legacy parser).
+    /// </summary>
+    private static ParseResult? ReadField(
+        string raw,
+        IReadOnlyList<string> fields,
+        SchemaField field,
+        Dictionary<string, double> numbers,
+        Dictionary<string, string> texts)
     {
-        payload = null;
-        badIndex = -1;
+        string value = fields[field.Index];
 
-        static bool Fail(int index, out int badIndex)
+        switch (TelemetrySchema.KindOf(field.Name))
         {
-            badIndex = index;
-            return false;
+            case FieldKind.Int:
+                if (!TryInt(value, out int integer))
+                    return Numeric(raw, fields, field.Index, value);
+                numbers[field.Name] = integer * field.Scale;
+                break;
+
+            case FieldKind.Double:
+                if (!TryDouble(value, out double number))
+                    return Numeric(raw, fields, field.Index, value);
+
+                // Legacy quirk kept on purpose: rotation rate is displayed and stored
+                // as an absolute value (base Form1.cs).
+                if (string.Equals(field.Name, "rotationRate", StringComparison.Ordinal))
+                    number = Math.Abs(number);
+
+                numbers[field.Name] = number * field.Scale;
+                break;
+
+            default:
+                texts[field.Name] = value;
+                break;
         }
 
-        if (!TryInt(fields[baseIndex + PayloadIdxTeamId], out int teamId))
-            return Fail(baseIndex + PayloadIdxTeamId, out badIndex);
-        if (!TryInt(fields[baseIndex + PayloadIdxPacketCount], out int packetCount))
-            return Fail(baseIndex + PayloadIdxPacketCount, out badIndex);
-        if (!TryDouble(fields[baseIndex + PayloadIdxAltitude], out double altitude))
-            return Fail(baseIndex + PayloadIdxAltitude, out badIndex);
-        if (!TryDouble(fields[baseIndex + PayloadIdxTemperature], out double temperature))
-            return Fail(baseIndex + PayloadIdxTemperature, out badIndex);
-        if (!TryDouble(fields[baseIndex + PayloadIdxRotationRate], out double rotationRate))
-            return Fail(baseIndex + PayloadIdxRotationRate, out badIndex);
-
-        payload = new PayloadTelemetry
-        {
-            TeamId = teamId,
-            MissionTime = fields[baseIndex + PayloadIdxMissionTime],
-            PacketCount = packetCount,
-            PacketType = fields[baseIndex + PayloadIdxPacketType],
-            Altitude = altitude,
-            Temperature = temperature,
-            RotationRate = Math.Abs(rotationRate),
-        };
-        return true;
+        return null;
     }
+
+    private static int ReadInt(IReadOnlyDictionary<string, double> numbers, string name)
+        => numbers.TryGetValue(name, out double value) ? (int)value : 0;
+
+    private static double ReadDouble(IReadOnlyDictionary<string, double> numbers, string name)
+        => numbers.TryGetValue(name, out double value) ? value : 0;
+
+    private static string ReadText(IReadOnlyDictionary<string, string> texts, string name)
+        => texts.TryGetValue(name, out string? value) ? value : string.Empty;
 
     /// <summary>
     /// Byte-for-byte port of the legacy gate in base Form1.cs VerifyData. Note that it
