@@ -5,7 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
              d:DesignHeight="101" d:DesignWidth="1920">
-    <!-- Top bar: logos + station titles + Indonesia block + Restart/Power (DockTopPanel). -->
+    <!-- Top bar: Omega wordmark + station identity, then Restart/Power (DockTopPanel). -->
     <Border Background="{StaticResource Brush.White}"
             BorderBrush="{StaticResource Brush.Border}"
             BorderThickness="0,0,0,1"
@@ -14,15 +14,23 @@
 
             <!-- Identity -->
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                <Image Source="pack://siteoforigin:,,,/Assets/Icons/CanSat Logo - Color.png" Height="72" Stretch="Uniform" />
-                <Image Source="pack://siteoforigin:,,,/Assets/Icons/pens.png" Height="72" Margin="16,0,0,0" Stretch="Uniform" />
-                <Image Source="pack://siteoforigin:,,,/Assets/Icons/EEPISat-Logotype.png" Height="72" Margin="16,0,0,0" Stretch="Uniform" />
+                <!-- Omega glyph badge: text + glyph identity, no external logo assets. -->
+                <Border Background="{StaticResource Brush.Navy}"
+                        CornerRadius="10"
+                        Width="72" Height="72"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="&#x3A9;"
+                               FontSize="44"
+                               Foreground="{StaticResource Brush.White}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                </Border>
 
-                <StackPanel Margin="28,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="BAMANTARA EEPISAT || GROUND STATION"
+                <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="OMEGA GROUND CONTROL STATION"
                                Style="{StaticResource Text.Heading}"
                                Foreground="{StaticResource Brush.Navy}" />
-                    <TextBlock Text="POLITEKNIK ELEKTRONIKA NEGERI SURABAYA"
+                    <TextBlock Text="MISSION-AGNOSTIC GROUND CONTROL"
                                Style="{StaticResource Text.Label}"
                                Foreground="{StaticResource Brush.Muted}"
                                Margin="0,2,0,0" />
@@ -31,15 +39,6 @@
 
             <!-- Actions -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Margin="0,0,20,0" VerticalAlignment="Center">
-                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/indonesia.png" Height="34" Stretch="Uniform" />
-                    <TextBlock Text="INDONESIA"
-                               Style="{StaticResource Text.Label}"
-                               Foreground="{StaticResource Brush.Navy}"
-                               VerticalAlignment="Center"
-                               Margin="10,0,0,0" />
-                </StackPanel>
-
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding RestartCommand}"
                         ToolTip="Restart the station"

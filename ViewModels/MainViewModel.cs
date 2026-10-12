@@ -65,8 +65,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>CSV Data tab (the imported CSV, legacy BindData).</summary>
     public CsvDataViewModel CsvData { get; }
 
-    /// <summary>Window title - the legacy window called itself Bamantara EEPISAT GCS.</summary>
-    public string Title => "Bamantara EEPISAT GCS - Omega Ground Control Station";
+    /// <summary>Window title shown in the caption bar.</summary>
+    public string Title => "Omega Ground Control Station";
 
     [RelayCommand]
     private void Restart()

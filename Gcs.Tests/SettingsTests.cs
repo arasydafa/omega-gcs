@@ -47,7 +47,7 @@ public class SettingsTests : IDisposable
         var original = new AppSettings
         {
             TeamId = 2723,
-            TeamName = "EEPISat",
+            TeamName = "Omega Test Team",
             Serial = new SerialPortOptions { PortName = "COM7", BaudRate = 57600 },
             Mqtt = new MqttOptions
             {
@@ -64,7 +64,7 @@ public class SettingsTests : IDisposable
         var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
 
         Assert.Equal(2723, loaded.TeamId);
-        Assert.Equal("EEPISat", loaded.TeamName);
+        Assert.Equal("Omega Test Team", loaded.TeamName);
         Assert.Equal("COM7", loaded.Serial.PortName);
         Assert.Equal(57600, loaded.Serial.BaudRate);
         Assert.True(loaded.Mqtt.Enabled);
