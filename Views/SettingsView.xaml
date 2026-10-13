@@ -60,7 +60,7 @@
                 <ComboBoxItem Content="UDP socket" Tag="udp" />
             </ComboBox>
 
-            <TextBlock Text="The serial endpoint (port and baud) comes from the SERIAL PORT section on the Flight Data tab."
+            <TextBlock Text="The serial endpoint (port and baud) comes from the SERIAL PORT section in the status rail."
                        Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                        Visibility="{Binding IsSerialLink, Converter={StaticResource BoolToVisibility}}" />
 

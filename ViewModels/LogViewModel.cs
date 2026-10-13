@@ -8,7 +8,7 @@ using Omega_Ground_Control_Station.Services;
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
-/// Flight Data tab: the three CSV switches + MQTT button (LogDataPanel).
+/// Operate workspace: the three CSV switches + MQTT button (LogDataPanel).
 ///
 /// Parity: switches start/stop FLIGHT_&lt;team&gt;_C/_SP1/_SP2.csv and flip their indicator
 /// green/red (Form1.cs L1513-1922); MQTT only runs while all three switches are on (L523)

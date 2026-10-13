@@ -48,9 +48,9 @@ public partial class App : Application
             window.Show();
 
             // TEMP DIAGNOSTIC: OMEGA_SELFTEST=1 replays generated frames through the real
-            // pipeline and renders the selected tab to a PNG (OMEGA_SELFTEST_TAB, default 0)
-            // so the UI can be verified without screen capture. Removed once the visual
-            // regression pass is done.
+            // pipeline and renders a workspace to a PNG (OMEGA_SELFTEST_TAB: 0 Operate,
+            // 1-4 Analyze sub-tabs, 5 Config) so the UI can be verified without screen
+            // capture. Removed once the visual regression pass is done.
             if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1")
                 _ = RunSelfTestAsync(window, _services);
         }
@@ -111,17 +111,38 @@ public partial class App : Application
             var header = "unknown";
             await window.Dispatcher.InvokeAsync(() =>
             {
-                // A tighter zoom (default is 10) so the trail loop is legible in the PNG.
-                if (window.DataContext is MainViewModel main)
-                    main.Map.Zoom = 14;
+                if (window.DataContext is not MainViewModel main)
+                    return;
 
-                if (FindTabControl(window) is { } tabs && tab >= 0 && tab < tabs.Items.Count)
+                // A tighter zoom (default is 10) so the trail loop is legible in the PNG.
+                main.Map.Zoom = 14;
+
+                // Tab id -> workspace + inner tab: 0 Operate, 1-4 Analyze (Graph, CSV
+                // Container, CSV Payload, CSV Data), 5 Config. The workspace swap only
+                // updates the logical tree, so layout must run before FindTabControl
+                // walks the visual one.
+                var (workspace, inner) = tab switch
                 {
-                    tabs.SelectedIndex = tab;
-                    header = (tabs.SelectedItem as System.Windows.Controls.TabItem)
-                                 ?.Header
-                                 ?.ToString()
-                             ?? "unknown";
+                    1 => (GcsWorkspace.Analyze, 0),
+                    2 => (GcsWorkspace.Analyze, 1),
+                    3 => (GcsWorkspace.Analyze, 2),
+                    4 => (GcsWorkspace.Analyze, 3),
+                    5 => (GcsWorkspace.Config, -1),
+                    _ => (GcsWorkspace.Operate, -1),
+                };
+
+                main.Workspace = workspace;
+                header = workspace.ToString();
+                window.UpdateLayout();
+
+                if (inner >= 0 && FindTabControl(window) is { } tabs && inner < tabs.Items.Count)
+                {
+                    tabs.SelectedIndex = inner;
+                    var sub = (tabs.SelectedItem as System.Windows.Controls.TabItem)
+                                  ?.Header
+                                  ?.ToString();
+                    if (!string.IsNullOrEmpty(sub))
+                        header = $"{header}-{sub}";
                 }
             });
 

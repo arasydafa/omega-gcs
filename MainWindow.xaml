@@ -11,45 +11,39 @@
         WindowState="Maximized"
         Background="{StaticResource Brush.Surface}"
         FontFamily="{StaticResource Font.Ui}">
-    <!-- Shell: top bar, left rail (status + serial + simulation), tabbed work area.
-         Same seven tabs as the legacy Form1: Flight Data, Map, Graph, CSV Container,
-         CSV Payload, CSV Data, MQTT Setting. -->
+    <!-- Shell: top bar (identity + workspace switcher + actions), left status rail,
+         workspace content. Three workspaces driven by MainViewModel.Workspace:
+         OPERATE (map + telemetry + CMD), ANALYZE (graphs + CSV), CONFIG (settings). -->
     <DockPanel>
         <views:TopBarView DockPanel.Dock="Top" />
         <views:StatusRailView DockPanel.Dock="Left" />
 
-        <TabControl Style="{StaticResource Tabs.Root}"
-                    ItemContainerStyle="{StaticResource Tabs.Item}"
-                    Padding="16"
-                    Background="Transparent">
-            <TabItem Header="Flight Data">
-                <views:FlightDataView />
-            </TabItem>
-
-            <!-- Legacy tab order: Flight Data, Map, Graph, CSVs, MQTT Setting. -->
-            <TabItem Header="Map">
-                <views:MapView DataContext="{Binding Map}" />
-            </TabItem>
-
-            <TabItem Header="Graph">
-                <views:GraphView DataContext="{Binding Graph}" />
-            </TabItem>
-
-            <TabItem Header="CSV Container">
-                <views:CsvContainerView DataContext="{Binding CsvContainer}" />
-            </TabItem>
-
-            <TabItem Header="CSV Payload">
-                <views:CsvPayloadView DataContext="{Binding CsvPayload}" />
-            </TabItem>
-
-            <TabItem Header="CSV Data">
-                <views:CsvDataView DataContext="{Binding CsvData}" />
-            </TabItem>
-
-            <TabItem Header="MQTT Setting">
-                <views:SettingsView DataContext="{Binding Settings}" />
-            </TabItem>
-        </TabControl>
+        <ContentControl>
+            <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                    <Setter Property="Content">
+                        <Setter.Value>
+                            <views:OperateView />
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Workspace}" Value="Analyze">
+                            <Setter Property="Content">
+                                <Setter.Value>
+                                    <views:AnalyzeView />
+                                </Setter.Value>
+                            </Setter>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Workspace}" Value="Config">
+                            <Setter Property="Content">
+                                <Setter.Value>
+                                    <views:ConfigView />
+                                </Setter.Value>
+                            </Setter>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ContentControl.Style>
+        </ContentControl>
     </DockPanel>
 </Window>

@@ -381,7 +381,7 @@ public sealed class GcsAppServices : IDisposable
             LinkOptions.UdpKind => new UdpTelemetryLink(
                 options.UdpListenPort, options.UdpRemoteHost, options.UdpRemotePort),
 
-            // Serial wraps the shared source, so the port picker on the Flight Data tab
+            // Serial wraps the shared source, so the port picker in the status rail
             // and the pipeline see exactly the same connection.
             _ => new SerialTelemetryLink(Serial, settings.Serial),
         };

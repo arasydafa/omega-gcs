@@ -7,8 +7,8 @@
              mc:Ignorable="d"
              d:DesignHeight="880" d:DesignWidth="1490">
     <!-- CSV Container tab (legacy Container CSV tab, dataGridView2): the rows being
-         appended to FLIGHT_team_C.csv while the container log switch on the
-         Flight Data tab is ON. -->
+         appended to FLIGHT_team_C.csv while the container log switch in the
+         Operate workspace is ON. -->
     <Grid Margin="4">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

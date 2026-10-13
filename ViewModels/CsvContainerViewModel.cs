@@ -32,7 +32,7 @@ public sealed partial class CsvContainerViewModel : ObservableObject
     {
         _services = services;
 
-        // Seed from the logger's actual state; the switches live on the Flight Data tab.
+        // Seed from the logger's actual state; the switches live in the Operate workspace.
         IsLogging = _services.CsvLogger.IsEnabled(CsvLogKind.Container);
         _services.FrameAccepted += OnFrameAccepted;
 

@@ -5,6 +5,17 @@ using Omega_Ground_Control_Station.Services;
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
+/// Top-level workspace of the shell: live flight operations, post-flight analysis,
+/// station configuration. The switcher in the top bar moves between them.
+/// </summary>
+public enum GcsWorkspace
+{
+    Operate,
+    Analyze,
+    Config,
+}
+
+/// <summary>
 /// Root view model: composes the shared flight state and every feature view model, and
 /// owns the window-level commands (Power, Restart, Settings).
 /// The Map / Graph / CSV view models are added by their own views and exposed here too so
@@ -54,7 +65,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Graph tab (altitude / temperature / voltage / rotation rate trends).</summary>
     public GraphViewModel Graph { get; }
 
-    /// <summary>MQTT Setting tab (station identity + broker link).</summary>
+    /// <summary>Config workspace (station identity + broker link).</summary>
     public SettingsViewModel Settings { get; }
 
     /// <summary>CSV Container tab (rows written by the container log switch).</summary>
@@ -68,6 +79,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Window title shown in the caption bar.</summary>
     public string Title => "Omega Ground Control Station";
+
+    /// <summary>Active workspace; the shell swaps the content view to match.</summary>
+    [ObservableProperty]
+    private GcsWorkspace _workspace = GcsWorkspace.Operate;
+
+    [RelayCommand]
+    private void ShowOperate() => Workspace = GcsWorkspace.Operate;
+
+    [RelayCommand]
+    private void ShowAnalyze() => Workspace = GcsWorkspace.Analyze;
+
+    [RelayCommand]
+    private void ShowConfig() => Workspace = GcsWorkspace.Config;
 
     [RelayCommand]
     private void Restart()

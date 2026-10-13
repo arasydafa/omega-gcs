@@ -8,7 +8,7 @@ using Omega_Ground_Control_Station.Services;
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
-/// CMD console + serial monitor of the Flight Data tab.
+/// CMD console + serial monitor (Operate workspace, bottom strip).
 ///
 /// Parity: the byte-exact echo banners and the serial payload framing are copied from
 /// Form1.cs <c>CMDTextBox_KeyPress</c> (L1926-2331). The command table itself comes from

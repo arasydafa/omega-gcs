@@ -6,7 +6,7 @@ using Omega_Ground_Control_Station.Services;
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
-/// Flight Data tab: every live card (voltage, container count, temperature, altitude incl.
+/// Operate workspace: every live card (voltage, container count, temperature, altitude incl.
 /// running maximum, GPS, payload 1/2 blocks) plus the released R/N chips.
 ///
 /// Formatting mirrors legacy ShowTelemetryData (Form1.cs L1402-1489): altitude 000.0,

@@ -35,7 +35,7 @@ public sealed partial class CsvPayloadViewModel : ObservableObject
     {
         _services = services;
 
-        // Seed from the logger's actual state; the switches live on the Flight Data tab.
+        // Seed from the logger's actual state; the switches live in the Operate workspace.
         Payload1LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload1);
         Payload2LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload2);
         _services.FrameAccepted += OnFrameAccepted;
