@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gcs.Core.Profile;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -8,8 +10,10 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// <summary>
 /// CMD console + serial monitor of the Flight Data tab.
 ///
-/// Parity: the command list, the byte-exact echo banners and the serial payloads are
-/// copied from Form1.cs <c>CMDTextBox_KeyPress</c> (L1926-2331). Deviations, all on
+/// Parity: the byte-exact echo banners and the serial payload framing are copied from
+/// Form1.cs <c>CMDTextBox_KeyPress</c> (L1926-2331). The command table itself comes from
+/// the active mission profile (templates, send counts); the built-in legacy profile
+/// reproduces the legacy command set exactly. Deviations, all on
 /// purpose:
 /// - the legacy control mixed input and output in one RichTextBox and re-read line 0 on
 ///   every key press; here input and output are separate boxes (the typed command is
@@ -78,6 +82,10 @@ public sealed partial class CmdViewModel : ObservableObject
 
     // ----- command table (Form1.cs L1926-2331) ---------------------------
 
+    /// <summary>Team token as the wire spells it; null for a team-less station.</summary>
+    private string? TeamToken
+        => _services.Settings.TeamId?.ToString(CultureInfo.InvariantCulture);
+
     private void Process(string typed)
     {
         if (typed.Length == 0)
@@ -94,140 +102,172 @@ public sealed partial class CmdViewModel : ObservableObject
             return;
         }
 
+        // The mission profile owns the command table: templates such as CMD,{team},CX,ON
+        // are matched against the typed line (team token validated when a team is
+        // configured; the short form CMD,A,B for a team-less station).
+        if (TryMatchCommand(typed, out var command, out var arguments))
+        {
+            CmdConsoleText = Append(CmdConsoleText, typed);
+            Execute(command!, arguments!);
+            return;
+        }
+
+        if (IsPressureShortcut(typed))
+        {
+            // L2167-2171 delegates to button1_Click: banner + chips + replay start.
+            CmdConsoleText = Append(CmdConsoleText, typed);
+            Echo("-------------------Pressure Simulated--------------------\r");
+            _state.SimulationStarted();
+            _ = _services.StartSimulation();
+            return;
+        }
+
+        // Unknown command: legacy printed nothing at all (L2290).
+    }
+
+    /// <summary>Matches the typed line against the profile command table.</summary>
+    private bool TryMatchCommand(
+        string typed,
+        out CommandDefinition? command,
+        out Dictionary<string, string> arguments)
+    {
+        foreach (var candidate in _services.Profile.Commands)
+        {
+            if (candidate.TryMatch(typed, TeamToken, out var captured))
+            {
+                command = candidate;
+                arguments = captured;
+                return true;
+            }
+        }
+
+        command = null;
+        arguments = new Dictionary<string, string>(StringComparer.Ordinal);
+        return false;
+    }
+
+    /// <summary>
+    /// The SIM,PRESSURE operator shortcut (legacy table row without a wire payload):
+    /// the station starts the replay locally after the pressure banner. Team stations
+    /// still validate the team token.
+    /// </summary>
+    private bool IsPressureShortcut(string typed)
+    {
         var parts = typed.Split(',');
-        var configuredTeam = _services.Settings.TeamId;
 
-        // A station configured with a team expects CMD,<team>,A,B and validates the team
-        // token against its own id (legacy table); a team-less station accepts CMD,A,B.
-        string a;
-        string b;
-        if (configuredTeam is int expectedTeam)
+        if (_services.Settings.TeamId is int team)
         {
-            if (parts.Length < 4
-                || !parts[0].Trim().Equals("CMD", StringComparison.Ordinal)
-                || !int.TryParse(parts[1].Trim(), out var team)
-                || team != expectedTeam)
-            {
-                // Unknown command: legacy printed nothing at all (L2290).
-                return;
-            }
-
-            a = parts[2].Trim();
-            b = parts[3].Trim();
-        }
-        else
-        {
-            if (parts.Length != 3
-                || !parts[0].Trim().Equals("CMD", StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            a = parts[1].Trim();
-            b = parts[2].Trim();
+            return parts.Length >= 4
+                && parts[0].Trim().Equals("CMD", StringComparison.Ordinal)
+                && int.TryParse(parts[1].Trim(), out var typedTeam)
+                && typedTeam == team
+                && parts[2].Trim().Equals("SIMP", StringComparison.Ordinal)
+                && parts[3].Trim().Equals("PRESSURE", StringComparison.Ordinal);
         }
 
-        CmdConsoleText = Append(CmdConsoleText, typed);
+        return parts.Length == 3
+            && parts[0].Trim().Equals("CMD", StringComparison.Ordinal)
+            && parts[1].Trim().Equals("SIMP", StringComparison.Ordinal)
+            && parts[2].Trim().Equals("PRESSURE", StringComparison.Ordinal);
+    }
 
-        // Team-independent key so the chip updates below match whatever team (or none)
-        // the station is configured for (legacy hard-coded 2722).
-        var key = $"{a},{b}";
-        var utc = DateTime.UtcNow.ToString("HH:mm:ss");
-
-        switch (key)
+    /// <summary>Runs a matched profile command: wire send(s), banner and chip updates.</summary>
+    private void Execute(CommandDefinition command, Dictionary<string, string> arguments)
+    {
+        switch (command.Id)
         {
-            case "CX,ON":
-                SendMany(Command("CX", "ON"), 5);
+            case "flightOn":
+                Send(command, arguments);
                 Echo("\r--------------------Container Telemetry ON---------------------");
                 break;
 
-            case "CX,OFF":
-                SendMany(Command("CX", "OFF"), 5);
+            case "flightOff":
+                Send(command, arguments);
                 Echo("--------------------Container Telemetry OFF--------------------\r");
                 break;
 
-            case "SP1X,ON":
-                SendMany(Command("SP1X", "ON"), 5);
+            case "sp1xOn":
+                Send(command, arguments);
                 Echo("--------------------Payload 1 Telemetry ON---------------------\r");
                 break;
 
-            case "SP1X,OFF":
-                SendMany(Command("SP1X", "OFF"), 5);
+            case "sp1xOff":
+                Send(command, arguments);
                 Echo("--------------------Payload 1 Telemetry OFF--------------------\r");
                 break;
 
-            case "SP2X,ON":
-                SendMany(Command("SP2X", "ON"), 5);
+            case "sp2xOn":
+                Send(command, arguments);
                 Echo("--------------------Payload 2 Telemetry ON---------------------\r");
                 break;
 
-            case "SP2X,OFF":
-                SendMany(Command("SP2X", "OFF"), 5);
+            case "sp2xOff":
+                Send(command, arguments);
                 Echo("--------------------Payload 2 Telemetry OFF--------------------\r");
                 break;
 
-            case "SIM,ENABLE":
-                SendMany(Command("SIM", "ENABLE"), 5);
+            case "simEnable":
+                Send(command, arguments);
                 Echo("--------------------Simulation Mode Enabled--------------------\r");
-                _state.ApplyCommand(key);
+                _state.ApplyCommand("SIM,ENABLE");
                 break;
 
-            case "SIM,ACTIVATE":
-                SendMany(Command("SIM", "ACTIVATE"), 5);
+            case "simActivate":
+                Send(command, arguments);
                 Echo("-------------------Simulation Mode Activated-------------------\r");
-                _state.ApplyCommand(key);
+                _state.ApplyCommand("SIM,ACTIVATE");
                 break;
 
-            case "SIM,DISABLE":
-                SendMany(Command("SIM", "DISABLE"), 5);
+            case "simDisable":
+                Send(command, arguments);
                 Echo("-------------------Simulation Mode Disabled--------------------\r");
-                _state.ApplyCommand(key);
+                _state.ApplyCommand("SIM,DISABLE");
                 // L2156-2157: stop the replay and rewind the tick counter.
                 _services.StopSimulation();
                 break;
 
-            case "SIMP,PRESSURE":
-                // L2167-2171 delegates to button1_Click: banner + chips + replay start.
-                Echo("-------------------Pressure Simulated--------------------\r");
-                _state.SimulationStarted();
-                _ = _services.StartSimulation();
-                break;
-
-            case "ST,UTCTIME":
-                // L2198-2205: recomputed UTC stamp, written once (legacy writes it 1x).
-                SendMany(Command("ST", utc), 1);
+            case "setTime":
+            {
+                // L2198-2205: the typed value is only a trigger; the station stamps the
+                // current UTC and writes it once (legacy writes ST 1x).
+                var utc = DateTime.UtcNow.ToString("HH:mm:ss");
+                arguments["time"] = utc;
+                Send(command, arguments);
                 Echo($"-------------------TIME SET TO {utc}--------------------");
                 break;
+            }
 
-            case "CR,RESET":
-                SendMany(Command("CR", "RESET"), 5);
+            case "reset":
+                Send(command, arguments);
                 Echo("------------------------COUNT RESET----------------------------\r");
                 // L2235-2236: stop the replay and rewind the tick counter.
                 _services.StopSimulation();
                 break;
 
-            case "TES,ON":
-                SendMany(Command("TES", "ON"), 5);
+            case "testOn":
+                Send(command, arguments);
                 Echo("------------------------TES ON----------------------------\r");
                 break;
 
-            case "TES,OFF":
-                SendMany(Command("TES", "OFF"), 5);
+            case "testOff":
+                Send(command, arguments);
                 Echo("------------------------TES OFF----------------------------\r");
                 break;
         }
     }
 
-    /// <summary>Builds the framed payload: #CMD,&lt;team&gt;,part,part~; team-less: #CMD,part,part~.</summary>
-    private string Command(string a, string b)
-        => _services.Settings.TeamId is int team
-            ? $"#CMD,{team},{a},{b}~"
-            : $"#CMD,{a},{b}~";
-
-    /// <summary>Every accepted command is written N times (legacy loop: 5, ST = 1).</summary>
-    private void SendMany(string payload, int times)
+    /// <summary>
+    /// Frames the command with the profile envelope and writes it SendCount times
+    /// (legacy loop: 5, ST = 1); the team segment vanishes for a team-less station.
+    /// </summary>
+    private void Send(CommandDefinition command, IReadOnlyDictionary<string, string> arguments)
     {
-        for (var i = 0; i < times; i++)
+        var wire = _services.Profile.Wire;
+        var payload = wire.Header
+            + command.Render(TeamToken, arguments)
+            + wire.Footer;
+
+        for (var i = 0; i < command.SendCount; i++)
             _services.SendToSerial(payload);
     }
 
