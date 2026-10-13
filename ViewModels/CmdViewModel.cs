@@ -95,21 +95,43 @@ public sealed partial class CmdViewModel : ObservableObject
         }
 
         var parts = typed.Split(',');
-        if (parts.Length < 4
-            || !parts[0].Trim().Equals("CMD", StringComparison.Ordinal)
-            || !int.TryParse(parts[1].Trim(), out var team)
-            || team != _services.Settings.TeamId)
+        var configuredTeam = _services.Settings.TeamId;
+
+        // A station configured with a team expects CMD,<team>,A,B and validates the team
+        // token against its own id (legacy table); a team-less station accepts CMD,A,B.
+        string a;
+        string b;
+        if (configuredTeam is int expectedTeam)
         {
-            // Unknown command: legacy printed nothing at all (L2290).
-            return;
+            if (parts.Length < 4
+                || !parts[0].Trim().Equals("CMD", StringComparison.Ordinal)
+                || !int.TryParse(parts[1].Trim(), out var team)
+                || team != expectedTeam)
+            {
+                // Unknown command: legacy printed nothing at all (L2290).
+                return;
+            }
+
+            a = parts[2].Trim();
+            b = parts[3].Trim();
+        }
+        else
+        {
+            if (parts.Length != 3
+                || !parts[0].Trim().Equals("CMD", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            a = parts[1].Trim();
+            b = parts[2].Trim();
         }
 
         CmdConsoleText = Append(CmdConsoleText, typed);
 
-        var key = $"{parts[2].Trim()},{parts[3].Trim()}";
-        // Normalized again with our configured team id so the chip updates below match
-        // whatever team the station is configured for (legacy hard-coded 2722).
-        var normalized = $"CMD,{_services.Settings.TeamId},{parts[2].Trim()},{parts[3].Trim()}";
+        // Team-independent key so the chip updates below match whatever team (or none)
+        // the station is configured for (legacy hard-coded 2722).
+        var key = $"{a},{b}";
         var utc = DateTime.UtcNow.ToString("HH:mm:ss");
 
         switch (key)
@@ -147,19 +169,19 @@ public sealed partial class CmdViewModel : ObservableObject
             case "SIM,ENABLE":
                 SendMany(Command("SIM", "ENABLE"), 5);
                 Echo("--------------------Simulation Mode Enabled--------------------\r");
-                _state.ApplyCommand(normalized);
+                _state.ApplyCommand(key);
                 break;
 
             case "SIM,ACTIVATE":
                 SendMany(Command("SIM", "ACTIVATE"), 5);
                 Echo("-------------------Simulation Mode Activated-------------------\r");
-                _state.ApplyCommand(normalized);
+                _state.ApplyCommand(key);
                 break;
 
             case "SIM,DISABLE":
                 SendMany(Command("SIM", "DISABLE"), 5);
                 Echo("-------------------Simulation Mode Disabled--------------------\r");
-                _state.ApplyCommand(normalized);
+                _state.ApplyCommand(key);
                 // L2156-2157: stop the replay and rewind the tick counter.
                 _services.StopSimulation();
                 break;
@@ -196,9 +218,11 @@ public sealed partial class CmdViewModel : ObservableObject
         }
     }
 
-    /// <summary>Builds the framed payload: #CMD,&lt;team&gt;,part,part~.</summary>
+    /// <summary>Builds the framed payload: #CMD,&lt;team&gt;,part,part~; team-less: #CMD,part,part~.</summary>
     private string Command(string a, string b)
-        => $"#CMD,{_services.Settings.TeamId},{a},{b}~";
+        => _services.Settings.TeamId is int team
+            ? $"#CMD,{team},{a},{b}~"
+            : $"#CMD,{a},{b}~";
 
     /// <summary>Every accepted command is written N times (legacy loop: 5, ST = 1).</summary>
     private void SendMany(string payload, int times)

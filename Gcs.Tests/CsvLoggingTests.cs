@@ -193,4 +193,31 @@ public class CsvLoggingTests : IDisposable
 
         return count;
     }
+
+    [Fact]
+    public void Without_A_Team_All_Three_Logs_Share_The_Session_Stamp()
+    {
+        var options = new CsvLogOptions
+        {
+            Directory = _dir,
+            TeamId = null,
+            SessionId = "20261009_213000",
+        };
+
+        Assert.Equal("FLIGHT_20261009_213000_C.csv", options.FileName(CsvLogKind.Container));
+        Assert.Equal("FLIGHT_20261009_213000_SP1.csv", options.FileName(CsvLogKind.Payload1));
+        Assert.Equal("FLIGHT_20261009_213000_SP2.csv", options.FileName(CsvLogKind.Payload2));
+    }
+
+    [Fact]
+    public void The_Default_Session_Stamp_Is_Stable_Across_Calls()
+    {
+        var options = new CsvLogOptions { Directory = _dir, TeamId = null };
+
+        var first = options.FileName(CsvLogKind.Container);
+        var second = options.FileName(CsvLogKind.Container);
+
+        Assert.Equal(first, second);
+        Assert.Matches(@"^FLIGHT_\d{8}_\d{6}_C\.csv$", first);
+    }
 }

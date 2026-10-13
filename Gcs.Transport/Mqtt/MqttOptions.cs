@@ -22,19 +22,26 @@ public sealed record MqttOptions
     /// never logged, never published.</summary>
     public string Password { get; init; } = string.Empty;
 
-    public int TeamId { get; init; } = 2722;
+    /// <summary>
+    /// Team id the station stamps into published frames. Null means a mission-agnostic
+    /// station, which publishes to the team-less topic instead.
+    /// </summary>
+    public int? TeamId { get; init; }
 
     /// <summary>Override only when a stable client id is needed; empty derives "gcs-&lt;team&gt;".</summary>
     public string ClientId { get; init; } = string.Empty;
 
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Auto-derived topic: teams/{TeamId}.</summary>
+    /// <summary>Auto-derived topic: teams/{TeamId}; team-less stations use gcs/telemetry.</summary>
     [JsonIgnore]
-    public string Topic => $"teams/{TeamId}";
+    public string Topic => TeamId is int team ? $"teams/{team}" : "gcs/telemetry";
 
     [JsonIgnore]
-    public string EffectiveClientId => string.IsNullOrWhiteSpace(ClientId) ? $"gcs-{TeamId}" : ClientId;
+    public string EffectiveClientId
+        => !string.IsNullOrWhiteSpace(ClientId)
+            ? ClientId
+            : TeamId is int team ? $"gcs-{team}" : "gcs";
 
     /// <summary>Serializes the full options, password included: the settings screen must be able
     /// to persist the broker password locally so the link can be re-established on the next run.

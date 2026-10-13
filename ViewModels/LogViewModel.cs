@@ -122,7 +122,7 @@ public sealed partial class LogViewModel : ObservableObject
             MqttRunning = running;
             HasError = !running;
             Status = running
-                ? $"MQTT publishing to teams/{_services.Settings.TeamId}"
+                ? $"MQTT publishing to {_services.Settings.MqttTopic}"
                 : $"MQTT failed: {_mqttError ?? "broker not reachable"}";
         });
     }

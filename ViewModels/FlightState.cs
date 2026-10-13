@@ -79,26 +79,29 @@ public sealed partial class FlightState : ObservableObject
         }
     }
 
-    /// <summary>Chip state after typing a SIM command in the CMD console (Form1.cs L2092-2157).</summary>
-    public void ApplyCommand(string normalizedCommand)
+    /// <summary>
+    /// Chip state after typing a SIM command in the CMD console (Form1.cs L2092-2157).
+    /// Keys are team-independent, so the chips update for any configured team.
+    /// </summary>
+    public void ApplyCommand(string commandKey)
     {
-        switch (normalizedCommand)
+        switch (commandKey)
         {
-            case "CMD,2722,SIM,ENABLE":
+            case "SIM,ENABLE":
                 FlightText = "OFF";
                 FlightIsOn = false;
                 SimulationText = "ENABLE";
                 SimulationIsActive = true;
                 break;
 
-            case "CMD,2722,SIM,ACTIVATE":
+            case "SIM,ACTIVATE":
                 FlightText = "OFF";
                 FlightIsOn = false;
                 SimulationText = "ACTIVE";
                 SimulationIsActive = true;
                 break;
 
-            case "CMD,2722,SIM,DISABLE":
+            case "SIM,DISABLE":
                 FlightText = "ON";
                 FlightIsOn = true;
                 SimulationText = "DISABLE";

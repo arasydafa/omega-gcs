@@ -16,7 +16,10 @@
 
             <TextBlock Text="Team ID" Style="{StaticResource Text.Label}" />
             <TextBox Text="{Binding TeamId, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="Team id used for the topic and for the CMD,2722,... command table" />
+                     ToolTip="Team id used for the topic and the CMD command table; leave empty for a station without a team" />
+            <TextBlock Text="Optional — leave empty for a mission-agnostic station (no team in commands, session-stamped logs)."
+                       Style="{StaticResource Text.Muted}"
+                       Margin="0,4,0,0" />
 
             <TextBlock Text="Team Name" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
             <TextBox Text="{Binding TeamName, UpdateSourceTrigger=PropertyChanged}" />

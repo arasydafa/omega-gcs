@@ -34,7 +34,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public AppSettings Current => _services.Settings;
 
     [ObservableProperty]
-    private int teamId;
+    private int? teamId;
 
     [ObservableProperty]
     private string teamName = string.Empty;
@@ -61,18 +61,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool hasError;
 
-    /// <summary>Auto-derived topic: teams/{TeamId}.</summary>
-    public string Topic => $"teams/{TeamId}";
+    /// <summary>Auto-derived topic: teams/{TeamId}; team-less stations use gcs/telemetry.</summary>
+    public string Topic => new AppSettings { TeamId = TeamId }.MqttTopic;
 
-    partial void OnTeamIdChanged(int value) => OnPropertyChanged(nameof(Topic));
+    partial void OnTeamIdChanged(int? value) => OnPropertyChanged(nameof(Topic));
 
     [RelayCommand]
     private void Save()
     {
-        if (TeamId <= 0)
+        if (TeamId is <= 0)
         {
             HasError = true;
-            Status = "Team ID must be a positive number.";
+            Status = "Team ID must be a positive number, or empty for a station without a team.";
             return;
         }
 

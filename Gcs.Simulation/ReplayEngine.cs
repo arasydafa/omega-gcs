@@ -56,7 +56,8 @@ public sealed class ReplayEngine : IDisposable
     }
 
     /// <summary>Team id embedded in the command strings; the legacy GUI always used 2722.</summary>
-    public int TeamId { get; set; } = DefaultTeamId;
+    /// <summary>Station team stamped into simulated frames; null renders them without a team segment.</summary>
+    public int? TeamId { get; set; } = DefaultTeamId;
 
     /// <summary>Rows to replay, in load order.</summary>
     public IReadOnlyList<CsvRow> Rows
@@ -235,17 +236,21 @@ public sealed class ReplayEngine : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>The legacy serial frame: <c>#CMD,2722,SIMP,&lt;value&gt;~</c>.</summary>
+    /// <summary>The legacy serial frame: <c>#CMD,2722,SIMP,&lt;value&gt;~</c>; a team-less station drops the team segment.</summary>
     public string BuildCommand(string packetType) => FormatCommand(TeamId, packetType);
 
     /// <summary>The legacy console line: <c>CMD,2722,SIMP,&lt;value&gt;\n</c>.</summary>
     public string BuildConsoleLine(string packetType) => FormatConsoleLine(TeamId, packetType);
 
-    public static string FormatCommand(int teamId, string packetType)
-        => "#CMD," + teamId + ",SIMP," + packetType + "~";
+    public static string FormatCommand(int? teamId, string packetType)
+        => teamId is int team
+            ? "#CMD," + team + ",SIMP," + packetType + "~"
+            : "#CMD,SIMP," + packetType + "~";
 
-    public static string FormatConsoleLine(int teamId, string packetType)
-        => "CMD," + teamId + ",SIMP," + packetType + "\n";
+    public static string FormatConsoleLine(int? teamId, string packetType)
+        => teamId is int team
+            ? "CMD," + team + ",SIMP," + packetType + "\n"
+            : "CMD,SIMP," + packetType + "\n";
 
     private bool StepOnceCore(bool requireRunning)
     {

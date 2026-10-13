@@ -12,8 +12,12 @@ namespace Gcs.Transport.Settings;
 /// </summary>
 public sealed record AppSettings
 {
-    /// <summary>Team id used for the MQTT topic, the CSV file names and the SIMP commands.</summary>
-    public int TeamId { get; init; } = 2722;
+    /// <summary>
+    /// Station team id used for the MQTT topic, the CSV file names and the command
+    /// templates. Null means a mission-agnostic station: no team segment in commands,
+    /// session-stamped log names and the team-less MQTT topic.
+    /// </summary>
+    public int? TeamId { get; init; }
 
     /// <summary>Cosmetic team label shown in the UI; not used in file names or topics.</summary>
     public string TeamName { get; init; } = string.Empty;
@@ -30,14 +34,14 @@ public sealed record AppSettings
     public MqttOptions EffectiveMqtt
         => Mqtt.TeamId == TeamId ? Mqtt : Mqtt with { TeamId = TeamId };
 
-    /// <summary>Auto-derived MQTT topic: teams/{TeamId}.</summary>
+    /// <summary>Auto-derived MQTT topic: teams/{TeamId}, or the team-less station topic.</summary>
     [JsonIgnore]
-    public string MqttTopic => $"teams/{TeamId}";
+    public string MqttTopic => EffectiveMqtt.Topic;
 
     /// <summary>Clamps values the UI may have left in a bad state. Never throws.</summary>
     public AppSettings Normalized()
     {
-        var teamId = TeamId > 0 ? TeamId : 2722;
+        var teamId = TeamId is > 0 ? TeamId : null;
         var mqtt = Mqtt.TeamId == teamId ? Mqtt : Mqtt with { TeamId = teamId };
         mqtt = mqtt with
         {

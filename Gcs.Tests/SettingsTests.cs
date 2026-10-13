@@ -35,7 +35,7 @@ public class SettingsTests : IDisposable
 
         var settings = store.Load();
 
-        Assert.Equal(2722, settings.TeamId);
+        Assert.Null(settings.TeamId);
         Assert.False(settings.Mqtt.Enabled);
         Assert.Null(store.LastError);
     }
@@ -96,8 +96,8 @@ public class SettingsTests : IDisposable
 
         var fixedSettings = settings.Normalized();
 
-        Assert.Equal(2722, fixedSettings.TeamId);
-        Assert.Equal(2722, fixedSettings.Mqtt.TeamId);
+        Assert.Null(fixedSettings.TeamId);
+        Assert.Null(fixedSettings.Mqtt.TeamId);
         Assert.Equal(1883, fixedSettings.Mqtt.Port);
         Assert.Equal("broker.hivemq.com", fixedSettings.Mqtt.Host);
         Assert.Equal(115200, fixedSettings.Serial.BaudRate);
@@ -112,7 +112,7 @@ public class SettingsTests : IDisposable
 
         var settings = store.Load();
 
-        Assert.Equal(2722, settings.TeamId);
+        Assert.Null(settings.TeamId);
         Assert.NotNull(store.LastError);
     }
 
@@ -141,11 +141,42 @@ public class SettingsTests : IDisposable
     [Fact]
     public void Settings_Json_Uses_Camel_Case_And_Keeps_Password_In_Plaintext()
     {
-        var json = new AppSettings { Mqtt = new MqttOptions { Password = "pw" } }.ToJson();
+        var json = new AppSettings { TeamId = 2722, Mqtt = new MqttOptions { Password = "pw" } }.ToJson();
 
-        Assert.Contains("\"teamId\"", json);
+        Assert.Contains("\"teamId\": 2722", json);
         Assert.Contains("\"password\": \"pw\"", json);
         // The topic is always derived, never stored: teams/{TeamId}.
         Assert.DoesNotContain("\"topic\"", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_Team_Less_Station_Omits_The_Team_From_The_Stored_Json()
+    {
+        var json = new AppSettings().ToJson();
+
+        Assert.DoesNotContain("\"teamId\"", json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_Team_Less_Station_Round_Trips_With_The_Neutral_Topic()
+    {
+        var store = new AppSettingsStore(Temp("appsettings.json"));
+
+        Assert.True(store.Save(new AppSettings()), store.LastError);
+        var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
+
+        Assert.Null(loaded.TeamId);
+        Assert.Null(loaded.EffectiveMqtt.TeamId);
+        Assert.Equal("gcs/telemetry", loaded.MqttTopic);
+        Assert.Equal("gcs", loaded.EffectiveMqtt.EffectiveClientId);
+    }
+
+    [Fact]
+    public void A_Configured_Team_Keeps_The_Teams_Topic_And_Client_Id()
+    {
+        var settings = new AppSettings { TeamId = 2722 };
+
+        Assert.Equal("teams/2722", settings.MqttTopic);
+        Assert.Equal("gcs-2722", settings.EffectiveMqtt.EffectiveClientId);
     }
 }

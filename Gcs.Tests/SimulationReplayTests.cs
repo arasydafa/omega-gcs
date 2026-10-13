@@ -295,4 +295,11 @@ public class SimulationReplayTests : SimulationTestBase
             engine.Dispose();
         }
     }
+
+    [Fact]
+    public void A_Team_Less_Replay_Drops_The_Team_Segment()
+    {
+        Assert.Equal("#CMD,SIMP,C~", ReplayEngine.FormatCommand(null, "C"));
+        Assert.Equal("CMD,SIMP,C\n", ReplayEngine.FormatConsoleLine(null, "C"));
+    }
 }
