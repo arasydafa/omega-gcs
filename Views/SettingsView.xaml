@@ -5,9 +5,13 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
              d:DesignHeight="640" d:DesignWidth="960">
-    <!-- Station settings: active mission profile, team identity and the optional MQTT
-         link. DataContext is a SettingsViewModel; the topic is derived from the team
-         id (or the neutral team-less topic), never typed. -->
+    <!-- Station settings: active mission profile, team identity, the telemetry link
+         (serial / TCP / UDP) and the optional MQTT publishing. DataContext is a
+         SettingsViewModel; the topic is derived from the team id (or the neutral
+         team-less topic), never typed. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="24" MaxWidth="760">
 
@@ -41,6 +45,67 @@
 
             <TextBlock Text="Team Name" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
             <TextBox Text="{Binding TeamName, UpdateSourceTrigger=PropertyChanged}" />
+
+            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
+
+            <TextBlock Text="Telemetry link" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
+
+            <TextBlock Text="Link type" Style="{StaticResource Text.Label}" />
+            <ComboBox SelectedValuePath="Tag"
+                      SelectedValue="{Binding LinkKind, UpdateSourceTrigger=PropertyChanged}"
+                      ToolTip="Physical link that carries telemetry lines and commands">
+                <ComboBoxItem Content="Serial (COM port)" Tag="serial" />
+                <ComboBoxItem Content="TCP socket" Tag="tcp" />
+                <ComboBoxItem Content="UDP socket" Tag="udp" />
+            </ComboBox>
+
+            <TextBlock Text="The serial endpoint (port and baud) comes from the SERIAL PORT section on the Flight Data tab."
+                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Visibility="{Binding IsSerialLink, Converter={StaticResource BoolToVisibility}}" />
+
+            <Grid Margin="0,12,0,0"
+                  Visibility="{Binding IsTcpLink, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Telemetry host" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding TcpHost, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Host that speaks newline-delimited frames, e.g. 10.0.0.5" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <TextBlock Text="Port" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding TcpPort, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="{StaticResource Font.Mono}" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Margin="0,12,0,0"
+                        Visibility="{Binding IsUdpLink, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Listen port" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding UdpListenPort, UpdateSourceTrigger=PropertyChanged}"
+                                 FontFamily="{StaticResource Font.Mono}"
+                                 ToolTip="Local port for the downlink; 0 lets the OS choose" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Text="Uplink port" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding UdpRemotePort, UpdateSourceTrigger=PropertyChanged}"
+                                 FontFamily="{StaticResource Font.Mono}"
+                                 ToolTip="Commands are sent here; 0 means receive-only" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="Uplink host" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
+                <TextBox Text="{Binding UdpRemoteHost, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Host that receives commands; empty means receive-only" />
+            </StackPanel>
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
