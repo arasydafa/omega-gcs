@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Serial;
 
@@ -23,6 +24,9 @@ public sealed record AppSettings
     public string TeamName { get; init; } = string.Empty;
 
     public SerialPortOptions Serial { get; init; } = new();
+
+    /// <summary>Which link carries telemetry: serial (default), tcp or udp.</summary>
+    public LinkOptions Link { get; init; } = new();
 
     public MqttOptions Mqtt { get; init; } = new();
 
@@ -61,6 +65,7 @@ public sealed record AppSettings
             TeamName = TeamName.Trim(),
             Mqtt = mqtt,
             Serial = serial,
+            Link = Link.Normalized(),
         };
     }
 

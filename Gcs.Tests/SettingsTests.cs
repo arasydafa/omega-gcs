@@ -1,3 +1,4 @@
+using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Serial;
 using Gcs.Transport.Settings;
@@ -178,5 +179,60 @@ public class SettingsTests : IDisposable
 
         Assert.Equal("teams/2722", settings.MqttTopic);
         Assert.Equal("gcs-2722", settings.EffectiveMqtt.EffectiveClientId);
+    }
+
+    [Fact]
+    public void The_Telemetry_Link_Defaults_To_Serial()
+    {
+        var link = new AppSettings().Link;
+
+        Assert.Equal(LinkOptions.SerialKind, link.Kind);
+        Assert.True(link.IsSerial);
+    }
+
+    [Fact]
+    public void An_Unknown_Link_Kind_Falls_Back_To_Serial_And_Clamps_The_Endpoints()
+    {
+        var link = new LinkOptions
+        {
+            Kind = "  CarrierPigeon ",
+            TcpHost = "   ",
+            TcpPort = 99999,
+            UdpListenPort = -3,
+            UdpRemoteHost = " 10.0.0.9 ",
+            UdpRemotePort = 70000,
+        }.Normalized();
+
+        // Unknown kinds never brick the station: the legacy link takes over.
+        Assert.Equal(LinkOptions.SerialKind, link.Kind);
+        Assert.True(link.IsSerial);
+        Assert.Equal("127.0.0.1", link.TcpHost);
+        Assert.Equal(5000, link.TcpPort);
+        Assert.Equal(0, link.UdpListenPort);
+        Assert.Equal("10.0.0.9", link.UdpRemoteHost);
+        Assert.Equal(0, link.UdpRemotePort);
+    }
+
+    [Fact]
+    public void The_Tcp_Link_Endpoints_Round_Trip_Through_The_Store()
+    {
+        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var original = new AppSettings
+        {
+            Link = new LinkOptions
+            {
+                Kind = LinkOptions.TcpKind,
+                TcpHost = "192.168.1.50",
+                TcpPort = 9000,
+            },
+        };
+
+        Assert.True(store.Save(original), store.LastError);
+        var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
+
+        Assert.Equal(LinkOptions.TcpKind, loaded.Link.Kind);
+        Assert.False(loaded.Link.IsSerial);
+        Assert.Equal("192.168.1.50", loaded.Link.TcpHost);
+        Assert.Equal(9000, loaded.Link.TcpPort);
     }
 }
