@@ -48,9 +48,9 @@ public partial class App : Application
             window.Show();
 
             // TEMP DIAGNOSTIC: OMEGA_SELFTEST=1 replays generated frames through the real
-            // pipeline and renders a workspace to a PNG (OMEGA_SELFTEST_TAB: 0 Operate,
-            // 1-4 Analyze sub-tabs, 5 Config) so the UI can be verified without screen
-            // capture. Removed once the visual regression pass is done.
+            // pipeline and renders a workspace to a PNG (OMEGA_SELFTEST_TAB: 0/6 Operate
+            // map / 3D, 1-4 Analyze sub-tabs, 5 Config) so the UI can be verified without
+            // screen capture. Removed once the visual regression pass is done.
             if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1")
                 _ = RunSelfTestAsync(window, _services);
         }
@@ -117,10 +117,10 @@ public partial class App : Application
                 // A tighter zoom (default is 10) so the trail loop is legible in the PNG.
                 main.Map.Zoom = 14;
 
-                // Tab id -> workspace + inner tab: 0 Operate, 1-4 Analyze (Graph, CSV
-                // Container, CSV Payload, CSV Data), 5 Config. The workspace swap only
-                // updates the logical tree, so layout must run before FindTabControl
-                // walks the visual one.
+                // Tab id -> workspace + inner tab: 0/6 Operate (map / 3D scene), 1-4
+                // Analyze (Graph, CSV Container, CSV Payload, CSV Data), 5 Config. The
+                // workspace swap only updates the logical tree, so layout must run before
+                // FindTabControl walks the visual one.
                 var (workspace, inner) = tab switch
                 {
                     1 => (GcsWorkspace.Analyze, 0),
@@ -133,6 +133,13 @@ public partial class App : Application
 
                 main.Workspace = workspace;
                 header = workspace.ToString();
+
+                if (tab == 6)
+                {
+                    main.Map.Is3D = true;
+                    header = "Operate-3D";
+                }
+
                 window.UpdateLayout();
 
                 if (inner >= 0 && FindTabControl(window) is { } tabs && inner < tabs.Items.Count)
@@ -321,11 +328,11 @@ public partial class App : Application
             var sp2Altitude = 400 - (i * 2);
 
             // A slow elliptical loop around the launch point (~60 m per frame), so the
-            // map trail, the distance read-out and (later) the 3D trajectory have a
-            // visible shape in the self-test screenshot instead of a single dot. The
-            // base sits near a typical GCS position so the loop is in frame when the
-            // map centres on the location service (falling back to the loop itself
-            // when no fix is available).
+            // map trail, the distance read-out and the 3D trajectory have a visible
+            // shape in the self-test screenshot instead of a single dot. The base sits
+            // near a typical GCS position so the loop is in frame when the map centres
+            // on the location service (falling back to the loop itself when no fix is
+            // available).
             var angle = i * (Math.PI / 15); // 60 frames = 2 laps
             var latitude = -6.2400 + (0.004 * Math.Sin(angle));
             var longitude = 106.6200 + (0.006 * Math.Cos(angle));

@@ -14,12 +14,13 @@ public enum MapLayer
     Terrain,
 }
 
-/// <summary>One GPS sample of the flight trail drawn across the map, in degrees.</summary>
-public readonly record struct TrailPoint(double Latitude, double Longitude);
+/// <summary>One GPS sample of the flight trail, in degrees with the baro altitude (m).</summary>
+public readonly record struct TrailPoint(double Latitude, double Longitude, double Altitude);
 
 /// <summary>
-/// Map tab: container marker, GCS marker, the flight trail line, the GCS fix status, the
-/// distance read-out and the zoom / layer controls.
+/// Map card (Operate workspace): container marker, GCS marker, the flight trail line, the
+/// GCS fix status, the distance read-out and the zoom / layer controls - plus the switch
+/// to the 3D trajectory scene.
 ///
 /// <para>
 /// Legacy parity (Form1.cs):
@@ -72,6 +73,10 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _containerLongitude;
 
+    /// <summary>Baro altitude of the last frame - the vertical axis of the 3D scene.</summary>
+    [ObservableProperty]
+    private double _containerAltitude;
+
     /// <summary>GCS position from the Windows location service.</summary>
     [ObservableProperty]
     private double _gcsLatitude;
@@ -107,6 +112,20 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private MapLayer _layer = MapLayer.Satellite;
+
+    /// <summary>
+    /// Which centre-stage scene the map card shows: the 2D map (false) or the 3D
+    /// trajectory scene (true). Data lives here because the 3D view renders the same
+    /// trail this view model owns - see <see cref="Services.Scene3DHost"/>.
+    /// </summary>
+    [ObservableProperty]
+    private bool _is3D;
+
+    [RelayCommand]
+    private void SelectMap() => Is3D = false;
+
+    [RelayCommand]
+    private void Select3D() => Is3D = true;
 
     // ----- flight trail ----------------------------------------------------
 
@@ -185,6 +204,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     {
         ContainerLatitude = packet.Container.Latitude;
         ContainerLongitude = packet.Container.Longitude;
+        ContainerAltitude = packet.Container.Altitude;
         UpdateDistance();
         ContainerFixChanged?.Invoke(this, EventArgs.Empty);
         AppendTrailPoint();
@@ -205,7 +225,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             if (!HasContainerFix)
                 return;
 
-            var point = new TrailPoint(ContainerLatitude, ContainerLongitude);
+            var point = new TrailPoint(ContainerLatitude, ContainerLongitude, ContainerAltitude);
 
             if (_trail.Count > 0)
             {
