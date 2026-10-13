@@ -36,6 +36,10 @@ public sealed partial class SerialViewModel : ObservableObject
         SetStatus(disconnected: true);
 
         _services.Serial.Faulted += OnSerialFaulted;
+
+        // Link-level faults (serial, TCP or UDP) arrive through the service: refresh
+        // the status text and the connected flag, which reads the active link.
+        _services.SerialFaulted += OnLinkFaulted;
     }
 
     public ObservableCollection<string> Ports { get; } = new();
@@ -150,11 +154,21 @@ public sealed partial class SerialViewModel : ObservableObject
     private void OnSerialFaulted(object? sender, string message)
         => LastError = message;
 
+    private void OnLinkFaulted(object? sender, string message)
+    {
+        LastError = message;
+        UpdateConnectionFlag();
+    }
+
     private void SetStatus(bool disconnected)
     {
         PortStatusText = disconnected
-            ? "Disconnected From Serial Port"
-            : "Connected To Serial Port";
+            ? (_services.IsSerialLink
+                ? "Disconnected From Serial Port"
+                : "Disconnected From Telemetry Link")
+            : (_services.IsSerialLink
+                ? "Connected To Serial Port"
+                : "Connected To Telemetry Link");
         LastError = null;
         UpdateConnectionFlag();
     }
