@@ -45,12 +45,20 @@ public sealed class GMapHost : IDisposable
     private readonly MapViewModel _viewModel;
     private readonly GMapMarker _containerMarker;
     private readonly GMapMarker _gcsMarker;
+
+    /// <summary>The flight-path polyline from MapView.xaml; geometry only, styled in XAML.</summary>
+    private readonly System.Windows.Shapes.Polyline _trail;
+
+    /// <summary>Geographic mirror of the polyline, so a pan/zoom can re-project every point.</summary>
+    private readonly List<PointLatLng> _trailGeo = new();
+
     private bool _centeredOnContainer;
     private bool _disposed;
 
-    public GMapHost(GMapControl map, MapViewModel viewModel)
+    public GMapHost(GMapControl map, System.Windows.Shapes.Polyline trail, MapViewModel viewModel)
     {
         _map = map;
+        _trail = trail;
         _viewModel = viewModel;
 
         Configure(map, viewModel);
@@ -85,6 +93,37 @@ public sealed class GMapHost : IDisposable
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.ContainerFixChanged += OnContainerFix;
+
+        // The tab drops its visual tree on every switch, so a fresh host must redraw the
+        // trail the previous one was showing. Seed first, then subscribe: a point landing
+        // between the two is at worst one missing dot in a thousands-point line.
+        _trail.Points.Clear();
+        _trailGeo.Clear();
+        foreach (TrailPoint point in viewModel.SnapshotTrail())
+        {
+            var geo = new PointLatLng(point.Latitude, point.Longitude);
+            _trailGeo.Add(geo);
+            _trail.Points.Add(Project(geo));
+        }
+
+        _trail.Visibility = viewModel.TrailVisible ? Visibility.Visible : Visibility.Collapsed;
+
+        viewModel.TrailAppended += OnTrailAppended;
+        viewModel.TrailTrimmed += OnTrailTrimmed;
+        viewModel.TrailCleared += OnTrailCleared;
+
+        // Projection depends only on the viewport: re-run the whole trail whenever it moves.
+        _map.OnMapDrag += OnMapGeometryChanged;
+        _map.OnMapZoomChanged += OnMapGeometryChanged;
+        _map.OnPositionChanged += OnMapPositionChanged;
+        _map.OnMapTypeChanged += OnMapProviderChanged;
+        _map.SizeChanged += OnMapSizeChanged;
+
+        // GMap settles Core.RenderOffset on its render pass, which runs *after* this
+        // Loaded-time seed - seeded points would land as raw deltas from the map centre
+        // (markers self-heal through the overlay translate; an external polyline cannot).
+        // Re-project once at idle, i.e. definitely after that first pass.
+        _ = _map.Dispatcher.BeginInvoke(new Action(ReprojectTrail), System.Windows.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>Legacy <c>Map_Load</c> (Form1.cs L755-774) minus the WinForms-only bits.</summary>
@@ -157,6 +196,12 @@ public sealed class GMapHost : IDisposable
                     if (_viewModel.LocationOk)
                         _map.Position = new PointLatLng(_viewModel.GcsLatitude, _viewModel.GcsLongitude);
                     break;
+
+                case nameof(MapViewModel.TrailVisible):
+                    _trail.Visibility = _viewModel.TrailVisible
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+                    break;
             }
         });
     }
@@ -189,6 +234,88 @@ public sealed class GMapHost : IDisposable
     {
         _gcsMarker.Position = new PointLatLng(_viewModel.GcsLatitude, _viewModel.GcsLongitude);
         SetToolTip(_gcsMarker, GcsToolTipText(_viewModel));
+    }
+
+    // ----- flight trail ----------------------------------------------------
+
+    private void OnTrailAppended(object? sender, TrailPoint point)
+    {
+        if (_disposed)
+            return;
+
+        OnUi(() =>
+        {
+            if (_disposed)
+                return;
+
+            var geo = new PointLatLng(point.Latitude, point.Longitude);
+            _trailGeo.Add(geo);
+            _trail.Points.Add(Project(geo));
+        });
+    }
+
+    private void OnTrailTrimmed(object? sender, int count)
+    {
+        if (_disposed)
+            return;
+
+        OnUi(() =>
+        {
+            if (_disposed)
+                return;
+
+            for (var i = 0; i < count && _trailGeo.Count > 0; i++)
+            {
+                _trailGeo.RemoveAt(0);
+                _trail.Points.RemoveAt(0);
+            }
+        });
+    }
+
+    private void OnTrailCleared(object? sender, EventArgs e)
+    {
+        if (_disposed)
+            return;
+
+        OnUi(() =>
+        {
+            if (_disposed)
+                return;
+
+            _trailGeo.Clear();
+            _trail.Points.Clear();
+        });
+    }
+
+    private void OnMapGeometryChanged() => OnUi(ReprojectTrail);
+
+    private void OnMapPositionChanged(PointLatLng _) => OnUi(ReprojectTrail);
+
+    private void OnMapProviderChanged(GMapProvider _) => OnUi(ReprojectTrail);
+
+    private void OnMapSizeChanged(object? sender, SizeChangedEventArgs e) => OnUi(ReprojectTrail);
+
+    /// <summary>
+    /// Re-projects the whole trail into the current viewport. Drag, zoom and programmatic
+    /// re-centres all move pixels without moving data, so the polyline (whose points are
+    /// plain screen coordinates) has to follow; the container marker does this on its own.
+    /// </summary>
+    private void ReprojectTrail()
+    {
+        if (_disposed || _trailGeo.Count == 0)
+            return;
+
+        var projected = new PointCollection(_trailGeo.Count);
+        foreach (PointLatLng geo in _trailGeo)
+            projected.Add(Project(geo));
+
+        _trail.Points = projected;
+    }
+
+    private Point Project(PointLatLng geo)
+    {
+        GPoint local = _map.FromLatLngToLocal(geo);
+        return new Point(local.X, local.Y);
     }
 
     private void ApplyLayer(MapLayer layer)
@@ -327,6 +454,14 @@ public sealed class GMapHost : IDisposable
         _disposed = true;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.ContainerFixChanged -= OnContainerFix;
+        _viewModel.TrailAppended -= OnTrailAppended;
+        _viewModel.TrailTrimmed -= OnTrailTrimmed;
+        _viewModel.TrailCleared -= OnTrailCleared;
+        _map.OnMapDrag -= OnMapGeometryChanged;
+        _map.OnMapZoomChanged -= OnMapGeometryChanged;
+        _map.OnPositionChanged -= OnMapPositionChanged;
+        _map.OnMapTypeChanged -= OnMapProviderChanged;
+        _map.SizeChanged -= OnMapSizeChanged;
         GC.SuppressFinalize(this);
     }
 }

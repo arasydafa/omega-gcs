@@ -6,8 +6,10 @@
     <!--
         Map tab - layout mirrors the legacy MapTab/MapPanel (Form1.Designer.cs L2032-2288):
         three layer buttons stacked left of the map, the GCS status / coordinates / distance
-        strip under it, and the zoom slider across the bottom. All behaviour lives in
-        Services/GMapHost.cs (map chrome) and ViewModels/MapViewModel.cs (data).
+        strip under it, and the zoom slider across the bottom. New beyond legacy: the
+        flight trail - an orange polyline of every GPS fix, toggled/cleared from the left
+        column. All behaviour lives in Services/GMapHost.cs (map chrome) and
+        ViewModels/MapViewModel.cs (data).
     -->
     <UserControl.Resources>
 
@@ -116,6 +118,27 @@
             <Border Style="{StaticResource Border.Chip}" Margin="0,4,0,0">
                 <TextBlock Text="Layer" Style="{StaticResource Text.Muted}" />
             </Border>
+
+            <Border Style="{StaticResource Border.Chip}" Margin="0,4,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Trail" Style="{StaticResource Text.MapCaption}" />
+                    <TextBlock Text="{Binding TrailCount, StringFormat={}{0} pts}"
+                               Style="{StaticResource Text.MapValue}"
+                               Margin="6,0,0,0" />
+                </StackPanel>
+            </Border>
+
+            <CheckBox Style="{StaticResource CheckBox.Base}"
+                      Content="Show trail"
+                      IsChecked="{Binding TrailVisible, Mode=TwoWay}"
+                      Margin="12,10,0,0"
+                      HorizontalAlignment="Left" />
+
+            <Button Style="{StaticResource Button.Secondary}"
+                    ToolTip="Erase the flight path"
+                    Command="{Binding ClearTrailCommand}"
+                    Content="Clear trail"
+                    Padding="8" Margin="0,10,0,0" Width="104" Height="36" />
         </StackPanel>
 
         <Grid Grid.Column="1">
@@ -125,15 +148,28 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- The map itself; MapView.xaml.cs hands it to GMapHost on Loaded. -->
+            <!-- The map itself; MapView.xaml.cs hands it to GMapHost on Loaded. The
+                 trail polyline floats above it and is projected point-by-point by the
+                 host (GMap 1.9.6 has no route collection - see GMapHost). -->
             <Border Grid.Row="0"
                     Style="{StaticResource Border.Card}"
                     Padding="3"
                     MinHeight="320">
-                <gmap:GMapControl x:Name="Map"
-                                  Loaded="OnMapLoaded"
-                                  Unloaded="OnMapUnloaded"
-                                  Background="{StaticResource Brush.Surface2}" />
+                <Grid ClipToBounds="True">
+                    <gmap:GMapControl x:Name="Map"
+                                      Loaded="OnMapLoaded"
+                                      Unloaded="OnMapUnloaded"
+                                      Background="{StaticResource Brush.Surface2}" />
+
+                    <Polyline x:Name="TrailLine"
+                              Panel.ZIndex="10"
+                              IsHitTestVisible="False"
+                              Stroke="#FFFF9933"
+                              StrokeThickness="3.5"
+                              StrokeLineJoin="Round"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" />
+                </Grid>
             </Border>
 
             <!-- Legacy bottom strip: GCS status, coordinates, distance. -->

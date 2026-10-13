@@ -20,7 +20,7 @@ public partial class MapView : UserControl
     private void OnMapLoaded(object sender, RoutedEventArgs e)
     {
         if (_host is null && DataContext is MapViewModel viewModel)
-            _host = new GMapHost(Map, viewModel);
+            _host = new GMapHost(Map, TrailLine, viewModel);
     }
 
     private void OnMapUnloaded(object sender, RoutedEventArgs e)

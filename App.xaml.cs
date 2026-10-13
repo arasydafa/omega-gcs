@@ -111,6 +111,10 @@ public partial class App : Application
             var header = "unknown";
             await window.Dispatcher.InvokeAsync(() =>
             {
+                // A tighter zoom (default is 10) so the trail loop is legible in the PNG.
+                if (window.DataContext is MainViewModel main)
+                    main.Map.Zoom = 14;
+
                 if (FindTabControl(window) is { } tabs && tab >= 0 && tab < tabs.Items.Count)
                 {
                     tabs.SelectedIndex = tab;
@@ -121,7 +125,9 @@ public partial class App : Application
                 }
             });
 
-            await Task.Delay(900);
+            // Longer than a frame interval: let the replay finish and the map tiles land
+            // before the screenshot is taken.
+            await Task.Delay(1600);
 
             await window.Dispatcher.InvokeAsync(() =>
             {
@@ -293,6 +299,16 @@ public partial class App : Application
             var sp1Altitude = 435 - (i * 3);
             var sp2Altitude = 400 - (i * 2);
 
+            // A slow elliptical loop around the launch point (~60 m per frame), so the
+            // map trail, the distance read-out and (later) the 3D trajectory have a
+            // visible shape in the self-test screenshot instead of a single dot. The
+            // base sits near a typical GCS position so the loop is in frame when the
+            // map centres on the location service (falling back to the loop itself
+            // when no fix is available).
+            var angle = i * (Math.PI / 15); // 60 frames = 2 laps
+            var latitude = -6.2400 + (0.004 * Math.Sin(angle));
+            var longitude = 106.6200 + (0.006 * Math.Cos(angle));
+
             lines[i] = string.Join(",", new[]
             {
                 "2722",
@@ -306,8 +322,8 @@ public partial class App : Application
                 temperature.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
                 voltage.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
                 gpsTime,
-                "-7.2802",
-                "112.7831",
+                latitude.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture),
+                longitude.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture),
                 "62.8",
                 "6",
                 "SP2Release",

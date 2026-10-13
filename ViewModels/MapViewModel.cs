@@ -14,9 +14,12 @@ public enum MapLayer
     Terrain,
 }
 
+/// <summary>One GPS sample of the flight trail drawn across the map, in degrees.</summary>
+public readonly record struct TrailPoint(double Latitude, double Longitude);
+
 /// <summary>
-/// Map tab: container marker, GCS marker, the GCS fix status, the distance read-out and
-/// the zoom / layer controls.
+/// Map tab: container marker, GCS marker, the flight trail line, the GCS fix status, the
+/// distance read-out and the zoom / layer controls.
 ///
 /// <para>
 /// Legacy parity (Form1.cs):
@@ -105,6 +108,41 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private MapLayer _layer = MapLayer.Satellite;
 
+    // ----- flight trail ----------------------------------------------------
+
+    /// <summary>Hard cap on trail length; the oldest chunk is dropped past it.</summary>
+    private const int MaxTrailPoints = 5000;
+
+    private const int TrailTrimChunk = 500;
+
+    /// <summary>GPS jitter guard: samples closer than this to the previous one are skipped.</summary>
+    private const double MinTrailStepMetres = 0.5;
+
+    /// <summary>
+    /// The trail itself. Frames arrive on the link/replay thread while
+    /// <see cref="ClearTrailCommand"/> runs on the UI thread, so every access locks it;
+    /// the events are raised inside that lock to keep "append" and "clear" ordered
+    /// against each other (subscribers only queue dispatcher work - never block).
+    /// </summary>
+    private readonly List<TrailPoint> _trail = new();
+
+    /// <summary>Show / hide the trail line on the map (the data stays either way).</summary>
+    [ObservableProperty]
+    private bool _trailVisible = true;
+
+    /// <summary>Points currently in the trail - shown next to the toggle.</summary>
+    [ObservableProperty]
+    private int _trailCount;
+
+    /// <summary>A point joined the end of the trail (raised on the frame thread).</summary>
+    public event EventHandler<TrailPoint>? TrailAppended;
+
+    /// <summary>The oldest points were dropped after hitting <see cref="MaxTrailPoints"/>.</summary>
+    public event EventHandler<int>? TrailTrimmed;
+
+    /// <summary>The trail was emptied.</summary>
+    public event EventHandler? TrailCleared;
+
     /// <summary>True when the container marker has a position worth centring on.</summary>
     public bool HasContainerFix => GeoDistance.HasFix(ContainerLatitude, ContainerLongitude);
 
@@ -123,6 +161,25 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SelectTerrain() => Layer = MapLayer.Terrain;
 
+    /// <summary>Erase the flight path (the trail survives tab switches, not this button).</summary>
+    [RelayCommand]
+    private void ClearTrail()
+    {
+        lock (_trail)
+        {
+            _trail.Clear();
+            TrailCount = 0;
+            TrailCleared?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Copy of the trail, so a re-created map host can redraw what a previous one showed.</summary>
+    public TrailPoint[] SnapshotTrail()
+    {
+        lock (_trail)
+            return [.. _trail];
+    }
+
     /// <summary>Legacy Map_Region (L873-910): the container marker follows every frame.</summary>
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
     {
@@ -130,6 +187,48 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         ContainerLongitude = packet.Container.Longitude;
         UpdateDistance();
         ContainerFixChanged?.Invoke(this, EventArgs.Empty);
+        AppendTrailPoint();
+    }
+
+    /// <summary>
+    /// Every fix joins the flight trail (the line the map draws across the ground track).
+    /// Fixes without a real position are ignored, jittery repeats within
+    /// <see cref="MinTrailStepMetres"/> are skipped so a hovering payload does not stack
+    /// points, and the oldest <see cref="TrailTrimChunk"/> points are dropped past
+    /// <see cref="MaxTrailPoints"/> so a long flight cannot grow the render cost of the
+    /// map without bound.
+    /// </summary>
+    private void AppendTrailPoint()
+    {
+        lock (_trail)
+        {
+            if (!HasContainerFix)
+                return;
+
+            var point = new TrailPoint(ContainerLatitude, ContainerLongitude);
+
+            if (_trail.Count > 0)
+            {
+                TrailPoint last = _trail[^1];
+                if (GeoDistance.HaversineMetres(
+                        last.Latitude, last.Longitude, point.Latitude, point.Longitude)
+                    < MinTrailStepMetres)
+                {
+                    return;
+                }
+            }
+
+            _trail.Add(point);
+
+            if (_trail.Count > MaxTrailPoints)
+            {
+                _trail.RemoveRange(0, TrailTrimChunk);
+                TrailTrimmed?.Invoke(this, TrailTrimChunk);
+            }
+
+            TrailCount = _trail.Count;
+            TrailAppended?.Invoke(this, point);
+        }
     }
 
     /// <summary>
