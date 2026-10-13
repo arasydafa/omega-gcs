@@ -4,6 +4,7 @@ using Gcs.Core.Parsing;
 using Gcs.Core.Profile;
 using Gcs.Logging;
 using Gcs.Simulation;
+using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Serial;
 using Gcs.Transport.Settings;
@@ -14,16 +15,19 @@ namespace Omega_Ground_Control_Station.Services;
 /// Composition root of the WPF app. Owns every long-lived service and wires the data
 /// flow that used to live inside Form1.cs:
 ///
-///   serial line ──▶ TelemetryParser ──▶ TelemetryCsvLogger (3 CSVs, opt-in per file)
-///                                   └─▶ MqttTelemetryPublisher (opt-in)
-///                                   └─▶ FrameAccepted / FrameRejected (UI, via events)
+///   telemetry link line ──▶ TelemetryParser ──▶ TelemetryCsvLogger (3 CSVs, opt-in per file)
+///                                           └─▶ MqttTelemetryPublisher (opt-in)
+///                                           └─▶ FrameAccepted / FrameRejected (UI, via events)
 ///
-///   ReplayEngine tick ──▶ #CMD,&lt;team&gt;,SIMP,&lt;type&gt;~ ──▶ serial port
+///   ReplayEngine tick ──▶ #CMD,&lt;team&gt;,SIMP,&lt;type&gt;~ ──▶ telemetry link
 ///                       └─▶ console line (CMD window)
-///                       └─▶ local parse when the serial port is down, so the map and
+///                       └─▶ local parse when the link is down, so the map and
 ///                           the graphs still move while replaying without hardware.
 ///
-/// No UI types in here. Events are raised on background threads (serial reader, replay
+/// The physical link (serial, TCP or UDP) is chosen in the settings and owned by a
+/// LinkManager; nothing above the services layer learns which one is live.
+///
+/// No UI types in here. Events are raised on background threads (link reader, replay
 /// timer), so view models must marshal to the dispatcher themselves.
 /// </summary>
 public sealed class GcsAppServices : IDisposable
@@ -33,6 +37,9 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Swapped when the team id changes (see <see cref="Save"/>).</summary>
     private TelemetryParser _parser;
+
+    /// <summary>The active link (or failover chain); swapped when the link config changes.</summary>
+    private LinkManager _links;
 
     /// <summary>Path of the CSV last imported for the SIMP replay.</summary>
     private string? _simulationPath;
@@ -53,8 +60,12 @@ public sealed class GcsAppServices : IDisposable
         _parser = CreateParser(Settings, Profile);
 
         Serial = new SerialTelemetrySource();
-        Serial.LineReceived += OnSerialLineReceived;
-        Serial.Faulted += (_, message) => SerialFaulted?.Invoke(this, message);
+
+        // One pipeline for every physical link: the manager owns the active link
+        // (serial by default) and relays its lines and faults into the app flow.
+        _links = CreateLinkManager(Settings);
+        _links.LineReceived += OnLinkLineReceived;
+        _links.Faulted += OnLinkFaulted;
 
         CsvLogger = new TelemetryCsvLogger(new CsvLogOptions
         {
@@ -86,6 +97,15 @@ public sealed class GcsAppServices : IDisposable
 
     public SerialTelemetrySource Serial { get; }
 
+    /// <summary>Active telemetry link (serial / TCP / UDP), with failover when configured.</summary>
+    public LinkManager Links => _links;
+
+    /// <summary>True while the active telemetry link is open.</summary>
+    public bool LinkConnected => _links.Active is { IsConnected: true };
+
+    /// <summary>True when the station rides a serial port (the serial section drives its endpoint).</summary>
+    public bool IsSerialLink => Settings.Link.IsSerial;
+
     public TelemetryCsvLogger CsvLogger { get; private set; }
 
     public MqttTelemetryPublisher Mqtt { get; private set; }
@@ -96,7 +116,7 @@ public sealed class GcsAppServices : IDisposable
 
     // ----- events (raised on background threads) --------------------------
 
-    /// <summary>Raw line just read from the serial port (before parsing).</summary>
+    /// <summary>Raw line just read from the active telemetry link (before parsing).</summary>
     public event EventHandler<string>? LineReceived;
 
     /// <summary>Frame parsed and accepted: display it, log it, publish it.</summary>
@@ -111,7 +131,7 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Line the serial monitor should append (replay SIMP commands).</summary>
     public event EventHandler<string>? SerialConsoleLine;
 
-    /// <summary>Serial port level failure (yanked cable, buffer overflow, ...).</summary>
+    /// <summary>Telemetry link failure (yanked cable, connection reset, buffer overflow, ...).</summary>
     public event EventHandler<string>? SerialFaulted;
 
     /// <summary>MQTT link failure; the publisher stays alive and counts drops.</summary>
@@ -139,6 +159,11 @@ public sealed class GcsAppServices : IDisposable
             // Parser: rebuilt so the team id gate follows the new settings.
             _parser = CreateParser(settings, Profile);
 
+            // Telemetry link: rebuilt only when its kind or endpoint actually changed,
+            // so a team or MQTT edit never disturbs a live connection.
+            if (LinkConfigChanged(settings))
+                SwapLink(settings);
+
             // CSV logger: file names depend on the team id, so active logs are rotated
             // onto files of the new team before continuing.
             if (!RotateLogger(settings))
@@ -158,10 +183,42 @@ public sealed class GcsAppServices : IDisposable
         return SettingsStore.Save(settings);
     }
 
-    // ----- serial ---------------------------------------------------------
+    // ----- link ------------------------------------------------------------
+
+    /// <summary>
+    /// Opens the telemetry link. For a serial link the given port/baud (the dropdown
+    /// selection) become the endpoint; the choice is persisted only once the port is
+    /// open, like the legacy GUI which remembered a working link. False with the reason
+    /// in <see cref="LinkManager.LastError"/>.
+    /// </summary>
+    public bool ConnectLink(SerialPortOptions? serial = null)
+    {
+        if (_disposed)
+            return false;
+
+        if (serial is not null && Settings.Link.IsSerial && Settings.Serial != serial)
+        {
+            // Swap the adapter first so it opens exactly what the operator just picked.
+            SwapLink((Settings with { Serial = serial }).Normalized());
+        }
+
+        if (!_links.Open())
+            return false;
+
+        // Remember the working link for the next run.
+        SettingsStore.Save(Settings);
+        return true;
+    }
+
+    /// <summary>Closes the active link (the configuration stays, so it can reopen).</summary>
+    public void DisconnectLink()
+    {
+        if (!_disposed)
+            _links.Close();
+    }
 
     /// <summary>Writes a command to the telemetry link. False when nothing is connected.</summary>
-    public bool SendToSerial(string data) => !_disposed && Serial.Send(data);
+    public bool SendToSerial(string data) => !_disposed && _links.Send(data);
 
     /// <summary>Appends a line to the CMD console (thread-safe: subscribers marshal).</summary>
     public void EmitConsoleLine(string line) => ConsoleLine?.Invoke(this, line);
@@ -253,16 +310,19 @@ public sealed class GcsAppServices : IDisposable
 
     // ----- pipeline -------------------------------------------------------
 
-    private void OnSerialLineReceived(object? sender, string line)
+    private void OnLinkLineReceived(object? sender, string line)
     {
         if (_disposed)
             return;
 
         LineReceived?.Invoke(this, line);
-        ProcessLine(line, fromSerial: true);
+        ProcessLine(line, fromLink: true);
     }
 
-    private void ProcessLine(string line, bool fromSerial)
+    private void OnLinkFaulted(object? sender, string message)
+        => SerialFaulted?.Invoke(this, message);
+
+    private void ProcessLine(string line, bool fromLink)
     {
         ParseResult result = _parser.Parse(line);
 
@@ -271,7 +331,7 @@ public sealed class GcsAppServices : IDisposable
             // Logging is a no-op while all three files are stopped.
             CsvLogger.Write(result.Packet!);
 
-            if (fromSerial && Mqtt.Enabled)
+            if (fromLink && Mqtt.Enabled)
                 Mqtt.Publish(line);
 
             FrameAccepted?.Invoke(this, result.Packet!);
@@ -289,14 +349,14 @@ public sealed class GcsAppServices : IDisposable
 
         // Parity with timerSimulation_Tick: the SIMP command goes out on the wire and the
         // console line lands in the serial monitor (legacy wrote it to SerialDataTextBox).
-        Serial.Send(e.Command);
+        _links.Send(e.Command);
         SerialConsoleLine?.Invoke(this, e.ConsoleLine);
 
         // Deviation from the base GUI, on purpose: without hardware the base GUI just
-        // showed a silent port. Here the frame is also parsed locally while the serial
-        // port is down, so map markers and graphs move during a pure desktop replay.
-        if (!Serial.IsConnected)
-            ProcessLine(e.TelemetryLine, fromSerial: false);
+        // showed a silent port. Here the frame is also parsed locally while the link
+        // is down, so map markers and graphs move during a pure desktop replay.
+        if (!LinkConnected)
+            ProcessLine(e.TelemetryLine, fromLink: false);
 
         ReplayStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -310,6 +370,49 @@ public sealed class GcsAppServices : IDisposable
             // every frame, and a wire format without a team field ignores the gate).
             profile.ToParserOptions(settings.TeamId),
             profile.ToTelemetrySchema());
+
+    private LinkManager CreateLinkManager(AppSettings settings)
+    {
+        var options = settings.Link;
+
+        ITelemetryLink link = options.Kind switch
+        {
+            LinkOptions.TcpKind => new TcpTelemetryLink(options.TcpHost, options.TcpPort),
+            LinkOptions.UdpKind => new UdpTelemetryLink(
+                options.UdpListenPort, options.UdpRemoteHost, options.UdpRemotePort),
+
+            // Serial wraps the shared source, so the port picker on the Flight Data tab
+            // and the pipeline see exactly the same connection.
+            _ => new SerialTelemetryLink(Serial, settings.Serial),
+        };
+
+        return new LinkManager([link]);
+    }
+
+    /// <summary>True when the link kind or its live endpoint would change.</summary>
+    private bool LinkConfigChanged(AppSettings next)
+        => Settings.Link != next.Link
+        || (next.Link.IsSerial && Settings.Serial != next.Serial);
+
+    /// <summary>Swaps the link manager for a new configuration and updates <see cref="Settings"/>.</summary>
+    private void SwapLink(AppSettings settings)
+    {
+        var previous = _links;
+        previous.LineReceived -= OnLinkLineReceived;
+        previous.Faulted -= OnLinkFaulted;
+
+        // Leaving the serial link behind: drop its connection too (the adapter only
+        // unhooks — the source itself is owned by this service).
+        if (Settings.Link.IsSerial && !settings.Link.IsSerial)
+            Serial.Disconnect();
+
+        _links = CreateLinkManager(settings);
+        _links.LineReceived += OnLinkLineReceived;
+        _links.Faulted += OnLinkFaulted;
+
+        Settings = settings;
+        previous.Dispose();
+    }
 
     private static MqttTelemetryPublisher CreatePublisher(AppSettings settings)
         // Parity: the legacy station only publishes after MQTTButton_Click, so the
@@ -381,7 +484,8 @@ public sealed class GcsAppServices : IDisposable
                 return;
             _disposed = true;
 
-            Serial.LineReceived -= OnSerialLineReceived;
+            _links.LineReceived -= OnLinkLineReceived;
+            _links.Faulted -= OnLinkFaulted;
             Replay.FrameEmitted -= OnReplayFrameEmitted;
 
             try
@@ -393,6 +497,7 @@ public sealed class GcsAppServices : IDisposable
                 // Best effort on shutdown.
             }
 
+            _links.Dispose();
             Serial.Dispose();
             Replay.Dispose();
             CsvLogger.Dispose();

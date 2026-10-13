@@ -62,10 +62,10 @@ public sealed partial class CmdViewModel : ObservableObject
         var typed = (CommandInput ?? string.Empty).Trim();
         CommandInput = string.Empty;
 
-        // Parity: the whole handler only runs while the port is open (L1928).
-        if (!_services.Serial.IsConnected)
+        // Parity: the whole handler only runs while the link is open (L1928).
+        if (!_services.LinkConnected)
         {
-            CmdConsoleText = Append(CmdConsoleText, "Serial port is closed - command not sent.");
+            CmdConsoleText = Append(CmdConsoleText, "Telemetry link is closed - command not sent.");
             return;
         }
 
@@ -297,7 +297,7 @@ public sealed partial class CmdViewModel : ObservableObject
         });
 
     private void OnSerialFaulted(object? sender, string message)
-        => OnUi(() => SerialConsoleText = Append(SerialConsoleText, $"[serial] {message}"));
+        => OnUi(() => SerialConsoleText = Append(SerialConsoleText, $"[link] {message}"));
 
     private static void OnUi(Action action)
         => System.Windows.Application.Current?.Dispatcher.BeginInvoke(action);

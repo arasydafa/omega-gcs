@@ -10,7 +10,9 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// SERIAL PORT section of the left rail: COM/baud dropdowns plus connect / disconnect /
 /// restart, mirroring Form1.cs L394-477.
 ///
-/// Deviations, both on purpose:
+/// Deviations, all on purpose:
+/// - connect and disconnect run through the station's link manager, so when the settings
+///   select TCP or UDP the same button opens that link instead of a COM port;
 /// - the port and baud that actually connected are persisted to appsettings.json, so the
 ///   station reopens the same link on the next run;
 /// - every failure surfaces through <see cref="PortStatusText"/> instead of a MessageBox.
@@ -76,6 +78,23 @@ public sealed partial class SerialViewModel : ObservableObject
     [RelayCommand]
     private void Connect()
     {
+        // Non-serial links take their endpoint from settings; the dropdowns are serial-only.
+        if (!_services.IsSerialLink)
+        {
+            if (_services.ConnectLink())
+            {
+                PortStatusText = "Connected To Telemetry Link";
+            }
+            else
+            {
+                LastError = _services.Links.LastError;
+                PortStatusText = "Can't Connect To Telemetry Link, Try Again!";
+            }
+
+            UpdateConnectionFlag();
+            return;
+        }
+
         if (SelectedPort is null)
         {
             LastError = "No serial port selected.";
@@ -86,21 +105,18 @@ public sealed partial class SerialViewModel : ObservableObject
         if (!int.TryParse(SelectedBaud, out var baud))
             baud = SerialPortOptions.StandardBaudRates[^1];
 
+        // The service swaps the link adapter for the picked endpoint, opens it and
+        // persists the choice only on success (legacy remembered a working link).
         var options = new SerialPortOptions { PortName = SelectedPort, BaudRate = baud };
-        var ok = _services.Serial.Connect(options);
+        var ok = _services.ConnectLink(options);
 
         if (ok)
         {
-            // Remember the working link for the next run.
-            _ = _services.Save(_services.Settings with
-            {
-                Serial = _services.Settings.Serial with { PortName = options.PortName, BaudRate = options.BaudRate },
-            });
             PortStatusText = "Connected To Serial Port";
         }
         else
         {
-            LastError = _services.Serial.LastError;
+            LastError = _services.Links.LastError ?? _services.Serial.LastError;
             PortStatusText = "Can't Connect To Serial Port, Try Again!";
         }
 
@@ -110,7 +126,7 @@ public sealed partial class SerialViewModel : ObservableObject
     [RelayCommand]
     private void Disconnect()
     {
-        _services.Serial.Disconnect();
+        _services.DisconnectLink();
         SetStatus(disconnected: true);
     }
 
@@ -118,7 +134,7 @@ public sealed partial class SerialViewModel : ObservableObject
     [RelayCommand]
     private void RestartPort()
     {
-        _services.Serial.Disconnect();
+        _services.DisconnectLink();
         SetStatus(disconnected: true);
         RefreshPorts(null);
     }
@@ -144,5 +160,5 @@ public sealed partial class SerialViewModel : ObservableObject
     }
 
     private void UpdateConnectionFlag()
-        => IsConnected = _services.Serial.IsConnected;
+        => IsConnected = _services.LinkConnected;
 }
