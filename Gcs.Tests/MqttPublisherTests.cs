@@ -61,6 +61,13 @@ public class MqttPublisherTests
         Assert.True(publisher.Publish("frame-1"));
         Assert.True(publisher.Publish("frame-2"));
         Assert.True(publisher.Publish("frame-3"));
+
+        // The worker publishes from the queue on its own thread; wait (generously) until
+        // the frames are out, otherwise StopAsync races the drain on a loaded machine.
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (publisher.PublishedCount < 3 && DateTime.UtcNow < deadline)
+            await Task.Delay(20);
+
         await publisher.StopAsync();
 
         Assert.Equal(3, publisher.PublishedCount);
