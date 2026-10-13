@@ -1,5 +1,7 @@
+using System.IO;
 using Gcs.Core.Models;
 using Gcs.Core.Parsing;
+using Gcs.Core.Profile;
 using Gcs.Logging;
 using Gcs.Simulation;
 using Gcs.Transport.Mqtt;
@@ -40,7 +42,15 @@ public sealed class GcsAppServices : IDisposable
         SettingsStore = new AppSettingsStore();
         Settings = SettingsStore.Load();
 
-        _parser = CreateParser(Settings);
+        // Mission profile: wire format plus command table. mission-profile.json next to
+        // the executable overrides the built-in legacy profile; an unreadable or invalid
+        // file falls back to legacy with the reason in ProfileError, never a dead start.
+        var profileLoader = new ProfileLoader();
+        Profile = profileLoader.LoadOrDefault(
+            Path.Combine(AppContext.BaseDirectory, ProfileLoader.FileName));
+        ProfileError = profileLoader.LastError;
+
+        _parser = CreateParser(Settings, Profile);
 
         Serial = new SerialTelemetrySource();
         Serial.LineReceived += OnSerialLineReceived;
@@ -65,6 +75,12 @@ public sealed class GcsAppServices : IDisposable
     public AppSettingsStore SettingsStore { get; }
 
     public AppSettings Settings { get; private set; }
+
+    /// <summary>Active mission profile: wire format, field layout and command table.</summary>
+    public MissionProfile Profile { get; }
+
+    /// <summary>Why the profile file was rejected (when it was); legacy profile is active.</summary>
+    public string? ProfileError { get; }
 
     public TelemetryParser Parser => _parser;
 
@@ -120,8 +136,8 @@ public sealed class GcsAppServices : IDisposable
         {
             settings = settings.Normalized();
 
-            // Parser: team id gate.
-            _parser = CreateParser(settings);
+            // Parser: rebuilt so the team id gate follows the new settings.
+            _parser = CreateParser(settings, Profile);
 
             // CSV logger: file names depend on the team id, so active logs are rotated
             // onto files of the new team before continuing.
@@ -287,12 +303,13 @@ public sealed class GcsAppServices : IDisposable
 
     // ----- helpers --------------------------------------------------------
 
-    private static TelemetryParser CreateParser(AppSettings settings)
-        => new(new ParserOptions
-        {
-            // Frames from other teams are dropped, same as the base GUI's team filter.
-            ExpectedTeamId = settings.TeamId,
-        });
+    private static TelemetryParser CreateParser(AppSettings settings, MissionProfile profile)
+        => new(
+            // Envelope, delimiter and field layout come from the mission profile; the
+            // team gate is set only for a configured team (a team-less station accepts
+            // every frame, and a wire format without a team field ignores the gate).
+            profile.ToParserOptions(settings.TeamId),
+            profile.ToTelemetrySchema());
 
     private static MqttTelemetryPublisher CreatePublisher(AppSettings settings)
         // Parity: the legacy station only publishes after MQTTButton_Click, so the
