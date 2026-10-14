@@ -29,8 +29,9 @@
                         VerticalAlignment="Center"
                         ToolTip="Import a CSV file (legacy Import button)">
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="pack://siteoforigin:,,,/Assets/Icons/import.png" Height="18" Stretch="Uniform"
-                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ContentControl Style="{StaticResource Icon.FileImport}" Width="18" Height="18"
+                                         Foreground="{StaticResource Brush.White}"
+                                         VerticalAlignment="Center" Margin="0,0,8,0" />
                         <TextBlock Text="Import CSV" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>

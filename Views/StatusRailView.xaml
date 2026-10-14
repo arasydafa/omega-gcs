@@ -20,7 +20,11 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Image Grid.Column="0" Source="pack://siteoforigin:,,,/Assets/Icons/id.png" Width="46" Height="46" Stretch="Uniform" />
+                    <Border Grid.Column="0" Width="46" Height="46" CornerRadius="12"
+                            Background="{StaticResource Brush.Navy}">
+                        <ContentControl Style="{StaticResource Icon.Tag}" Width="24" Height="24"
+                                         Foreground="{StaticResource Brush.White}" />
+                    </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
                         <TextBlock Text="TEAM ID" Style="{StaticResource Text.Muted}" />
                         <TextBlock Text="{Binding State.TeamId, StringFormat={}{0:0000}}"
@@ -38,7 +42,11 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Image Grid.Column="0" Source="pack://siteoforigin:,,,/Assets/Icons/time.png" Width="46" Height="46" Stretch="Uniform" />
+                    <Border Grid.Column="0" Width="46" Height="46" CornerRadius="12"
+                            Background="{StaticResource Brush.Navy}">
+                        <ContentControl Style="{StaticResource Icon.Clock}" Width="24" Height="24"
+                                         Foreground="{StaticResource Brush.White}" />
+                    </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
                         <TextBlock Text="Mission Time" Style="{StaticResource Text.Label}"
                                    Foreground="{StaticResource Brush.Muted}" />
@@ -56,7 +64,11 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Image Grid.Column="0" Source="pack://siteoforigin:,,,/Assets/Icons/software.png" Width="46" Height="46" Stretch="Uniform" />
+                    <Border Grid.Column="0" Width="46" Height="46" CornerRadius="12"
+                            Background="{StaticResource Brush.Navy}">
+                        <ContentControl Style="{StaticResource Icon.Chip}" Width="24" Height="24"
+                                         Foreground="{StaticResource Brush.White}" />
+                    </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
                         <TextBlock Text="Software State" Style="{StaticResource Text.Label}"
                                    Foreground="{StaticResource Brush.Muted}" />
@@ -160,7 +172,7 @@
                                 Command="{Binding Simulation.ImportCommand}"
                                 ToolTip="Import CSV File"
                                 Padding="8">
-                            <Image Source="pack://siteoforigin:,,,/Assets/Icons/import.png" Width="26" Height="26" Stretch="Uniform" />
+                            <ContentControl Style="{StaticResource Icon.FileImport}" Width="26" Height="26" />
                         </Button>
                         <Border Grid.Column="1" Style="{StaticResource Border.Chip}" Margin="8,0,0,0">
                             <TextBlock Text="{Binding Simulation.CsvPath}"
@@ -246,7 +258,8 @@
                                 Command="{Binding Serial.ConnectCommand}"
                                 ToolTip="Connect"
                                 Padding="14,10">
-                            <Image Source="pack://siteoforigin:,,,/Assets/Icons/connected.png" Width="34" Height="34" Stretch="Uniform" />
+                            <ContentControl Style="{StaticResource Icon.Link}" Width="34" Height="34"
+                                             Foreground="{StaticResource Brush.White}" />
                         </Button>
 
                         <Button Grid.Column="2"
@@ -255,8 +268,8 @@
                                 ToolTip="Disconnect"
                                 Padding="10,10"
                                 Margin="8,0,0,0">
-                            <!-- disconnected.png is a near-white glyph: it needs a dark face. -->
-                            <Image Source="pack://siteoforigin:,,,/Assets/Icons/disconnected.png" Width="26" Height="26" Stretch="Uniform" />
+                            <ContentControl Style="{StaticResource Icon.Unlink}" Width="26" Height="26"
+                                             Foreground="{StaticResource Brush.White}" />
                         </Button>
                     </Grid>
 
@@ -267,7 +280,7 @@
                             Padding="10,8"
                             Margin="0,8,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <Image Source="pack://siteoforigin:,,,/Assets/Icons/restart.png" Width="22" Height="22" Stretch="Uniform" />
+                            <ContentControl Style="{StaticResource Icon.Restart}" Width="22" Height="22" />
                             <TextBlock Text="Restart" Style="{StaticResource Text.Label}" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>

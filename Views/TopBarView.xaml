@@ -45,7 +45,7 @@
                         ToolTip="Restart the station"
                         Padding="10,8">
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="pack://siteoforigin:,,,/Assets/Icons/restart2.png" Height="26" Stretch="Uniform" />
+                        <ContentControl Style="{StaticResource Icon.Restart}" Width="26" Height="26" />
                         <TextBlock Text="Restart" Style="{StaticResource Text.Label}"
                                    VerticalAlignment="Center" Margin="8,0,0,0" />
                     </StackPanel>
@@ -57,7 +57,8 @@
                         Padding="10,8"
                         Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
-                        <Image Source="pack://siteoforigin:,,,/Assets/Icons/power2.png" Height="26" Stretch="Uniform" />
+                        <ContentControl Style="{StaticResource Icon.Power}" Width="26" Height="26"
+                                         Foreground="{StaticResource Brush.White}" />
                         <TextBlock Text="Power" Style="{StaticResource Text.Label}"
                                    Foreground="{StaticResource Brush.White}"
                                    VerticalAlignment="Center" Margin="8,0,0,0" />

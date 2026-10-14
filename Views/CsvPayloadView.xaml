@@ -32,8 +32,9 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Image Source="pack://siteoforigin:,,,/Assets/Icons/payload1.png" Height="30" Stretch="Uniform"
-                               VerticalAlignment="Center" />
+                        <ContentControl Style="{StaticResource Icon.Dish}" Width="30" Height="30"
+                                         Foreground="{StaticResource Brush.Navy}"
+                                         VerticalAlignment="Center" />
                         <TextBlock Text="Payload 1"
                                    Style="{StaticResource Text.Heading}"
                                    Foreground="{StaticResource Brush.Navy}"
@@ -121,8 +122,9 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Image Source="pack://siteoforigin:,,,/Assets/Icons/payload2.png" Height="30" Stretch="Uniform"
-                               VerticalAlignment="Center" />
+                        <ContentControl Style="{StaticResource Icon.Dish}" Width="30" Height="30"
+                                         Foreground="{StaticResource Brush.Navy}"
+                                         VerticalAlignment="Center" />
                         <TextBlock Text="Payload 2"
                                    Style="{StaticResource Text.Heading}"
                                    Foreground="{StaticResource Brush.Navy}"

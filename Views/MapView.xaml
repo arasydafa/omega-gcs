@@ -178,24 +178,24 @@
                         ToolTip="Satellite"
                         Command="{Binding SelectSatelliteCommand}"
                         Padding="8" Margin="0,0,0,12" Width="104" Height="104">
-                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/map-satellite.png"
-                           Width="76" Height="76" Stretch="Uniform" />
+                    <ContentControl Style="{StaticResource Icon.Satellite}" Width="76" Height="76"
+                                     Foreground="{StaticResource Brush.Navy}" />
                 </Button>
 
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Default map"
                         Command="{Binding SelectDefaultCommand}"
                         Padding="8" Margin="0,0,0,12" Width="104" Height="104">
-                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/map-default.png"
-                           Width="76" Height="76" Stretch="Uniform" />
+                    <ContentControl Style="{StaticResource Icon.Map}" Width="76" Height="76"
+                                     Foreground="{StaticResource Brush.Navy}" />
                 </Button>
 
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Terrain"
                         Command="{Binding SelectTerrainCommand}"
                         Padding="8" Margin="0,0,0,12" Width="104" Height="104">
-                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/map-terrain.png"
-                           Width="76" Height="76" Stretch="Uniform" />
+                    <ContentControl Style="{StaticResource Icon.Terrain}" Width="76" Height="76"
+                                     Foreground="{StaticResource Brush.Navy}" />
                 </Button>
 
                 <Border Style="{StaticResource Border.Chip}" Margin="0,4,0,0">

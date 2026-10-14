@@ -26,8 +26,9 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/log-container.png" Height="32" Stretch="Uniform"
-                           VerticalAlignment="Center" />
+                    <ContentControl Style="{StaticResource Icon.Box}" Width="32" Height="32"
+                                     Foreground="{StaticResource Brush.Navy}"
+                                     VerticalAlignment="Center" />
                     <TextBlock Text="CSV Container"
                                Style="{StaticResource Text.Heading}"
                                Foreground="{StaticResource Brush.Navy}"

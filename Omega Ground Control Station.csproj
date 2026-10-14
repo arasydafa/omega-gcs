@@ -42,8 +42,8 @@
          copied loose next to the exe; Themes/OmegaFonts.cs points the theme's
          Font.Ui/Font.Mono keys at them by absolute path. -->
     <Content Include="Assets\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Domain icons copied from the legacy Resources folder (read-only base repo). -->
-    <Content Include="Assets\Icons\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- UI icons are vector Path glyphs in Themes/OmegaIcons.xaml (no raster assets).
+         Legacy PNG icons under Assets\Icons are gone. -->
   </ItemGroup>
 
   <ItemGroup>

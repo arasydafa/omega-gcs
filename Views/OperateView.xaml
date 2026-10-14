@@ -71,11 +71,12 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <Image Grid.Column="0"
-                                       Source="pack://siteoforigin:,,,/Assets/Icons/rocket.png"
-                                       Height="72" Stretch="Uniform"
-                                       Margin="0,0,14,0"
-                                       VerticalAlignment="Center" />
+                                <ContentControl Grid.Column="0"
+                                                Style="{StaticResource Icon.Rocket}"
+                                                Width="72" Height="72"
+                                                Foreground="#FF9933"
+                                                Margin="0,0,14,0"
+                                                VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Altitude" Style="{StaticResource Text.Label}" Foreground="{StaticResource Brush.Muted}" />
                                     <StackPanel Orientation="Horizontal">
@@ -100,9 +101,9 @@
                                 Margin="0,0,4,0"
                                 Padding="12">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Image Source="pack://siteoforigin:,,,/Assets/Icons/voltage.png"
-                                       Height="34" Stretch="Uniform"
-                                       Margin="0,0,10,0" />
+                                <ContentControl Style="{StaticResource Icon.Bolt}"
+                                                 Width="34" Height="34"
+                                                 Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" FontSize="11" />
                                     <StackPanel Orientation="Horizontal">
@@ -118,9 +119,9 @@
                                 Margin="4,0,4,0"
                                 Padding="12">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Image Source="pack://siteoforigin:,,,/Assets/Icons/temperature.png"
-                                       Height="34" Stretch="Uniform"
-                                       Margin="0,0,10,0" />
+                                <ContentControl Style="{StaticResource Icon.Thermometer}"
+                                                 Width="34" Height="34"
+                                                 Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" FontSize="11" />
                                     <StackPanel Orientation="Horizontal">
@@ -136,9 +137,9 @@
                                 Margin="4,0,0,0"
                                 Padding="12">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Image Source="pack://siteoforigin:,,,/Assets/Icons/container.png"
-                                       Height="34" Stretch="Uniform"
-                                       Margin="0,0,10,0" />
+                                <ContentControl Style="{StaticResource Icon.Box}"
+                                                 Width="34" Height="34"
+                                                 Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" FontSize="11" />
                                     <TextBlock Text="{Binding FlightData.ContainerPacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="22" />
@@ -157,11 +158,12 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <Image Grid.Column="0"
-                                   Source="pack://siteoforigin:,,,/Assets/Icons/gps.png"
-                                   Height="72" Stretch="Uniform"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,12,0" />
+                            <ContentControl Grid.Column="0"
+                                            Style="{StaticResource Icon.Gps}"
+                                            Width="72" Height="72"
+                                            Foreground="#FF9933"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,12,0" />
 
                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                 <Grid.RowDefinitions>
@@ -218,8 +220,8 @@
                             <!-- Container log -->
                             <StackPanel Grid.Column="0" HorizontalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/log-container.png" Height="34" Stretch="Uniform"
-                                           ToolTip="{Binding Logs.ContainerFilePath}" />
+                                    <ContentControl Style="{StaticResource Icon.Box}" Width="34" Height="34"
+                                                     ToolTip="{Binding Logs.ContainerFilePath}" />
                                     <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="6,2,0,0">
                                         <Ellipse.Style>
                                             <Style TargetType="Ellipse">
@@ -244,8 +246,8 @@
                             <!-- Payload 1 log -->
                             <StackPanel Grid.Column="1" HorizontalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/log-sp1.png" Height="34" Stretch="Uniform"
-                                           ToolTip="{Binding Logs.Payload1FilePath}" />
+                                    <ContentControl Style="{StaticResource Icon.Dish}" Width="34" Height="34"
+                                                     ToolTip="{Binding Logs.Payload1FilePath}" />
                                     <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="6,2,0,0">
                                         <Ellipse.Style>
                                             <Style TargetType="Ellipse">
@@ -270,8 +272,8 @@
                             <!-- Payload 2 log -->
                             <StackPanel Grid.Column="2" HorizontalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="pack://siteoforigin:,,,/Assets/Icons/log-sp2.png" Height="34" Stretch="Uniform"
-                                           ToolTip="{Binding Logs.Payload2FilePath}" />
+                                    <ContentControl Style="{StaticResource Icon.Dish}" Width="34" Height="34"
+                                                     ToolTip="{Binding Logs.Payload2FilePath}" />
                                     <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="6,2,0,0">
                                         <Ellipse.Style>
                                             <Style TargetType="Ellipse">
@@ -300,7 +302,7 @@
                                         ToolTip="MQTT publishing (needs all three CSV switches)"
                                         Padding="8">
                                     <StackPanel>
-                                        <Image Source="pack://siteoforigin:,,,/Assets/Icons/mosquitto-colour.png" Height="36" Stretch="Uniform" />
+                                <ContentControl Style="{StaticResource Icon.Broadcast}" Width="36" Height="36" />
                                         <TextBlock HorizontalAlignment="Center" Margin="0,4,0,0">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
@@ -339,7 +341,7 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <Image Source="pack://siteoforigin:,,,/Assets/Icons/payload1.png" Height="58" Stretch="Uniform" />
+                                <ContentControl Style="{StaticResource Icon.Dish}" Width="58" Height="58" />
                                 <TextBlock Text="Payload 1" Style="{StaticResource Text.Label}"
                                            HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
                             </StackPanel>
@@ -401,7 +403,7 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <Image Source="pack://siteoforigin:,,,/Assets/Icons/payload2.png" Height="58" Stretch="Uniform" />
+                                <ContentControl Style="{StaticResource Icon.Dish}" Width="58" Height="58" />
                                 <TextBlock Text="Payload 2" Style="{StaticResource Text.Label}"
                                            HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
                             </StackPanel>
@@ -477,8 +479,9 @@
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                         <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Button.Secondary}"
                                 Command="{Binding Cmd.ClearCommand}" Padding="12,4" VerticalAlignment="Center" />
-                        <Image DockPanel.Dock="Left" Source="pack://siteoforigin:,,,/Assets/Icons/cmd.png"
-                               Height="36" Stretch="Uniform" VerticalAlignment="Center" />
+                        <ContentControl DockPanel.Dock="Left" Style="{StaticResource Icon.Terminal}"
+                                         Width="36" Height="36" Foreground="{StaticResource Brush.Navy}"
+                                         VerticalAlignment="Center" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                             <TextBlock Text="Command" Style="{StaticResource Text.Heading}" Foreground="{StaticResource Brush.Navy}" />
                             <TextBlock Text="---" Style="{StaticResource Text.Heading}" Foreground="{StaticResource Brush.Muted}" Margin="14,0" />
@@ -530,7 +533,8 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                        <Image Source="pack://siteoforigin:,,,/Assets/Icons/serial.png" Height="32" Stretch="Uniform" DockPanel.Dock="Left" />
+                        <ContentControl Style="{StaticResource Icon.Code}" Width="32" Height="32"
+                                         Foreground="{StaticResource Brush.Navy}" DockPanel.Dock="Left" />
                         <TextBlock Text="Serial Control" Style="{StaticResource Text.Heading}"
                                    Foreground="{StaticResource Brush.Navy}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
