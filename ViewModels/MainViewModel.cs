@@ -29,7 +29,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Dialogs = dialogs;
 
         // Seed the chips from the configured station team; 0 = no team configured.
-        State = new FlightState { TeamId = services.Settings.TeamId ?? 0 };
+        State = new FlightState(services.Profile) { TeamId = services.Settings.TeamId ?? 0 };
         Serial = new SerialViewModel(services);
         FlightData = new FlightDataViewModel(services, State);
         Cmd = new CmdViewModel(services, State);

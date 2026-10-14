@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
+using Gcs.Core.Profile;
 
 namespace Omega_Ground_Control_Station.ViewModels;
 
@@ -9,11 +10,21 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// fresh from the container's CMD echo. Keeping it in one object avoids a view model
 /// reaching into another one.
 ///
-/// Colours are not stored here — the views bind the booleans through DataTriggers so the
-/// Omega theme stays the single source of colour.
+/// The software state is resolved against the mission profile's state catalog: the rail
+/// shows the operator label plus a severity token (info/success/warn/danger). Severity
+/// tokens are colourless here — the views map them onto theme brushes with DataTriggers
+/// so the Omega theme stays the single source of colour.
 /// </summary>
 public sealed partial class FlightState : ObservableObject
 {
+    private readonly MissionProfile _profile;
+
+    public FlightState(MissionProfile profile)
+    {
+        _profile = profile;
+        ApplySoftwareState("BOOT");
+    }
+
     [ObservableProperty]
     private int teamId = 2722;
 
@@ -21,8 +32,17 @@ public sealed partial class FlightState : ObservableObject
     [ObservableProperty]
     private string missionTime = "00:00:00";
 
+    /// <summary>Raw state token exactly as it arrived on the wire (or the boot default).</summary>
     [ObservableProperty]
     private string softwareState = "BOOT";
+
+    /// <summary>Profile label for <see cref="SoftwareState"/>; falls back to the raw token.</summary>
+    [ObservableProperty]
+    private string softwareStateLabel = "BOOT";
+
+    /// <summary>info / success / warn / danger — drives the state chip colour.</summary>
+    [ObservableProperty]
+    private string softwareStateSeverity = StateDefinition.AlertSeverity;
 
     /// <summary>Downlink command echo ("CMD Echo" until the first frame arrives).</summary>
     [ObservableProperty]
@@ -50,7 +70,7 @@ public sealed partial class FlightState : ObservableObject
     public void ApplyContainer(ContainerTelemetry container)
     {
         MissionTime = container.MissionTime;
-        SoftwareState = string.IsNullOrWhiteSpace(container.SoftwareState) ? SoftwareState : container.SoftwareState;
+        ApplySoftwareState(container.SoftwareState);
         CmdEcho = container.CmdEcho;
         TeamId = container.TeamId;
 
@@ -122,11 +142,25 @@ public sealed partial class FlightState : ObservableObject
     /// <summary>Reset to the power-on chips (Form_Load L286-289).</summary>
     public void ResetToBoot()
     {
-        SoftwareState = "BOOT";
+        ApplySoftwareState("BOOT");
         FlightText = "ON";
         FlightIsOn = true;
         SimulationText = "DISABLE";
         SimulationIsActive = false;
         CmdEcho = "CMD Echo";
+    }
+
+    /// <summary>
+    /// Applies one raw state token: keeps the previous value on an empty frame (the
+    /// legacy rule) and resolves label + severity through the mission profile catalog.
+    /// </summary>
+    private void ApplySoftwareState(string? rawValue)
+    {
+        string raw = string.IsNullOrWhiteSpace(rawValue) ? SoftwareState : rawValue.Trim();
+        (string label, string severity) = _profile.ResolveState(raw);
+
+        SoftwareState = raw;
+        SoftwareStateLabel = label;
+        SoftwareStateSeverity = severity;
     }
 }

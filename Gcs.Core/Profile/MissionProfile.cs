@@ -33,6 +33,9 @@ public sealed record MissionProfile
     /// <summary>Optional dashboard limits; consumed by the widget layer.</summary>
     public IReadOnlyList<FieldLimit> Limits { get; init; } = Array.Empty<FieldLimit>();
 
+    /// <summary>Optional software-state catalog: operator label + severity per wire value.</summary>
+    public IReadOnlyList<StateDefinition> States { get; init; } = Array.Empty<StateDefinition>();
+
     /// <summary>
     /// Validates the document; returns human-readable errors (empty when the profile
     /// is usable). Never throws.
@@ -52,8 +55,32 @@ public sealed record MissionProfile
         ValidatePayloads(errors);
         ValidateCommands(errors);
         ValidateLimits(errors);
+        ValidateStates(errors);
 
         return errors;
+    }
+
+    /// <summary>
+    /// Resolves one raw software-state token against the state catalog: the display
+    /// label (the raw value when the catalog does not declare it) and the severity
+    /// (the alert colour when undeclared, so an unclassified state always stands
+    /// out). Matching ignores case and surrounding whitespace — firmware state
+    /// tokens drift in case only.
+    /// </summary>
+    public (string Label, string Severity) ResolveState(string? rawValue)
+    {
+        string raw = rawValue?.Trim() ?? string.Empty;
+
+        if (raw.Length > 0)
+        {
+            foreach (StateDefinition state in States)
+            {
+                if (string.Equals(state.Value.Trim(), raw, StringComparison.OrdinalIgnoreCase))
+                    return (state.DisplayLabel(raw), state.Severity);
+            }
+        }
+
+        return (raw, StateDefinition.AlertSeverity);
     }
 
     /// <summary>Builds parser options (envelope, delimiter, gates) from the wire section.</summary>
@@ -292,6 +319,29 @@ public sealed record MissionProfile
             }
         }
     }
+
+    private void ValidateStates(List<string> errors)
+    {
+        var values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (StateDefinition state in States)
+        {
+            if (string.IsNullOrWhiteSpace(state.Value))
+            {
+                errors.Add("A software state declares an empty value.");
+                continue;
+            }
+
+            if (!values.Add(state.Value.Trim()))
+                errors.Add($"Software state '{state.Value}' is declared more than once.");
+
+            if (!StateDefinition.Severities.Contains(state.Severity, StringComparer.OrdinalIgnoreCase))
+            {
+                errors.Add($"Software state '{state.Value}' has unknown severity '{state.Severity}'; " +
+                           "use info, success, warn or danger.");
+            }
+        }
+    }
 }
 
 /// <summary>Envelope and gate settings of the wire format.</summary>
@@ -366,4 +416,31 @@ public sealed record FieldLimit
 
     /// <summary>"warn" or "danger".</summary>
     public string Severity { get; init; } = "warn";
+}
+
+/// <summary>
+/// One entry of the profile's software-state catalog: how a wire state token is shown
+/// in the status rail. Undeclared tokens keep the raw value and the alert colour, so a
+/// state the mission never classified can't pass unnoticed.
+/// </summary>
+public sealed record StateDefinition
+{
+    /// <summary>Severity tokens the validator and the Omega theme understand.</summary>
+    public static readonly IReadOnlyList<string> Severities = ["info", "success", "warn", "danger"];
+
+    /// <summary>Severity used for values the catalog does not declare.</summary>
+    public const string AlertSeverity = "danger";
+
+    /// <summary>Raw wire value, e.g. "LANDED" (matched case-insensitively).</summary>
+    public string Value { get; init; } = string.Empty;
+
+    /// <summary>Operator-facing label; empty keeps the raw wire value.</summary>
+    public string Label { get; init; } = string.Empty;
+
+    /// <summary>"info" | "success" | "warn" | "danger" — drives the state chip colour.</summary>
+    public string Severity { get; init; } = "info";
+
+    /// <summary>The label to show for <paramref name="rawValue"/>.</summary>
+    public string DisplayLabel(string rawValue)
+        => string.IsNullOrWhiteSpace(Label) ? rawValue : Label.Trim();
 }
