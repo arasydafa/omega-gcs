@@ -241,10 +241,14 @@
                     Padding="3"
                     MinHeight="320">
                 <Grid ClipToBounds="True">
+                    <!-- No Background here on purpose: GMapControl draws its tiles in the
+                         control-level OnRender, which renders BELOW its ItemsControl
+                         template. An opaque Background makes that template's Border paint
+                         over every tile (markers/trail sit above it and still show) -
+                         the map looks blank while the tile pipeline runs fine. -->
                     <gmap:GMapControl x:Name="Map"
                                       Loaded="OnMapLoaded"
-                                      Unloaded="OnMapUnloaded"
-                                      Background="{StaticResource Brush.Surface2}" />
+                                      Unloaded="OnMapUnloaded" />
 
                     <Polyline x:Name="TrailLine"
                               Panel.ZIndex="10"
