@@ -23,7 +23,8 @@ public sealed record MissionProfile
     /// <summary>Canonical container fields bound to frame positions (index order).</summary>
     public IReadOnlyList<FieldBinding> Container { get; init; } = Array.Empty<FieldBinding>();
 
-    /// <summary>Payload blocks ("sp1"/"sp2") bound by absolute frame positions.</summary>
+    /// <summary>Payload blocks (0..N) bound by absolute frame positions; the container
+    /// block itself is mandatory, payloads are optional.</summary>
     public IReadOnlyList<PayloadBinding> Payloads { get; init; } = Array.Empty<PayloadBinding>();
 
     /// <summary>Command templates this mission understands.</summary>
@@ -127,6 +128,14 @@ public sealed record MissionProfile
 
     private void ValidateContainer(List<string> errors)
     {
+        // The topology rule: the container is always there — a profile must bind at
+        // least one container field, while payload blocks stay optional (0..N).
+        if (Container.Count == 0)
+        {
+            errors.Add("The container block is mandatory; bind at least one container field.");
+            return;
+        }
+
         var names = new HashSet<string>(StringComparer.Ordinal);
         var indexes = new HashSet<int>();
 
@@ -166,14 +175,14 @@ public sealed record MissionProfile
 
         foreach (PayloadBinding block in Payloads)
         {
-            if (!string.Equals(block.Name, "sp1", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(block.Name, "sp2", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(block.Name))
             {
-                errors.Add($"Unknown payload block '{block.Name}'; use 'sp1' or 'sp2'.");
+                errors.Add("A payload block declares an empty name.");
             }
-
-            if (!blockNames.Add(block.Name.ToLowerInvariant()))
+            else if (!blockNames.Add(block.Name.ToLowerInvariant()))
+            {
                 errors.Add($"Payload block '{block.Name}' is declared more than once.");
+            }
 
             var names = new HashSet<string>(StringComparer.Ordinal);
 
@@ -257,12 +266,12 @@ public sealed record MissionProfile
         foreach (FieldLimit limit in Limits)
         {
             bool isContainer = string.Equals(limit.Scope, "container", StringComparison.OrdinalIgnoreCase);
+            bool isDeclaredPayload = !isContainer
+                && Payloads.Any(block => string.Equals(block.Name, limit.Scope, StringComparison.OrdinalIgnoreCase));
 
-            if (!isContainer
-                && !string.Equals(limit.Scope, "sp1", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(limit.Scope, "sp2", StringComparison.OrdinalIgnoreCase))
+            if (!isContainer && !isDeclaredPayload)
             {
-                errors.Add($"Unknown limit scope '{limit.Scope}'; use 'container', 'sp1' or 'sp2'.");
+                errors.Add($"Unknown limit scope '{limit.Scope}'; use 'container' or a declared payload block name.");
                 continue;
             }
 
@@ -326,19 +335,27 @@ public sealed record FieldBinding
     public string Unit { get; init; } = string.Empty;
 }
 
-/// <summary>A payload block (SP1 / SP2) inside a profile document.</summary>
+/// <summary>A payload block inside a profile document (0..N per mission).</summary>
 public sealed record PayloadBinding
 {
-    /// <summary>Canonical block name: "sp1" or "sp2".</summary>
+    /// <summary>Unique block name on the wire, e.g. "sp1"; any non-empty name is allowed.</summary>
     public string Name { get; init; } = string.Empty;
 
+    /// <summary>Optional display name shown in the UI (e.g. "Releasable Payload");
+    /// empty falls back to "Payload {n}".</summary>
+    public string Label { get; init; } = string.Empty;
+
     public IReadOnlyList<FieldBinding> Fields { get; init; } = Array.Empty<FieldBinding>();
+
+    /// <summary>Display name for this payload at its zero-based <paramref name="index"/>.</summary>
+    public string DisplayLabel(int index)
+        => string.IsNullOrWhiteSpace(Label) ? $"Payload {index + 1}" : Label.Trim();
 }
 
 /// <summary>Optional dashboard limit for one canonical field.</summary>
 public sealed record FieldLimit
 {
-    /// <summary>Which frame section the field belongs to: "container", "sp1" or "sp2".</summary>
+    /// <summary>Which frame section the field belongs to: "container" or a declared payload block name.</summary>
     public string Scope { get; init; } = "container";
 
     public string Field { get; init; } = string.Empty;

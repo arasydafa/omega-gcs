@@ -9,7 +9,7 @@ using Gcs.Transport.Serial;
 //
 // Reads telemetry lines out of the reference firmware sketch
 // (Data_Dummy_GUI_Bamantara.ino from the read-only base repo), runs them through
-// Gcs.Core.TelemetryParser and prints the first frame's Container / SP1 / SP2
+// Gcs.Core.TelemetryParser and prints the first frame's Container / payload
 // fields as JSON. Lines that do not parse (source code, CSV headers, damaged
 // frames) are dropped and counted.
 //
@@ -85,19 +85,18 @@ Console.WriteLine(JsonSerializer.Serialize(new
     rawLine = result.RawLine,
     fieldCount = packet.RawFields.Count,
     container = packet.Container,
-    sp1 = packet.Sp1,
-    sp2 = packet.Sp2,
+    payloads = packet.Payloads,
 }, serializerOptions));
 Console.WriteLine();
 
-// LANGKAH 2: the same frame through the three legacy-compatible CSV logs.
+// LANGKAH 2: the same frame through the legacy-compatible CSV logs (container + N).
 var csvOptions = new CsvLogOptions
 {
     Directory = Path.Combine(AppContext.BaseDirectory, "LogDataFile"),
     TeamId = packet.Container.TeamId,
 };
 
-foreach (CsvLogKind kind in Enum.GetValues<CsvLogKind>())
+foreach (CsvLogKind kind in AllKinds(csvOptions))
 {
     string csvPath = csvOptions.FilePath(kind);
     if (File.Exists(csvPath))
@@ -110,7 +109,7 @@ using (var logger = new TelemetryCsvLogger(csvOptions))
     logger.Write(packet);
 
     Console.WriteLine("== CSV log ==");
-    foreach (CsvLogKind kind in Enum.GetValues<CsvLogKind>())
+    foreach (CsvLogKind kind in AllKinds(csvOptions))
         Console.WriteLine($"{kind,-9} rows={logger.RowsWritten(kind)}  {logger.FilePath(kind)}");
     Console.WriteLine();
 }
@@ -153,6 +152,15 @@ foreach (var entry in probe.RejectedByError.OrderBy(static pair => pair.Key))
     Console.WriteLine($"  - {entry.Key}: {entry.Value}");
 
 return 0;
+
+/// <summary>The configured log streams: container first, then one per declared payload.</summary>
+static IEnumerable<CsvLogKind> AllKinds(CsvLogOptions options)
+{
+    yield return CsvLogKind.Container;
+
+    for (int i = 0; i < options.PayloadCount; i++)
+        yield return CsvLogKind.Payload(i);
+}
 
 /// <summary>
 /// Returns the first frame of the file that parses. The shared parser keeps the

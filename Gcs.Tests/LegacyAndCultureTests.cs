@@ -16,7 +16,7 @@ public class LegacyAndCultureTests
         var result = new TelemetryParser().Parse(TestData.InoLine8);
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal(45, result.Packet!.Sp1.PacketCount);
+        Assert.Equal(45, result.Packet!.Payloads[0].PacketCount);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class LegacyAndCultureTests
             Assert.Equal(-7.2802d, result.Packet.Container.Latitude);
             Assert.Equal(112.7831d, result.Packet.Container.Longitude);
             Assert.Equal(62.8d, result.Packet.Container.GpsAltitude);
-            Assert.Equal(29.7d, result.Packet.Sp1.Temperature);
+            Assert.Equal(29.7d, result.Packet.Payloads[0].Temperature);
         }
         finally
         {

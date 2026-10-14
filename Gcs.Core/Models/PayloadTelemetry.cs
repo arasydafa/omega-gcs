@@ -1,10 +1,15 @@
 namespace Gcs.Core.Models;
 
 /// <summary>
-/// Payload frame, used for both SP1 (split[19..25]) and SP2 (split[26..32]).
+/// One payload frame. The same model covers every payload block of the mission
+/// profile: the legacy wire carries two (split[19..25] and split[26..32]), a profile
+/// may declare zero or many.
 /// </summary>
 public sealed record PayloadTelemetry
 {
+    /// <summary>Profile block name this payload came from, e.g. "sp1" or "science".</summary>
+    public string Block { get; init; } = string.Empty;
+
     public int TeamId { get; init; }
 
     /// <summary>Mission clock, e.g. "15:00:10".</summary>
@@ -12,7 +17,7 @@ public sealed record PayloadTelemetry
 
     public int PacketCount { get; init; }
 
-    /// <summary>"SP1" / "SP2" (base variable comments say "S1"/"S2").</summary>
+    /// <summary>Wire packet type, e.g. "SP1" / "SP2" (base variable comments say "S1"/"S2").</summary>
     public string PacketType { get; init; } = string.Empty;
 
     public double Altitude { get; init; }

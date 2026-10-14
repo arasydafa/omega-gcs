@@ -24,8 +24,8 @@ public class DelimiterTests
         Assert.Equal(112.7831d, result.Packet.Container.Longitude);
         Assert.Equal(1.06d, result.Packet.Container.Voltage);
         Assert.Equal("15:00:10", result.Packet.Container.MissionTime); // colons survive
-        Assert.Equal("SP1", result.Packet.Sp1.PacketType);
-        Assert.Equal(35d, result.Packet.Sp2.RotationRate);
+        Assert.Equal("SP1", result.Packet.Payloads[0].PacketType);
+        Assert.Equal(35d, result.Packet.Payloads[1].RotationRate);
     }
 
     [Theory]

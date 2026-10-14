@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
@@ -7,11 +8,16 @@ namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
 /// Operate workspace: every live card (voltage, container count, temperature, altitude incl.
-/// running maximum, GPS, payload 1/2 blocks) plus the released R/N chips.
+/// running maximum, GPS) plus one card per payload the mission profile declares, with the
+/// released R/N chips.
 ///
 /// Formatting mirrors legacy ShowTelemetryData (Form1.cs L1402-1489): altitude 000.0,
 /// voltage 0.00, temperature 00.0, packet counts 0000, sats 00 - but rendered with the
 /// invariant culture (the base GUI corrupted these numbers on comma-decimal locales).
+///
+/// Topology: the payload cards are built once from the profile (0..N), never hard-coded —
+/// "1 container only", "container + 1 payload" and "container + N payloads" are the same
+/// code path.
 /// </summary>
 public sealed partial class FlightDataViewModel : ObservableObject
 {
@@ -23,9 +29,14 @@ public sealed partial class FlightDataViewModel : ObservableObject
         _services = services;
         State = state;
         _services.FrameAccepted += OnFrameAccepted;
+
+        Payloads = BuildPayloadCards(services);
     }
 
     public FlightState State { get; }
+
+    /// <summary>One card per payload block declared by the mission profile, in profile order.</summary>
+    public ObservableCollection<PayloadCardViewModel> Payloads { get; }
 
     // ----- container ------------------------------------------------------
 
@@ -61,48 +72,34 @@ public sealed partial class FlightDataViewModel : ObservableObject
     [ObservableProperty]
     private string gpsSatellites = "00";
 
-    // ----- payload 1 ------------------------------------------------------
-
-    [ObservableProperty]
-    private string payload1PacketCount = "0000";
-
-    [ObservableProperty]
-    private string payload1Altitude = "000.0";
-
-    [ObservableProperty]
-    private string payload1Temperature = "00.0";
-
-    [ObservableProperty]
-    private string payload1RotationRate = "0000";
-
-    [ObservableProperty]
-    private string payload1Released = "N";
-
-    /// <summary>True → green "R" chip, false → red "N" chip.</summary>
-    [ObservableProperty]
-    private bool payload1IsReleased;
-
-    // ----- payload 2 ------------------------------------------------------
-
-    [ObservableProperty]
-    private string payload2PacketCount = "0000";
-
-    [ObservableProperty]
-    private string payload2Altitude = "000.0";
-
-    [ObservableProperty]
-    private string payload2Temperature = "00.0";
-
-    [ObservableProperty]
-    private string payload2RotationRate = "0000";
-
-    [ObservableProperty]
-    private string payload2Released = "N";
-
-    [ObservableProperty]
-    private bool payload2IsReleased;
-
     // ----- updates --------------------------------------------------------
+
+    /// <summary>
+    /// Builds the payload cards from the profile. The release chip only exists for the
+    /// payloads whose R/N flag the container wire actually carries (the canonical format
+    /// knows sp1Released / sp2Released for the first two payloads; anything beyond that
+    /// has no release state on the wire, so the chip stays hidden).
+    /// </summary>
+    private static ObservableCollection<PayloadCardViewModel> BuildPayloadCards(GcsAppServices services)
+    {
+        var cards = new ObservableCollection<PayloadCardViewModel>();
+        var schema = services.Parser.Schema;
+
+        for (int i = 0; i < services.Profile.Payloads.Count; i++)
+        {
+            bool hasReleaseFlag = i switch
+            {
+                0 => schema.HasContainerField("sp1Released"),
+                1 => schema.HasContainerField("sp2Released"),
+                _ => false,
+            };
+
+            cards.Add(new PayloadCardViewModel(
+                services.Profile.Payloads[i].DisplayLabel(i), hasReleaseFlag));
+        }
+
+        return cards;
+    }
 
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
     {
@@ -131,32 +128,82 @@ public sealed partial class FlightDataViewModel : ObservableObject
             GpsAltitude = F(container.GpsAltitude, "000.0");
             GpsSatellites = F(container.GpsSatellites, "00");
 
-            Payload1Released = string.IsNullOrEmpty(container.Sp1Released) ? Payload1Released : container.Sp1Released;
-            Payload2Released = string.IsNullOrEmpty(container.Sp2Released) ? Payload2Released : container.Sp2Released;
-            Payload1IsReleased = Payload1Released == "R";
-            Payload2IsReleased = Payload2Released == "R";
+            ApplyReleased(Payloads, 0, container.Sp1Released);
+            ApplyReleased(Payloads, 1, container.Sp2Released);
 
             // Shared chips (mission clock, software state, CMD echo, flight/simulation).
             State.ApplyContainer(container);
         }
 
-        if (packet.Sp1 is { } sp1)
+        for (int i = 0; i < Payloads.Count && i < packet.Payloads.Count; i++)
         {
-            Payload1PacketCount = F(sp1.PacketCount, "0000");
-            Payload1Altitude = F(sp1.Altitude, "000.0");
-            Payload1Temperature = F(sp1.Temperature, "00.0");
-            Payload1RotationRate = F(Math.Abs(sp1.RotationRate), "0000");
-        }
+            PayloadTelemetry payload = packet.Payloads[i];
+            PayloadCardViewModel card = Payloads[i];
 
-        if (packet.Sp2 is { } sp2)
-        {
-            Payload2PacketCount = F(sp2.PacketCount, "0000");
-            Payload2Altitude = F(sp2.Altitude, "000.0");
-            Payload2Temperature = F(sp2.Temperature, "00.0");
-            Payload2RotationRate = F(Math.Abs(sp2.RotationRate), "0000");
+            card.PacketCount = F(payload.PacketCount, "0000");
+            card.Altitude = F(payload.Altitude, "000.0");
+            card.Temperature = F(payload.Temperature, "00.0");
+            card.RotationRate = F(Math.Abs(payload.RotationRate), "0000");
         }
+    }
+
+    /// <summary>Keeps one card's release chip in sync with the container's R/N flag.</summary>
+    private static void ApplyReleased(
+        ObservableCollection<PayloadCardViewModel> cards, int index, string flag)
+    {
+        if (index >= cards.Count)
+            return;
+
+        PayloadCardViewModel card = cards[index];
+        if (!card.HasReleaseFlag)
+            return;
+
+        // Legacy rule: only overwrite on a non-empty flag (keep last known state).
+        if (!string.IsNullOrEmpty(flag))
+            card.Released = flag;
+
+        card.IsReleased = card.Released == "R";
     }
 
     private static string F(double value, string format)
         => value.ToString(format, CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// One payload card in the Operate telemetry column: label, packet count, released chip
+/// (visible only when the container wire carries the flag) and the payload readings.
+/// </summary>
+public sealed partial class PayloadCardViewModel : ObservableObject
+{
+    public PayloadCardViewModel(string label, bool hasReleaseFlag)
+    {
+        Label = label;
+        HasReleaseFlag = hasReleaseFlag;
+        Released = hasReleaseFlag ? "N" : string.Empty;
+    }
+
+    /// <summary>Display name from the profile ("Payload 1" or a custom label).</summary>
+    public string Label { get; }
+
+    /// <summary>True when the container wire carries an R/N flag for this payload.</summary>
+    public bool HasReleaseFlag { get; }
+
+    [ObservableProperty]
+    private string packetCount = "0000";
+
+    [ObservableProperty]
+    private string altitude = "000.0";
+
+    [ObservableProperty]
+    private string temperature = "00.0";
+
+    [ObservableProperty]
+    private string rotationRate = "0000";
+
+    [ObservableProperty]
+    private string released = "N";
+
+    /// <summary>True → green "R" chip, false → red "N" chip.</summary>
+    [ObservableProperty]
+    private bool isReleased;
 }

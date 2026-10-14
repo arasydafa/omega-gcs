@@ -4,7 +4,8 @@ using Gcs.Core.Models;
 namespace Gcs.Logging;
 
 /// <summary>
-/// Writes the three flight logs (container, payload 1, payload 2) as CSV.
+/// Writes the flight logs as CSV: the container log plus one log per payload block the
+/// mission profile declares (legacy parity: FLIGHT_&lt;team&gt;_C / _SP1 / _SP2).
 ///
 /// File names, headers and row layout are byte-compatible with the legacy WinForms GUI
 /// (Form1.cs LogData*_OnValueChanged / WriteLog*): append mode, Windows-1252, a header on
@@ -27,12 +28,7 @@ public sealed class TelemetryCsvLogger : IDisposable
 
     private readonly object _gate = new();
     private readonly Dictionary<CsvLogKind, StreamWriter> _writers = new();
-    private readonly Dictionary<CsvLogKind, long> _rows = new()
-    {
-        [CsvLogKind.Container] = 0,
-        [CsvLogKind.Payload1] = 0,
-        [CsvLogKind.Payload2] = 0,
-    };
+    private readonly Dictionary<CsvLogKind, long> _rows = new();
 
     private bool _disposed;
 
@@ -57,7 +53,19 @@ public sealed class TelemetryCsvLogger : IDisposable
     {
         lock (_gate)
         {
-            return _rows[kind];
+            return _rows.TryGetValue(kind, out long count) ? count : 0;
+        }
+    }
+
+    /// <summary>Snapshot of the streams that are currently open (used to rotate logs onto new file names).</summary>
+    public IReadOnlyList<CsvLogKind> EnabledKinds
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _writers.Keys.ToArray();
+            }
         }
     }
 
@@ -117,24 +125,31 @@ public sealed class TelemetryCsvLogger : IDisposable
         }
     }
 
+    /// <summary>Opens the container log plus every payload log the options declare.</summary>
     public void StartAll()
     {
-        foreach (CsvLogKind kind in Enum.GetValues<CsvLogKind>())
-            Start(kind);
+        Start(CsvLogKind.Container);
+
+        for (int i = 0; i < Options.PayloadCount; i++)
+            Start(CsvLogKind.Payload(i));
     }
 
+    /// <summary>Closes the container log plus every payload log the options declare.</summary>
     public void StopAll()
     {
-        foreach (CsvLogKind kind in Enum.GetValues<CsvLogKind>())
-            Stop(kind);
+        Stop(CsvLogKind.Container);
+
+        for (int i = 0; i < Options.PayloadCount; i++)
+            Stop(CsvLogKind.Payload(i));
     }
 
-    /// <summary>Writes whichever of the three rows have their log enabled.</summary>
+    /// <summary>Writes whichever of the container/payload rows have their log enabled.</summary>
     public void Write(TelemetryPacket packet)
     {
         WriteContainer(packet.Container);
-        WritePayload(CsvLogKind.Payload1, packet.Sp1);
-        WritePayload(CsvLogKind.Payload2, packet.Sp2);
+
+        for (int i = 0; i < packet.Payloads.Count; i++)
+            WritePayload(CsvLogKind.Payload(i), packet.Payloads[i]);
     }
 
     public void WriteContainer(ContainerTelemetry c)
@@ -151,7 +166,7 @@ public sealed class TelemetryCsvLogger : IDisposable
 
     public void WritePayload(CsvLogKind kind, PayloadTelemetry payload)
     {
-        if (kind is not (CsvLogKind.Payload1 or CsvLogKind.Payload2))
+        if (kind.IsContainer)
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "Use CsvLogKind.Container for container rows.");
 
         WriteRow(kind, new[]
@@ -186,11 +201,8 @@ public sealed class TelemetryCsvLogger : IDisposable
         }
     }
 
-    private static string HeaderFor(CsvLogKind kind) => kind switch
-    {
-        CsvLogKind.Container => ContainerHeader,
-        _ => PayloadHeader,
-    };
+    private static string HeaderFor(CsvLogKind kind)
+        => kind.IsContainer ? ContainerHeader : PayloadHeader;
 
     private void WriteRow(CsvLogKind kind, string[] values)
     {

@@ -16,7 +16,7 @@ public sealed record CsvLogOptions
 
     /// <summary>
     /// Stable session stamp (yyyyMMdd_HHmmss) used in the file names when no team is
-    /// configured, so all three logs of one session share one prefix.
+    /// configured, so every log of one session shares one prefix.
     /// </summary>
     public string SessionId { get; init; }
         = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
@@ -25,15 +25,16 @@ public sealed record CsvLogOptions
     [JsonIgnore]
     public Encoding Encoding { get; init; } = Cp1252.Instance;
 
+    /// <summary>How many payload logs the mission profile declares (0..N);
+    /// <see cref="TelemetryCsvLogger.StartAll"/> / StopAll follow it.</summary>
+    public int PayloadCount { get; init; } = 2;
+
     public string FilePath(CsvLogKind kind) => Path.Combine(Directory, FileName(kind));
 
-    public string FileName(CsvLogKind kind) => kind switch
-    {
-        CsvLogKind.Container => $"FLIGHT_{FilePrefix}_C.csv",
-        CsvLogKind.Payload1 => $"FLIGHT_{FilePrefix}_SP1.csv",
-        CsvLogKind.Payload2 => $"FLIGHT_{FilePrefix}_SP2.csv",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
+    public string FileName(CsvLogKind kind)
+        => kind.IsContainer
+            ? $"FLIGHT_{FilePrefix}_C.csv"
+            : $"FLIGHT_{FilePrefix}_SP{kind.PayloadIndex + 1}.csv";
 
     private string FilePrefix
         => TeamId is int team ? team.ToString(CultureInfo.InvariantCulture) : SessionId;

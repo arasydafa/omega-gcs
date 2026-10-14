@@ -75,8 +75,8 @@ public class MissionProfileTests : IDisposable
         Assert.True(a.Success, a.Message);
         Assert.True(b.Success, b.Message);
         Assert.Equal(b.Packet!.Container, a.Packet!.Container);
-        Assert.Equal(b.Packet!.Sp1, a.Packet!.Sp1);
-        Assert.Equal(b.Packet!.Sp2, a.Packet!.Sp2);
+        Assert.Equal(b.Packet!.Payloads[0], a.Packet!.Payloads[0]);
+        Assert.Equal(b.Packet!.Payloads[1], a.Packet!.Payloads[1]);
     }
 
     [Fact]

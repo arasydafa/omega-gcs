@@ -70,8 +70,7 @@ public class TelemetrySchemaTests
 
         Assert.Equal(0, packet.Container.TeamId);           // no team field on this wire
         Assert.Equal(string.Empty, packet.Container.CmdEcho); // no cmd echo field
-        Assert.Equal(0, packet.Sp1.TeamId);                 // no payload blocks at all
-        Assert.Equal(0, packet.Sp2.PacketCount);
+        Assert.Empty(packet.Payloads);                      // no payload blocks at all
     }
 
     [Fact]
@@ -131,7 +130,7 @@ public class TelemetrySchemaTests
         var result = parser.Parse("10;-37.5");
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal(37.5, result.Packet!.Sp1.RotationRate);
+        Assert.Equal(37.5, result.Packet!.Payloads[0].RotationRate);
     }
 
     [Fact]
@@ -163,16 +162,15 @@ public class TelemetrySchemaTests
         Assert.True(a.Success, a.Message);
         Assert.True(b.Success, b.Message);
         Assert.Equal(a.Packet!.Container, b.Packet!.Container);
-        Assert.Equal(a.Packet!.Sp1, b.Packet!.Sp1);
-        Assert.Equal(a.Packet!.Sp2, b.Packet!.Sp2);
+        Assert.Equal(a.Packet!.Payloads, b.Packet!.Payloads);
 
         // And the reference frame still lands on its canonical values.
         Assert.Equal(2722, b.Packet!.Container.TeamId);
         Assert.Equal(380.0, b.Packet!.Container.Altitude);
         Assert.Equal(-7.2802, b.Packet!.Container.Latitude);
         Assert.Equal(112.7831, b.Packet!.Container.Longitude);
-        Assert.Equal(435.0, b.Packet!.Sp1.Altitude);
-        Assert.Equal(37.0, b.Packet!.Sp1.RotationRate);
+        Assert.Equal(435.0, b.Packet!.Payloads[0].Altitude);
+        Assert.Equal(37.0, b.Packet!.Payloads[0].RotationRate);
     }
 
     [Theory]

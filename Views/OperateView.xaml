@@ -10,7 +10,9 @@
         Operate workspace - the live-flight view, map first (the pattern every modern
         GCS uses): ground track with the flight trail on the left, telemetry column on
         the right, CMD console and serial monitor across the bottom. All cards are the
-        legacy Flight Data view redistributed around the map - bindings unchanged.
+        legacy Flight Data view redistributed around the map. The payload cards and the
+        CSV switch strip are generated from the mission profile (container always,
+        0..N payloads), so the topology never needs a XAML edit.
 
         Later phases turn the right column into the drag-and-drop widget grid and drop
         3D / camera slots between the map and the gauges.
@@ -41,7 +43,6 @@
                           PanningMode="VerticalOnly">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -207,102 +208,19 @@
                         </Grid>
                     </Border>
 
-                    <!-- Log switches + MQTT -->
+                    <!-- Log switches + MQTT: the container switch is always here, the
+                         payload switches are generated from the mission profile. -->
                     <Border Grid.Row="3" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="10">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <DockPanel>
 
-                            <!-- Container log -->
-                            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <ContentControl Style="{StaticResource Icon.Box}" Width="34" Height="34"
-                                                     ToolTip="{Binding Logs.ContainerFilePath}" />
-                                    <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="6,2,0,0">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Logs.ContainerLogOn}" Value="True">
-                                                        <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
-                                </StackPanel>
-                                <ToggleButton Style="{StaticResource Switch.Toggle}"
-                                              IsChecked="{Binding Logs.ContainerLogOn, Mode=TwoWay}"
-                                              HorizontalAlignment="Center"
-                                              Margin="0,6,0,0"
-                                              ToolTip="Log container CSV" />
-                                <TextBlock Text="Container" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
-                            </StackPanel>
-
-                            <!-- Payload 1 log -->
-                            <StackPanel Grid.Column="1" HorizontalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <ContentControl Style="{StaticResource Icon.Dish}" Width="34" Height="34"
-                                                     ToolTip="{Binding Logs.Payload1FilePath}" />
-                                    <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="6,2,0,0">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Logs.Sp1LogOn}" Value="True">
-                                                        <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
-                                </StackPanel>
-                                <ToggleButton Style="{StaticResource Switch.Toggle}"
-                                              IsChecked="{Binding Logs.Sp1LogOn, Mode=TwoWay}"
-                                              HorizontalAlignment="Center"
-                                              Margin="0,6,0,0"
-                                              ToolTip="Log payload 1 CSV" />
-                                <TextBlock Text="Payload 1" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
-                            </StackPanel>
-
-                            <!-- Payload 2 log -->
-                            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <ContentControl Style="{StaticResource Icon.Dish}" Width="34" Height="34"
-                                                     ToolTip="{Binding Logs.Payload2FilePath}" />
-                                    <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="6,2,0,0">
-                                        <Ellipse.Style>
-                                            <Style TargetType="Ellipse">
-                                                <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Logs.Sp2LogOn}" Value="True">
-                                                        <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Ellipse.Style>
-                                    </Ellipse>
-                                </StackPanel>
-                                <ToggleButton Style="{StaticResource Switch.Toggle}"
-                                              IsChecked="{Binding Logs.Sp2LogOn, Mode=TwoWay}"
-                                              HorizontalAlignment="Center"
-                                              Margin="0,6,0,0"
-                                              ToolTip="Log payload 2 CSV" />
-                                <TextBlock Text="Payload 2" Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
-                            </StackPanel>
-
-                            <!-- MQTT -->
-                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <!-- MQTT (always at the right edge) -->
+                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
                                 <Button Command="{Binding Logs.ToggleMqttCommand}"
                                         Style="{StaticResource Button.Secondary}"
-                                        ToolTip="MQTT publishing (needs all three CSV switches)"
+                                        ToolTip="MQTT publishing (needs every CSV switch)"
                                         Padding="8">
                                     <StackPanel>
-                                <ContentControl Style="{StaticResource Icon.Broadcast}" Width="36" Height="36" />
+                                        <ContentControl Style="{StaticResource Icon.Broadcast}" Width="36" Height="36" />
                                         <TextBlock HorizontalAlignment="Center" Margin="0,4,0,0">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
@@ -327,132 +245,132 @@
                                            Margin="0,4,0,0"
                                            FontSize="11" />
                             </StackPanel>
-                        </Grid>
+
+                            <!-- CSV switches: container first, then one per declared
+                                 payload; the wrap panel keeps any count readable. -->
+                            <ItemsControl ItemsSource="{Binding Logs.Switches}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Width="92" HorizontalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <ContentControl Style="{Binding IconStyle}"
+                                                                Width="34" Height="34"
+                                                                ToolTip="{Binding FilePath}" />
+                                                <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="6,2,0,0">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding LogOn}" Value="True">
+                                                                    <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                            </StackPanel>
+                                            <ToggleButton Style="{StaticResource Switch.Toggle}"
+                                                          IsChecked="{Binding LogOn, Mode=TwoWay}"
+                                                          HorizontalAlignment="Center"
+                                                          Margin="0,6,0,0"
+                                                          ToolTip="{Binding FilePath}" />
+                                            <TextBlock Text="{Binding Label}"
+                                                       Style="{StaticResource Text.Muted}"
+                                                       HorizontalAlignment="Center"
+                                                       Margin="0,4,0,0"
+                                                       FontSize="11" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
                     </Border>
 
-                    <!-- Payload 1 -->
-                    <Border Grid.Row="4" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="12">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
+                    <!-- Payload cards: one per payload block the mission profile
+                         declares (a container-only profile renders none). -->
+                    <ItemsControl Grid.Row="4" ItemsSource="{Binding FlightData.Payloads}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
 
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon.Dish}" Width="58" Height="58" />
-                                <TextBlock Text="Payload 1" Style="{StaticResource Text.Label}"
-                                           HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
-                            </StackPanel>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <ContentControl Style="{StaticResource Icon.Dish}" Width="58" Height="58" />
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Label}"
+                                                       HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
+                                        </StackPanel>
 
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-                                <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" FontSize="11" />
-                                <TextBlock Text="{Binding FlightData.Payload1PacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
-                                <Border CornerRadius="6" Padding="0,3" HorizontalAlignment="Left" MinWidth="42" Margin="0,6,0,0"
-                                        ToolTip="R = released, N = not released">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding FlightData.Payload1IsReleased}" Value="True">
-                                                    <Setter Property="Background" Value="{StaticResource Brush.Success}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding FlightData.Payload1Released}"
-                                               Foreground="{StaticResource Brush.White}"
-                                               FontWeight="Bold"
-                                               FontSize="15"
-                                               HorizontalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
+                                            <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                            <TextBlock Text="{Binding PacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
+                                            <!-- Release chip: only the first two payloads
+                                                 have an R/N flag on the canonical wire;
+                                                 beyond that the chip stays hidden. -->
+                                            <Border CornerRadius="6" Padding="0,3" HorizontalAlignment="Left" MinWidth="42" Margin="0,6,0,0"
+                                                    ToolTip="R = released, N = not released">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsReleased}" Value="True">
+                                                                <Setter Property="Background" Value="{StaticResource Brush.Success}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding HasReleaseFlag}" Value="False">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding Released}"
+                                                           Foreground="{StaticResource Brush.White}"
+                                                           FontWeight="Bold"
+                                                           FontSize="15"
+                                                           HorizontalAlignment="Center" />
+                                            </Border>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0">
+                                            <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Altitude}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
+                                                <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
+                                            </StackPanel>
+                                            <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" FontSize="11" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Temperature}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
+                                                <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0">
+                                            <TextBlock Text="Rotation" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding RotationRate}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
+                                                <TextBlock Text="rpm" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0">
-                                <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" FontSize="11" />
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding FlightData.Payload1Altitude}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
-                                    <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
-                                </StackPanel>
-                                <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" FontSize="11" />
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding FlightData.Payload1Temperature}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
-                                    <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0">
-                                <TextBlock Text="Rotation" Style="{StaticResource Text.Muted}" FontSize="11" />
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding FlightData.Payload1RotationRate}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
-                                    <TextBlock Text="rpm" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Payload 2 -->
-                    <Border Grid.Row="5" Style="{StaticResource Border.Card}" Margin="0,0,0,0" Padding="12">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon.Dish}" Width="58" Height="58" />
-                                <TextBlock Text="Payload 2" Style="{StaticResource Text.Label}"
-                                           HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-                                <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" FontSize="11" />
-                                <TextBlock Text="{Binding FlightData.Payload2PacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
-                                <Border CornerRadius="6" Padding="0,3" HorizontalAlignment="Left" MinWidth="42" Margin="0,6,0,0"
-                                        ToolTip="R = released, N = not released">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding FlightData.Payload2IsReleased}" Value="True">
-                                                    <Setter Property="Background" Value="{StaticResource Brush.Success}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding FlightData.Payload2Released}"
-                                               Foreground="{StaticResource Brush.White}"
-                                               FontWeight="Bold"
-                                               FontSize="15"
-                                               HorizontalAlignment="Center" />
-                                </Border>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0">
-                                <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" FontSize="11" />
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding FlightData.Payload2Altitude}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
-                                    <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
-                                </StackPanel>
-                                <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" FontSize="11" />
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding FlightData.Payload2Temperature}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
-                                    <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
-                                </StackPanel>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0">
-                                <TextBlock Text="Rotation" Style="{StaticResource Text.Muted}" FontSize="11" />
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding FlightData.Payload2RotationRate}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
-                                    <TextBlock Text="rpm" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </Grid>
             </ScrollViewer>
         </Grid>

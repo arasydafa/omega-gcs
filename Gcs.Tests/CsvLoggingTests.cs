@@ -41,8 +41,8 @@ public class CsvLoggingTests : IDisposable
     public void File_Names_Match_The_Base_GUI()
     {
         Assert.Equal("FLIGHT_2722_C.csv", _logger.Options.FileName(CsvLogKind.Container));
-        Assert.Equal("FLIGHT_2722_SP1.csv", _logger.Options.FileName(CsvLogKind.Payload1));
-        Assert.Equal("FLIGHT_2722_SP2.csv", _logger.Options.FileName(CsvLogKind.Payload2));
+        Assert.Equal("FLIGHT_2722_SP1.csv", _logger.Options.FileName(CsvLogKind.Payload(0)));
+        Assert.Equal("FLIGHT_2722_SP2.csv", _logger.Options.FileName(CsvLogKind.Payload(1)));
     }
 
     [Fact]
@@ -51,8 +51,8 @@ public class CsvLoggingTests : IDisposable
         _logger.StartAll();
 
         Assert.Equal(TelemetryCsvLogger.ContainerHeader, Read(CsvLogKind.Container));
-        Assert.Equal(TelemetryCsvLogger.PayloadHeader, Read(CsvLogKind.Payload1));
-        Assert.Equal(TelemetryCsvLogger.PayloadHeader, Read(CsvLogKind.Payload2));
+        Assert.Equal(TelemetryCsvLogger.PayloadHeader, Read(CsvLogKind.Payload(0)));
+        Assert.Equal(TelemetryCsvLogger.PayloadHeader, Read(CsvLogKind.Payload(1)));
     }
 
     [Fact]
@@ -77,10 +77,10 @@ public class CsvLoggingTests : IDisposable
 
         Assert.Equal(
             TelemetryCsvLogger.PayloadHeader + "2722,15:00:10,45,SP1,435,29.7,37,\n",
-            Read(CsvLogKind.Payload1));
+            Read(CsvLogKind.Payload(0)));
         Assert.Equal(
             TelemetryCsvLogger.PayloadHeader + "2722,15:00:10,20,SP2,400,30,35,\n",
-            Read(CsvLogKind.Payload2));
+            Read(CsvLogKind.Payload(1)));
     }
 
     [Fact]
@@ -110,10 +110,10 @@ public class CsvLoggingTests : IDisposable
         _logger.Start(CsvLogKind.Container);
         _logger.Write(Parse(SampleLine));
 
-        Assert.False(_logger.IsEnabled(CsvLogKind.Payload1));
-        Assert.False(_logger.IsEnabled(CsvLogKind.Payload2));
-        Assert.Equal(0, _logger.RowsWritten(CsvLogKind.Payload1));
-        Assert.False(File.Exists(_logger.FilePath(CsvLogKind.Payload1)));
+        Assert.False(_logger.IsEnabled(CsvLogKind.Payload(0)));
+        Assert.False(_logger.IsEnabled(CsvLogKind.Payload(1)));
+        Assert.Equal(0, _logger.RowsWritten(CsvLogKind.Payload(0)));
+        Assert.False(File.Exists(_logger.FilePath(CsvLogKind.Payload(0))));
         Assert.True(_logger.IsEnabled(CsvLogKind.Container));
     }
 
@@ -205,8 +205,8 @@ public class CsvLoggingTests : IDisposable
         };
 
         Assert.Equal("FLIGHT_20261009_213000_C.csv", options.FileName(CsvLogKind.Container));
-        Assert.Equal("FLIGHT_20261009_213000_SP1.csv", options.FileName(CsvLogKind.Payload1));
-        Assert.Equal("FLIGHT_20261009_213000_SP2.csv", options.FileName(CsvLogKind.Payload2));
+        Assert.Equal("FLIGHT_20261009_213000_SP1.csv", options.FileName(CsvLogKind.Payload(0)));
+        Assert.Equal("FLIGHT_20261009_213000_SP2.csv", options.FileName(CsvLogKind.Payload(1)));
     }
 
     [Fact]

@@ -128,7 +128,7 @@ public sealed class TelemetryParser
 
         if (fields.Length <= Schema.MaxIndex)
             return ParseResult.Fail(ParseError.FieldCountMismatch,
-                $"Frame has only {fields.Length} fields; payload 2 is incomplete.", raw, fields);
+                $"Frame has only {fields.Length} fields; the schema reaches index {Schema.MaxIndex}.", raw, fields);
 
         // Container: read every bound field in schema order; numbers are converted (and
         // scaled to canonical units) with the invariant culture, text is carried verbatim.
@@ -142,9 +142,9 @@ public sealed class TelemetryParser
                 return failure;
         }
 
-        // Payload blocks; a schema without payload blocks yields empty payloads.
-        PayloadTelemetry sp1 = new();
-        PayloadTelemetry sp2 = new();
+        // Payload blocks, one entry per block the schema declares (a schema without
+        // payload blocks yields an empty list — a container-only wire format).
+        var payloads = new List<PayloadTelemetry>(Schema.Payloads.Count);
 
         foreach (PayloadSchema block in Schema.Payloads)
         {
@@ -158,8 +158,9 @@ public sealed class TelemetryParser
                     return failure;
             }
 
-            var payload = new PayloadTelemetry
+            payloads.Add(new PayloadTelemetry
             {
+                Block = block.Name,
                 TeamId = ReadInt(blockNumbers, "teamId"),
                 MissionTime = ReadText(blockTexts, "missionTime"),
                 PacketCount = ReadInt(blockNumbers, "packetCount"),
@@ -167,12 +168,7 @@ public sealed class TelemetryParser
                 Altitude = ReadDouble(blockNumbers, "altitude"),
                 Temperature = ReadDouble(blockNumbers, "temperature"),
                 RotationRate = ReadDouble(blockNumbers, "rotationRate"),
-            };
-
-            if (string.Equals(block.Name, "sp1", StringComparison.OrdinalIgnoreCase))
-                sp1 = payload;
-            else if (string.Equals(block.Name, "sp2", StringComparison.OrdinalIgnoreCase))
-                sp2 = payload;
+            });
         }
 
         // Team enforcement only applies when the caller configured an expected team AND
@@ -215,8 +211,7 @@ public sealed class TelemetryParser
         var packet = new TelemetryPacket
         {
             Container = container,
-            Sp1 = sp1,
-            Sp2 = sp2,
+            Payloads = payloads,
             RawLine = raw,
             RawFields = fields,
             ReceivedAt = DateTimeOffset.UtcNow,

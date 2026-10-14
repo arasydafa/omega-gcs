@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 namespace Gcs.Tests;
 
 /// <summary>
-/// End-to-end parse of the reference firmware line: every Container / SP1 / SP2 field.
+/// End-to-end parse of the reference firmware line: every Container / payload field.
 /// </summary>
 public class InoSampleTests
 {
@@ -51,13 +51,19 @@ public class InoSampleTests
     }
 
     [Fact]
-    public void Parses_Every_SP1_And_SP2_Field()
+    public void Parses_Every_Payload_Block_Field()
     {
         var result = new TelemetryParser().Parse(TestData.InoLine8);
 
         Assert.True(result.Success, result.Message);
-        var sp1 = result.Packet!.Sp1;
-        var sp2 = result.Packet!.Sp2;
+
+        // The reference frame carries two payload blocks, in profile order.
+        Assert.Equal(2, result.Packet!.Payloads.Count);
+        var sp1 = result.Packet.Payloads[0];
+        var sp2 = result.Packet.Payloads[1];
+
+        Assert.Equal("sp1", sp1.Block);
+        Assert.Equal("sp2", sp2.Block);
 
         Assert.Equal(2722, sp1.TeamId);
         Assert.Equal("15:00:10", sp1.MissionTime);
@@ -107,7 +113,7 @@ public class InoSampleTests
         var result = new TelemetryParser().Parse(line);
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal(37d, result.Packet!.Sp1.RotationRate);
+        Assert.Equal(37d, result.Packet!.Payloads[0].RotationRate);
     }
 
     [Fact]

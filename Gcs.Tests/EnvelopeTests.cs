@@ -91,7 +91,7 @@ public class EnvelopeTests
         var result = parser.Parse("#" + TestData.InoLine8 + "~");
 
         Assert.True(result.Success, result.Message);
-        Assert.Equal(435d, result.Packet!.Sp1.Altitude);
+        Assert.Equal(435d, result.Packet!.Payloads[0].Altitude);
     }
 
     [Fact]

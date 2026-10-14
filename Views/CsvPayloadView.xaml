@@ -6,193 +6,131 @@
              xmlns:vm="clr-namespace:Omega_Ground_Control_Station.ViewModels"
              mc:Ignorable="d"
              d:DesignHeight="880" d:DesignWidth="1490">
-    <!-- CSV Payload tab: the legacy "Payload 1 CSV" (dataGridView3) and "Payload 2 CSV"
-         (dataGridView4) tabs merged into one tab, but kept as two independent grids —
-         each stream has its own header, its own rows and its own log gate. -->
+    <!-- CSV Payload tab: one grid per payload log the mission profile declares —
+         the legacy "Payload 1 CSV" (dataGridView3) and "Payload 2 CSV" (dataGridView4)
+         tabs merged into one tab, each stream keeping its own header, its own rows and
+         its own log gate. Rows stack evenly (one per payload); a container-only
+         profile renders the placeholder instead. -->
     <Grid Margin="4">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
 
-        <!-- ============ payload 1 ============ -->
-        <Grid Grid.Row="0" Margin="0,0,0,8">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+        <!-- Container-only profiles: no payload grids exist. -->
+        <TextBlock Text="This mission profile declares no payloads — the container log lives in the CSV Container tab."
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   TextWrapping="Wrap"
+                   MaxWidth="420">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Payloads.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
 
-            <Border Grid.Row="0" Style="{StaticResource Border.Chip}" Margin="0,0,0,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+        <ItemsControl ItemsSource="{Binding Payloads}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <!-- One row per declared payload; the legacy two-payload layout
+                         lands exactly where the base GUI had it. -->
+                    <UniformGrid Rows="{Binding Payloads.Count, FallbackValue=1}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ContentControl Style="{StaticResource Icon.Dish}" Width="30" Height="30"
-                                         Foreground="{StaticResource Brush.Navy}"
-                                         VerticalAlignment="Center" />
-                        <TextBlock Text="Payload 1"
-                                   Style="{StaticResource Text.Heading}"
-                                   Foreground="{StaticResource Brush.Navy}"
-                                   Margin="12,0,0,0"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
+                        <Border Grid.Row="0" Style="{StaticResource Border.Chip}" Margin="0,0,0,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding Payload1FilePath}"
-                               Style="{StaticResource Text.Mono}"
-                               FontSize="12"
-                               Foreground="{StaticResource Brush.Muted}"
-                               Margin="16,0"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ContentControl Style="{StaticResource Icon.Dish}" Width="30" Height="30"
+                                                     Foreground="{StaticResource Brush.Navy}"
+                                                     VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Label}"
+                                               Style="{StaticResource Text.Heading}"
+                                               Foreground="{StaticResource Brush.Navy}"
+                                               Margin="12,0,0,0"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
-                        <TextBlock Text="{Binding Payload1RowCount}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
-                        <TextBlock Text=" rows" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
-                    </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding FilePath}"
+                                           Style="{StaticResource Text.Mono}"
+                                           FontSize="12"
+                                           Foreground="{StaticResource Brush.Muted}"
+                                           Margin="16,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
 
-                    <Border Grid.Column="3" CornerRadius="12" Padding="14,5" MinWidth="112"
-                            VerticalAlignment="Center" Margin="16,0,0,0">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Payload1LogOn}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource Brush.Success}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock HorizontalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
-                                    <Setter Property="Text" Value="IDLE" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Payload1LogOn}" Value="True">
-                                            <Setter Property="Text" Value="RECORDING" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Border>
-                </Grid>
-            </Border>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
+                                    <TextBlock Text="{Binding RowCount}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
+                                    <TextBlock Text=" rows" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+                                </StackPanel>
 
-            <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="8">
-                <DataGrid Style="{StaticResource DataGrid.Omega}"
-                          AutoGenerateColumns="False"
-                          IsReadOnly="True"
-                          CanUserAddRows="False"
-                          ItemsSource="{Binding Payload1Rows}"
-                          vm:CsvGridScroll.Version="{Binding Payload1Version}">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Team ID"        Binding="{Binding TeamId}"        Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="Mission Time"   Binding="{Binding MissionTime}"   Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="Packet Count"   Binding="{Binding PacketCount}"   Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="Packet Type"    Binding="{Binding PacketType}"    Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="SP Altitude"    Binding="{Binding Altitude}"      Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="SP Temperature" Binding="{Binding Temperature}"   Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="SP Rotation Rate" Binding="{Binding RotationRate}" Width="*" MinWidth="132" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Border>
-        </Grid>
+                                <Border Grid.Column="3" CornerRadius="12" Padding="14,5" MinWidth="112"
+                                        VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding LogOn}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource Brush.Success}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock HorizontalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+                                                <Setter Property="Text" Value="IDLE" />
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding LogOn}" Value="True">
+                                                        <Setter Property="Text" Value="RECORDING" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
+                            </Grid>
+                        </Border>
 
-        <!-- ============ payload 2 ============ -->
-        <Grid Grid.Row="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-
-            <Border Grid.Row="0" Style="{StaticResource Border.Chip}" Margin="0,0,0,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ContentControl Style="{StaticResource Icon.Dish}" Width="30" Height="30"
-                                         Foreground="{StaticResource Brush.Navy}"
-                                         VerticalAlignment="Center" />
-                        <TextBlock Text="Payload 2"
-                                   Style="{StaticResource Text.Heading}"
-                                   Foreground="{StaticResource Brush.Navy}"
-                                   Margin="12,0,0,0"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding Payload2FilePath}"
-                               Style="{StaticResource Text.Mono}"
-                               FontSize="12"
-                               Foreground="{StaticResource Brush.Muted}"
-                               Margin="16,0"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
-                        <TextBlock Text="{Binding Payload2RowCount}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
-                        <TextBlock Text=" rows" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
-                    </StackPanel>
-
-                    <Border Grid.Column="3" CornerRadius="12" Padding="14,5" MinWidth="112"
-                            VerticalAlignment="Center" Margin="16,0,0,0">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Payload2LogOn}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource Brush.Success}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock HorizontalAlignment="Center">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
-                                    <Setter Property="Text" Value="IDLE" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Payload2LogOn}" Value="True">
-                                            <Setter Property="Text" Value="RECORDING" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Border>
-                </Grid>
-            </Border>
-
-            <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="8">
-                <DataGrid Style="{StaticResource DataGrid.Omega}"
-                          AutoGenerateColumns="False"
-                          IsReadOnly="True"
-                          CanUserAddRows="False"
-                          ItemsSource="{Binding Payload2Rows}"
-                          vm:CsvGridScroll.Version="{Binding Payload2Version}">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Team ID"        Binding="{Binding TeamId}"        Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="Mission Time"   Binding="{Binding MissionTime}"   Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="Packet Count"   Binding="{Binding PacketCount}"   Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="Packet Type"    Binding="{Binding PacketType}"    Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="SP Altitude"    Binding="{Binding Altitude}"      Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="SP Temperature" Binding="{Binding Temperature}"   Width="*" MinWidth="120" />
-                        <DataGridTextColumn Header="SP Rotation Rate" Binding="{Binding RotationRate}" Width="*" MinWidth="132" />
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Border>
-        </Grid>
+                        <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="8">
+                            <DataGrid Style="{StaticResource DataGrid.Omega}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      CanUserAddRows="False"
+                                      ItemsSource="{Binding Rows}"
+                                      vm:CsvGridScroll.Version="{Binding Version}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Team ID"        Binding="{Binding TeamId}"        Width="*" MinWidth="120" />
+                                    <DataGridTextColumn Header="Mission Time"   Binding="{Binding MissionTime}"   Width="*" MinWidth="120" />
+                                    <DataGridTextColumn Header="Packet Count"   Binding="{Binding PacketCount}"   Width="*" MinWidth="120" />
+                                    <DataGridTextColumn Header="Packet Type"    Binding="{Binding PacketType}"    Width="*" MinWidth="120" />
+                                    <DataGridTextColumn Header="SP Altitude"    Binding="{Binding Altitude}"      Width="*" MinWidth="120" />
+                                    <DataGridTextColumn Header="SP Temperature" Binding="{Binding Temperature}"   Width="*" MinWidth="120" />
+                                    <DataGridTextColumn Header="SP Rotation Rate" Binding="{Binding RotationRate}" Width="*" MinWidth="132" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </Grid>
 </UserControl>

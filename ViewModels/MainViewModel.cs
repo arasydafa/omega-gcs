@@ -71,7 +71,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>CSV Container tab (rows written by the container log switch).</summary>
     public CsvContainerViewModel CsvContainer { get; }
 
-    /// <summary>CSV Payload tab (payload 1 and payload 2 logs).</summary>
+    /// <summary>CSV Payload tab (one grid per payload log the mission profile declares).</summary>
     public CsvPayloadViewModel CsvPayload { get; }
 
     /// <summary>CSV Data tab (the imported CSV, legacy BindData).</summary>

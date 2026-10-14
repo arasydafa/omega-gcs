@@ -1,4 +1,6 @@
+using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Models;
@@ -8,45 +10,50 @@ using Omega_Ground_Control_Station.Services;
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
-/// Operate workspace: the three CSV switches + MQTT button (LogDataPanel).
+/// Operate workspace: the CSV switches (container + one per declared payload) + MQTT
+/// button (LogDataPanel).
 ///
 /// Parity: switches start/stop FLIGHT_&lt;team&gt;_C/_SP1/_SP2.csv and flip their indicator
-/// green/red (Form1.cs L1513-1922); MQTT only runs while all three switches are on (L523)
+/// green/red (Form1.cs L1513-1922); MQTT only runs while every switch is on (L523)
 /// and stops itself when the software state reaches LANDED (L585-589). Deviations: the
 /// switches are not gated on an open serial port (desktop replay can log too), and MQTT
 /// publishes live downlink lines instead of re-reading the CSV files from disk.
+///
+/// Topology: the container switch always comes first (the container is the mandatory
+/// member), followed by one switch per payload block the mission profile declares —
+/// 0..N payloads render with no code change.
 /// </summary>
 public sealed partial class LogViewModel : ObservableObject
 {
     private readonly GcsAppServices _services;
-    private bool _mutating;
     private string? _mqttError;
 
     public LogViewModel(GcsAppServices services)
     {
         _services = services;
+        Switches = new ObservableCollection<LogSwitchViewModel>();
 
-        // Seed from the logger's actual state without re-running the switch handlers.
-        _mutating = true;
-        ContainerLogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Container);
-        Sp1LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload1);
-        Sp2LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload2);
+        // The container switch is mandatory; each item seeds itself from the logger
+        // before Toggled is subscribed, so no handler runs during construction.
+        AddSwitch(CsvLogKind.Container, "Container", "Icon.Box");
+
+        for (int i = 0; i < services.Profile.Payloads.Count; i++)
+        {
+            AddSwitch(
+                CsvLogKind.Payload(i),
+                services.Profile.Payloads[i].DisplayLabel(i),
+                "Icon.Dish");
+        }
+
         MqttRunning = _services.Mqtt.IsRunning;
-        _mutating = false;
 
         _services.FrameAccepted += OnFrameAccepted;
         _services.MqttFaulted += OnMqttFaulted;
         _services.MqttChanged += OnMqttChanged;
     }
 
-    [ObservableProperty]
-    private bool containerLogOn;
-
-    [ObservableProperty]
-    private bool sp1LogOn;
-
-    [ObservableProperty]
-    private bool sp2LogOn;
+    /// <summary>Container switch first, then one switch per declared payload, in profile order.</summary>
+    public ObservableCollection<LogSwitchViewModel> Switches { get; }
 
     [ObservableProperty]
     private bool mqttRunning;
@@ -57,24 +64,15 @@ public sealed partial class LogViewModel : ObservableObject
     [ObservableProperty]
     private bool hasError;
 
-    /// <summary>Absolute path of the container CSV, shown as a tooltip.</summary>
-    public string ContainerFilePath => _services.CsvLogger.FilePath(CsvLogKind.Container);
-
-    public string Payload1FilePath => _services.CsvLogger.FilePath(CsvLogKind.Payload1);
-
-    public string Payload2FilePath => _services.CsvLogger.FilePath(CsvLogKind.Payload2);
-
-    partial void OnContainerLogOnChanged(bool value) => Toggle(CsvLogKind.Container, value);
-
-    partial void OnSp1LogOnChanged(bool value) => Toggle(CsvLogKind.Payload1, value);
-
-    partial void OnSp2LogOnChanged(bool value) => Toggle(CsvLogKind.Payload2, value);
+    private void AddSwitch(CsvLogKind kind, string label, string iconKey)
+    {
+        var item = new LogSwitchViewModel(_services, kind, label, iconKey);
+        item.Toggled += (_, value) => Toggle(kind, value);
+        Switches.Add(item);
+    }
 
     private void Toggle(CsvLogKind kind, bool enabled)
     {
-        if (_mutating)
-            return;
-
         var ok = enabled ? _services.CsvLogger.Start(kind) : _services.CsvLogger.Stop(kind);
 
         SetStatus(
@@ -89,6 +87,9 @@ public sealed partial class LogViewModel : ObservableObject
         if (!enabled && MqttRunning)
             _ = StopMqttAsync();
     }
+
+    /// <summary>True when the container switch and every payload switch are on.</summary>
+    private bool AllLogsOn => Switches.All(static item => item.LogOn);
 
     [RelayCommand]
     private async Task ToggleMqttAsync()
@@ -106,10 +107,10 @@ public sealed partial class LogViewModel : ObservableObject
             return;
         }
 
-        if (!(ContainerLogOn && Sp1LogOn && Sp2LogOn))
+        if (!AllLogsOn)
         {
-            // Parity L523: all three flight logs must be running.
-            SetStatus(false, "Turn on all three CSV switches before starting MQTT.");
+            // Parity L523: every flight log must be running.
+            SetStatus(false, "Turn on all CSV switches before starting MQTT.");
             return;
         }
 
@@ -192,4 +193,43 @@ public sealed partial class LogViewModel : ObservableObject
         else
             dispatcher.BeginInvoke(action);
     }
+}
+
+/// <summary>
+/// One CSV switch in the Operate log strip (container or payload): label, source icon,
+/// indicator dot (green while recording), toggle and file-path tooltip.
+/// </summary>
+public sealed partial class LogSwitchViewModel : ObservableObject
+{
+    private readonly GcsAppServices _services;
+    private readonly CsvLogKind _kind;
+
+    public LogSwitchViewModel(GcsAppServices services, CsvLogKind kind, string label, string iconKey)
+    {
+        _services = services;
+        _kind = kind;
+
+        Label = label;
+        IconStyle = Application.Current?.TryFindResource(iconKey) as Style;
+
+        // Seed straight from the logger; Toggled has no subscribers yet at this point.
+        LogOn = services.CsvLogger.IsEnabled(kind);
+    }
+
+    /// <summary>Display name: "Container", "Payload 1" or a custom profile label.</summary>
+    public string Label { get; }
+
+    /// <summary>Absolute path of this stream's CSV, shown as a tooltip.</summary>
+    public string FilePath => _services.CsvLogger.FilePath(_kind);
+
+    /// <summary>Source icon style ("Icon.Box" for the container, "Icon.Dish" for payloads).</summary>
+    public Style? IconStyle { get; }
+
+    [ObservableProperty]
+    private bool logOn;
+
+    /// <summary>Raised when the operator flips the switch (never during seeding).</summary>
+    public event EventHandler<bool>? Toggled;
+
+    partial void OnLogOnChanged(bool value) => Toggled?.Invoke(this, value);
 }

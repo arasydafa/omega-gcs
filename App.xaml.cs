@@ -97,9 +97,7 @@ public partial class App : Application
             services.ImportSimulationCsv(csv);
             services.Replay.Interval = 35;
 
-            services.CsvLogger.Start(Gcs.Logging.CsvLogKind.Container);
-            services.CsvLogger.Start(Gcs.Logging.CsvLogKind.Payload1);
-            services.CsvLogger.Start(Gcs.Logging.CsvLogKind.Payload2);
+            services.CsvLogger.StartAll();
 
             services.StartSimulation();
             await Task.Delay(2200);

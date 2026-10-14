@@ -10,10 +10,11 @@ using Omega_Ground_Control_Station.Services;
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
-/// CSV Payload tab: the rows going into FLIGHT_&lt;team&gt;_SP1.csv and _SP2.csv.
+/// CSV Payload tab: the rows going into FLIGHT_&lt;team&gt;_SP1.csv, _SP2.csv, ... — one
+/// grid per payload block the mission profile declares (0..N).
 ///
-/// Layout choice: two separate grids (one per payload stream), because the legacy GUI had
-/// two independent tabs — "Payload 1 CSV" with dataGridView3 (Form1.Designer.cs L3080-3161)
+/// Layout choice: separate grids (one per payload stream), because the legacy GUI had
+/// independent tabs — "Payload 1 CSV" with dataGridView3 (Form1.Designer.cs L3080-3161)
 /// and "Payload 2 CSV" with dataGridView4 (L3163-3246) — each with its own header and its
 /// own log gate. Merging them into one grid with a source column would break that parity.
 ///
@@ -23,7 +24,7 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// 7 columns match TelemetryCsvLogger.PayloadHeader (headers at Form1.Designer.cs
 /// L3116-3161 / L3199-3241). Cells use the ShowTelemetryData payload formats (Form1.cs
 /// L1471-1478) with the invariant culture. Deviations: no serial-port gate around the
-/// append (same decision as LogViewModel), and both grids auto-scroll to their newest row
+/// append (same decision as LogViewModel), and every grid auto-scrolls to its newest row
 /// (the legacy scroll lines at L1751 / L1883 were commented out).
 /// </summary>
 public sealed partial class CsvPayloadViewModel : ObservableObject
@@ -35,88 +36,100 @@ public sealed partial class CsvPayloadViewModel : ObservableObject
     {
         _services = services;
 
-        // Seed from the logger's actual state; the switches live in the Operate workspace.
-        Payload1LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload1);
-        Payload2LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload2);
+        // One grid per payload block declared by the mission profile (never hard-coded).
+        Payloads = new ObservableCollection<PayloadGridViewModel>();
+
+        for (int i = 0; i < services.Profile.Payloads.Count; i++)
+        {
+            Payloads.Add(new PayloadGridViewModel(
+                services, CsvLogKind.Payload(i), services.Profile.Payloads[i].DisplayLabel(i)));
+        }
+
         _services.FrameAccepted += OnFrameAccepted;
 
-        // There is no logger event to subscribe to, so poll cheaply: both state chips must
-        // follow the Flight Data switches even while the downlink is silent.
+        // There is no logger event to subscribe to, so poll cheaply: the state chips must
+        // follow the Operate workspace switches even while the downlink is silent.
         _stateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
         _stateTimer.Tick += (_, _) =>
         {
-            Payload1LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload1);
-            Payload2LogOn = _services.CsvLogger.IsEnabled(CsvLogKind.Payload2);
+            foreach (PayloadGridViewModel grid in Payloads)
+                grid.LogOn = _services.CsvLogger.IsEnabled(grid.Kind);
         };
         _stateTimer.Start();
     }
 
-    /// <summary>Payload 1 grid rows — appended only while the SP1 log switch is ON.</summary>
-    public ObservableCollection<PayloadLogRow> Payload1Rows { get; } = new();
-
-    /// <summary>Payload 2 grid rows — appended only while the SP2 log switch is ON.</summary>
-    public ObservableCollection<PayloadLogRow> Payload2Rows { get; } = new();
-
-    [ObservableProperty]
-    private bool payload1LogOn;
-
-    [ObservableProperty]
-    private bool payload2LogOn;
-
-    [ObservableProperty]
-    private int payload1RowCount;
-
-    [ObservableProperty]
-    private int payload2RowCount;
-
-    /// <summary>Bumped once per appended batch; drives the payload 1 auto-scroll.</summary>
-    [ObservableProperty]
-    private int payload1Version;
-
-    /// <summary>Bumped once per appended batch; drives the payload 2 auto-scroll.</summary>
-    [ObservableProperty]
-    private int payload2Version;
-
-    /// <summary>Path of FLIGHT_&lt;team&gt;_SP1.csv (rotates with the team id).</summary>
-    public string Payload1FilePath => _services.CsvLogger.FilePath(CsvLogKind.Payload1);
-
-    /// <summary>Path of FLIGHT_&lt;team&gt;_SP2.csv (rotates with the team id).</summary>
-    public string Payload2FilePath => _services.CsvLogger.FilePath(CsvLogKind.Payload2);
+    /// <summary>One grid (rows, counters, gate) per declared payload, in profile order.</summary>
+    public ObservableCollection<PayloadGridViewModel> Payloads { get; }
 
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
     {
         // Raised on the serial reader / replay timer threads: format off-thread,
         // mutate the collections on the dispatcher.
-        bool sp1On = _services.CsvLogger.IsEnabled(CsvLogKind.Payload1);
-        bool sp2On = _services.CsvLogger.IsEnabled(CsvLogKind.Payload2);
+        var pending = new List<(PayloadGridViewModel Grid, PayloadLogRow Row)>();
 
-        PayloadLogRow? row1 = sp1On && packet.Sp1 is { } sp1 ? PayloadLogRow.From(sp1) : null;
-        PayloadLogRow? row2 = sp2On && packet.Sp2 is { } sp2 ? PayloadLogRow.From(sp2) : null;
+        for (int i = 0; i < Payloads.Count && i < packet.Payloads.Count; i++)
+        {
+            PayloadGridViewModel grid = Payloads[i];
+
+            if (_services.CsvLogger.IsEnabled(grid.Kind))
+                pending.Add((grid, PayloadLogRow.From(packet.Payloads[i])));
+        }
 
         Application.Current?.Dispatcher.BeginInvoke(() =>
         {
-            Payload1LogOn = sp1On;
-            Payload2LogOn = sp2On;
+            foreach (PayloadGridViewModel grid in Payloads)
+                grid.LogOn = _services.CsvLogger.IsEnabled(grid.Kind);
 
-            if (row1 is not null)
+            foreach ((PayloadGridViewModel grid, PayloadLogRow row) in pending)
             {
-                Payload1Rows.Add(row1);
-                Payload1RowCount = Payload1Rows.Count;
-                Payload1Version++; // → exactly one ScrollIntoView per dispatched append
-            }
-
-            if (row2 is not null)
-            {
-                Payload2Rows.Add(row2);
-                Payload2RowCount = Payload2Rows.Count;
-                Payload2Version++;
+                grid.Rows.Add(row);
+                grid.RowCount = grid.Rows.Count;
+                grid.Version++; // → exactly one ScrollIntoView per dispatched append
             }
         });
     }
 }
 
 /// <summary>
-/// One payload grid row (shared by SP1 and SP2). Every cell is a pre-formatted
+/// One payload grid: its rows, row count, recording state, log-gate mirror and file path.
+/// </summary>
+public sealed partial class PayloadGridViewModel : ObservableObject
+{
+    private readonly GcsAppServices _services;
+
+    public PayloadGridViewModel(GcsAppServices services, CsvLogKind kind, string label)
+    {
+        _services = services;
+        Kind = kind;
+        Label = label;
+        LogOn = services.CsvLogger.IsEnabled(kind);
+    }
+
+    /// <summary>CSV stream this grid feeds.</summary>
+    public CsvLogKind Kind { get; }
+
+    /// <summary>Display name from the profile ("Payload 1" or a custom label).</summary>
+    public string Label { get; }
+
+    /// <summary>Path of this payload's CSV (rotates with the team id).</summary>
+    public string FilePath => _services.CsvLogger.FilePath(Kind);
+
+    /// <summary>Grid rows — appended only while this payload's log switch is ON.</summary>
+    public ObservableCollection<PayloadLogRow> Rows { get; } = new();
+
+    [ObservableProperty]
+    private bool logOn;
+
+    [ObservableProperty]
+    private int rowCount;
+
+    /// <summary>Bumped once per appended batch; drives this grid's auto-scroll.</summary>
+    [ObservableProperty]
+    private int version;
+}
+
+/// <summary>
+/// One payload grid row (shared by every payload stream). Every cell is a pre-formatted
 /// invariant-culture string (ShowTelemetryData formats, Form1.cs L1471-1478) with "—" as
 /// the never-throw default.
 /// </summary>

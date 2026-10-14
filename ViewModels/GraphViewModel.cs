@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
 using LiveChartsCore;
@@ -18,18 +19,22 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// rate) ported from the legacy ZedGraph graph (Form1.cs Graph_Load L914-1092,
 /// Designer L2290-2873):
 ///
-///   top-left     ALTITUDE    Altitude / Payload 1 Altitude / Payload 2 Altitude / GPS Altitude
-///   top-right    TEMPERATURE Temperature / Payload 1 Temperature / Payload 2 Temperature
+///   top-left     ALTITUDE    Altitude / one series per payload / GPS Altitude
+///   top-right    TEMPERATURE Temperature / one series per payload
 ///   bottom-left  VOLTAGE     voltage (single series)
-///   bottom-right ROTATION    Payload 1 Rotation Rate / Payload 2 Rotation Rate
+///   bottom-right ROTATION    one series per payload (the container has no rotation)
 ///
-/// Parity details: series names and colors (#FF9933 / #EA4335 / #4285F4 / #34A853),
-/// axis titles (Second, Meters, °Celcius, Volt, rpm), line width 2.5 without point
-/// symbols, x/y min 0 with auto max, and a rolling window of MaxPointsPerSeries
-/// points per series. Legend chip formats mirror the legacy legend formats
-/// ({0:000.0} m, {0:00.0} °C, {0:0.00} Volt, {0:0000} rpm) rendered with the
-/// invariant culture (same convention as FlightDataViewModel - the base GUI showed
-/// comma decimals on comma-decimal locales while parsing with '.').
+/// Topology is profile-driven: payload series, legend chips and their colors come from
+/// the mission profile (0..N payloads), never from hard-coded slot names. The first two
+/// payload colors keep the legacy red / blue; further payloads cycle a fixed palette.
+///
+/// Parity details: series names and colors (#FF9933 / #EA4335 / #4285F4 / #34A853 for
+/// container / legacy payload 1 / legacy payload 2 / GPS), axis titles (Second, Meters,
+/// °Celcius, Volt, rpm), line width 2.5 without point symbols, x/y min 0 with auto max,
+/// and a rolling window of MaxPointsPerSeries points per series. Legend chip formats
+/// mirror the legacy legend formats ({0:000.0} m, {0:00.0} °C, {0:0.00} Volt, {0:0000}
+/// rpm) rendered with the invariant culture (same convention as FlightDataViewModel -
+/// the base GUI shows comma decimals on comma-decimal locales while parsing with '.').
 ///
 /// Deviation from the legacy GUI, on purpose: the ZedGraph code advanced x with a
 /// fixed step per packet (timer += 4; x = timer * 20 / 300 ≈ 0.267 s per frame), so
@@ -39,8 +44,8 @@ namespace Omega_Ground_Control_Station.ViewModels;
 ///
 /// FrameAccepted is raised on background threads (serial reader, replay timer), so
 /// every packet is marshalled to the UI thread with a single BeginInvoke that updates
-/// all ten series and all ten legend chips at once. No timers: LiveCharts throttles
-/// its own repaints.
+/// all series and all legend chips at once. No timers: LiveCharts throttles its own
+/// repaints.
 /// </summary>
 public sealed partial class GraphViewModel : ObservableObject, IDisposable
 {
@@ -53,6 +58,15 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     private static readonly SKColor Blue = SKColor.Parse("#4285F4");
     private static readonly SKColor Green = SKColor.Parse("#34A853");
 
+    /// <summary>
+    /// Colors for payload series in profile order: the first two stay legacy red/blue
+    /// so the classic two-payload mission renders exactly like the base GUI; beyond
+    /// that the palette cycles (a duplicate color only happens past six payloads and
+    /// is disambiguated by the legend tooltip).
+    /// </summary>
+    private static readonly string[] PayloadColors =
+        ["#EA4335", "#4285F4", "#9C27B0", "#00ACC1", "#F9AB00", "#E91E63"];
+
     // ----- Omega light theme (Brush.Border #e2e5ea grid, Brush.Muted #5b6470 text) -----
     private static readonly SKColor GridColor = SKColor.Parse("#E2E5EA");
     private static readonly SKColor AxisTextColor = SKColor.Parse("#5B6470");
@@ -61,17 +75,23 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     private readonly Stopwatch _clock = new();
     private bool _disposed;
 
-    // ----- rolling point buffers (one per series, 10 total) ---------------
+    // ----- rolling point buffers -----------------------------------------
     private readonly PointBuffer _containerAltitude = new();
-    private readonly PointBuffer _payload1Altitude = new();
-    private readonly PointBuffer _payload2Altitude = new();
     private readonly PointBuffer _gpsAltitude = new();
     private readonly PointBuffer _containerTemperature = new();
-    private readonly PointBuffer _payload1Temperature = new();
-    private readonly PointBuffer _payload2Temperature = new();
     private readonly PointBuffer _containerVoltage = new();
-    private readonly PointBuffer _payload1RotationRate = new();
-    private readonly PointBuffer _payload2RotationRate = new();
+    private readonly PointBuffer[] _payloadAltitude;
+    private readonly PointBuffer[] _payloadTemperature;
+    private readonly PointBuffer[] _payloadRotationRate;
+
+    // ----- legend chip instances (also referenced by the collections) -----
+    private readonly LegendChip _altitudeChip;
+    private readonly LegendChip _gpsChip;
+    private readonly LegendChip _temperatureChip;
+    private readonly LegendChip _voltageChip;
+    private readonly LegendChip[] _payloadAltitudeChips;
+    private readonly LegendChip[] _payloadTemperatureChips;
+    private readonly LegendChip[] _payloadRotationChips;
 
     public GraphViewModel(GcsAppServices services)
     {
@@ -87,22 +107,86 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         // tooltip/legend text all render in mono safely.
         ConfigureGlobalTypeface();
 
-        // Chart 1 - altitude (4 series).
-        AltitudeSeries = new ISeries[]
+        int payloadCount = services.Profile.Payloads.Count;
+        _payloadAltitude = new PointBuffer[payloadCount];
+        _payloadTemperature = new PointBuffer[payloadCount];
+        _payloadRotationRate = new PointBuffer[payloadCount];
+        _payloadAltitudeChips = new LegendChip[payloadCount];
+        _payloadTemperatureChips = new LegendChip[payloadCount];
+        _payloadRotationChips = new LegendChip[payloadCount];
+
+        for (int i = 0; i < payloadCount; i++)
+        {
+            _payloadAltitude[i] = new PointBuffer();
+            _payloadTemperature[i] = new PointBuffer();
+            _payloadRotationRate[i] = new PointBuffer();
+        }
+
+        // Legend chips: one collection per chart, in series order (container / payloads
+        // / GPS). The chip carries the series color, the source icon, the unit and the
+        // live value; the full name rides in the tooltip.
+        AltitudeLegend = new ObservableCollection<LegendChip>();
+        TemperatureLegend = new ObservableCollection<LegendChip>();
+        VoltageLegend = new ObservableCollection<LegendChip>();
+        RotationRateLegend = new ObservableCollection<LegendChip>();
+
+        _altitudeChip = new LegendChip("Altitude", "m", "Icon.Box", "#FF9933", "000.0");
+        _temperatureChip = new LegendChip("Temperature", "°C", "Icon.Box", "#FF9933", "00.0");
+        _voltageChip = new LegendChip("Voltage", "Volt", "Icon.Box", "#FF9933", "0.00");
+        _gpsChip = new LegendChip("GPS Altitude", "m", "Icon.Gps", "#34A853", "000.0");
+
+        AltitudeLegend.Add(_altitudeChip);
+        TemperatureLegend.Add(_temperatureChip);
+        VoltageLegend.Add(_voltageChip);
+
+        for (int i = 0; i < payloadCount; i++)
+        {
+            string label = services.Profile.Payloads[i].DisplayLabel(i);
+            string color = PayloadColors[i % PayloadColors.Length];
+
+            _payloadAltitudeChips[i] = new LegendChip($"{label} Altitude", "m", "Icon.Dish", color, "000.0");
+            _payloadTemperatureChips[i] = new LegendChip($"{label} Temperature", "°C", "Icon.Dish", color, "00.0");
+            _payloadRotationChips[i] = new LegendChip($"{label} Rotation Rate", "rpm", "Icon.Dish", color, "0000");
+
+            AltitudeLegend.Add(_payloadAltitudeChips[i]);
+            TemperatureLegend.Add(_payloadTemperatureChips[i]);
+            RotationRateLegend.Add(_payloadRotationChips[i]);
+        }
+
+        AltitudeLegend.Add(_gpsChip);
+
+        // Chart 1 - altitude: container / one payload series each / GPS.
+        var altitudeSeries = new List<ISeries>
         {
             MakeSeries(_containerAltitude, "Altitude", Orange),
-            MakeSeries(_payload1Altitude, "Payload 1 Altitude", Red),
-            MakeSeries(_payload2Altitude, "Payload 2 Altitude", Blue),
-            MakeSeries(_gpsAltitude, "GPS Altitude", Green),
         };
 
-        // Chart 2 - temperature (3 series).
-        TemperatureSeries = new ISeries[]
+        for (int i = 0; i < payloadCount; i++)
+        {
+            altitudeSeries.Add(MakeSeries(
+                _payloadAltitude[i],
+                $"{services.Profile.Payloads[i].DisplayLabel(i)} Altitude",
+                PayloadColor(i)));
+        }
+
+        altitudeSeries.Add(MakeSeries(_gpsAltitude, "GPS Altitude", Green));
+        AltitudeSeries = altitudeSeries.ToArray();
+
+        // Chart 2 - temperature: container / one payload series each.
+        var temperatureSeries = new List<ISeries>
         {
             MakeSeries(_containerTemperature, "Temperature", Orange),
-            MakeSeries(_payload1Temperature, "Payload 1 Temperature", Red),
-            MakeSeries(_payload2Temperature, "Payload 2 Temperature", Blue),
         };
+
+        for (int i = 0; i < payloadCount; i++)
+        {
+            temperatureSeries.Add(MakeSeries(
+                _payloadTemperature[i],
+                $"{services.Profile.Payloads[i].DisplayLabel(i)} Temperature",
+                PayloadColor(i)));
+        }
+
+        TemperatureSeries = temperatureSeries.ToArray();
 
         // Chart 3 - voltage (single series, legacy name is lowercase "voltage").
         VoltageSeries = new ISeries[]
@@ -110,12 +194,19 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
             MakeSeries(_containerVoltage, "voltage", Orange),
         };
 
-        // Chart 4 - rotation rate (2 series).
-        RotationRateSeries = new ISeries[]
+        // Chart 4 - rotation rate: one series per payload (a container-only profile
+        // declares none, so the chart honestly renders empty).
+        var rotationSeries = new List<ISeries>();
+
+        for (int i = 0; i < payloadCount; i++)
         {
-            MakeSeries(_payload1RotationRate, "Payload 1 Rotation Rate", Red),
-            MakeSeries(_payload2RotationRate, "Payload 2 Rotation Rate", Blue),
-        };
+            rotationSeries.Add(MakeSeries(
+                _payloadRotationRate[i],
+                $"{services.Profile.Payloads[i].DisplayLabel(i)} Rotation Rate",
+                PayloadColor(i)));
+        }
+
+        RotationRateSeries = rotationSeries.ToArray();
 
         // One axis instance per chart: LiveCharts axes must not be shared between
         // chart controls. Legacy titles kept verbatim, including the "Celcius" typo.
@@ -157,37 +248,15 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
     public Axis[] RotationRateYAxes { get; }
 
-    // ----- legend chip strings (legacy legend formats) --------------------
+    // ----- legend chips (one collection per chart, in series order) --------
 
-    [ObservableProperty]
-    private string altitudeValue = "000.0";
+    public ObservableCollection<LegendChip> AltitudeLegend { get; }
 
-    [ObservableProperty]
-    private string payload1AltitudeValue = "000.0";
+    public ObservableCollection<LegendChip> TemperatureLegend { get; }
 
-    [ObservableProperty]
-    private string payload2AltitudeValue = "000.0";
+    public ObservableCollection<LegendChip> VoltageLegend { get; }
 
-    [ObservableProperty]
-    private string gpsAltitudeValue = "000.0";
-
-    [ObservableProperty]
-    private string temperatureValue = "00.0";
-
-    [ObservableProperty]
-    private string payload1TemperatureValue = "00.0";
-
-    [ObservableProperty]
-    private string payload2TemperatureValue = "00.0";
-
-    [ObservableProperty]
-    private string voltageValue = "0.00";
-
-    [ObservableProperty]
-    private string payload1RotationRateValue = "0000";
-
-    [ObservableProperty]
-    private string payload2RotationRateValue = "0000";
+    public ObservableCollection<LegendChip> RotationRateLegend { get; }
 
     // ----- updates --------------------------------------------------------
 
@@ -208,45 +277,44 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         double x = _clock.Elapsed.TotalSeconds;
         ContainerTelemetry container = packet.Container;
-        PayloadTelemetry sp1 = packet.Sp1;
-        PayloadTelemetry sp2 = packet.Sp2;
 
-        // Chart 1 - altitude: container / payload 1 / payload 2 / GPS.
+        // Container series + chips.
         _containerAltitude.Push(x, container.Altitude);
-        _payload1Altitude.Push(x, sp1.Altitude);
-        _payload2Altitude.Push(x, sp2.Altitude);
+        _containerTemperature.Push(x, container.Temperature);
+        _containerVoltage.Push(x, container.Voltage);
         _gpsAltitude.Push(x, container.GpsAltitude);
 
-        // Chart 2 - temperature: container / payload 1 / payload 2.
-        _containerTemperature.Push(x, container.Temperature);
-        _payload1Temperature.Push(x, sp1.Temperature);
-        _payload2Temperature.Push(x, sp2.Temperature);
+        _altitudeChip.Value = F(container.Altitude, "000.0");
+        _temperatureChip.Value = F(container.Temperature, "00.0");
+        _voltageChip.Value = F(container.Voltage, "0.00");
+        _gpsChip.Value = F(container.GpsAltitude, "000.0");
 
-        // Chart 3 - voltage: container.
-        _containerVoltage.Push(x, container.Voltage);
+        // Payload series + chips; a short payload list (should not happen — the parser
+        // emits one entry per schema block) just leaves the remaining charts at zero.
+        for (int i = 0; i < _payloadAltitude.Length; i++)
+        {
+            PayloadTelemetry? payload = i < packet.Payloads.Count ? packet.Payloads[i] : null;
+            double altitude = payload?.Altitude ?? 0;
+            double temperature = payload?.Temperature ?? 0;
 
-        // Chart 4 - rotation rate: payload 1 / payload 2 (the parser already
-        // stores the absolute value, matching base Form1.cs).
-        _payload1RotationRate.Push(x, sp1.RotationRate);
-        _payload2RotationRate.Push(x, sp2.RotationRate);
+            // The parser already stores the rotation rate as an absolute value,
+            // matching base Form1.cs.
+            double rotationRate = payload?.RotationRate ?? 0;
 
-        // Legend chips, refreshed with the same formats as the legacy legend.
-        AltitudeValue = F(container.Altitude, "000.0");
-        Payload1AltitudeValue = F(sp1.Altitude, "000.0");
-        Payload2AltitudeValue = F(sp2.Altitude, "000.0");
-        GpsAltitudeValue = F(container.GpsAltitude, "000.0");
+            _payloadAltitude[i].Push(x, altitude);
+            _payloadTemperature[i].Push(x, temperature);
+            _payloadRotationRate[i].Push(x, rotationRate);
 
-        TemperatureValue = F(container.Temperature, "00.0");
-        Payload1TemperatureValue = F(sp1.Temperature, "00.0");
-        Payload2TemperatureValue = F(sp2.Temperature, "00.0");
-
-        VoltageValue = F(container.Voltage, "0.00");
-
-        Payload1RotationRateValue = F(sp1.RotationRate, "0000");
-        Payload2RotationRateValue = F(sp2.RotationRate, "0000");
+            _payloadAltitudeChips[i].Value = F(altitude, "000.0");
+            _payloadTemperatureChips[i].Value = F(temperature, "00.0");
+            _payloadRotationChips[i].Value = F(rotationRate, "0000");
+        }
     }
 
     // ----- chart building blocks -----------------------------------------
+
+    private static SKColor PayloadColor(int index)
+        => SKColor.Parse(PayloadColors[index % PayloadColors.Length]);
 
     private static LineSeries<ObservablePoint> MakeSeries(PointBuffer buffer, string name, SKColor color) => new()
     {
@@ -379,5 +447,55 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         _disposed = true;
         _services.FrameAccepted -= OnFrameAccepted;
         _clock.Stop();
+    }
+}
+
+/// <summary>
+/// One legend chip in a graph card: colored dot + source icon + live value + unit, all
+/// tinted with the series color (the name rides in the tooltip so N payload chips stay
+/// compact). Built by <see cref="GraphViewModel"/> in series order.
+/// </summary>
+public sealed partial class LegendChip : ObservableObject
+{
+    public LegendChip(string label, string unit, string iconKey, string colorHex, string value)
+    {
+        Label = label;
+        Unit = unit;
+        Color = colorHex;
+        Brush = ColorBrush(colorHex);
+        IconStyle = Application.Current?.TryFindResource(iconKey) as Style;
+        Value = value;
+    }
+
+    /// <summary>Full series name, e.g. "Payload 1 Altitude" (tooltip text).</summary>
+    public string Label { get; }
+
+    /// <summary>Unit shown in the chip's series color ("m", "°C", "Volt", "rpm").</summary>
+    public string Unit { get; }
+
+    /// <summary>Series color as a hex string (e.g. "#EA4335").</summary>
+    public string Color { get; }
+
+    /// <summary>Series color as a frozen brush (dot and unit tint).</summary>
+    public System.Windows.Media.Brush Brush { get; }
+
+    /// <summary>Source icon style ("Icon.Box" / "Icon.Dish" / "Icon.Gps").</summary>
+    public Style? IconStyle { get; }
+
+    /// <summary>Live value in the legacy legend format.</summary>
+    [ObservableProperty]
+    private string value = "0";
+
+    private static System.Windows.Media.Brush ColorBrush(string hex)
+    {
+        if (System.Windows.Media.ColorConverter.ConvertFromString(hex)
+            is not System.Windows.Media.Color color)
+        {
+            return System.Windows.Media.Brushes.Transparent;
+        }
+
+        var brush = new System.Windows.Media.SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 }

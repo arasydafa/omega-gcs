@@ -28,10 +28,10 @@ public sealed class SchemaField
     public double Scale { get; init; } = 1.0;
 }
 
-/// <summary>A payload block (SP1 / SP2) bound by absolute field positions.</summary>
+/// <summary>A payload block bound by absolute field positions.</summary>
 public sealed class PayloadSchema
 {
-    /// <summary>Canonical block name: "sp1" or "sp2".</summary>
+    /// <summary>Unique block name from the mission profile (e.g. "sp1" or any custom name).</summary>
     public string Name { get; init; } = string.Empty;
 
     public IReadOnlyList<SchemaField> Fields { get; init; } = Array.Empty<SchemaField>();
@@ -117,7 +117,7 @@ public sealed class TelemetrySchema
             new() { Name = "cmdEcho", Index = 18 },
         });
 
-    /// <summary>Payload blocks (sp1 then sp2, matching the reference frame).</summary>
+    /// <summary>Payload blocks in profile order (the reference frame binds sp1 then sp2).</summary>
     public IReadOnlyList<PayloadSchema> Payloads { get; init; } =
         new ReadOnlyCollection<PayloadSchema>(new List<PayloadSchema>
         {

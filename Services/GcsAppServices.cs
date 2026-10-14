@@ -15,7 +15,7 @@ namespace Omega_Ground_Control_Station.Services;
 /// Composition root of the WPF app. Owns every long-lived service and wires the data
 /// flow that used to live inside Form1.cs:
 ///
-///   telemetry link line ──▶ TelemetryParser ──▶ TelemetryCsvLogger (3 CSVs, opt-in per file)
+///   telemetry link line ──▶ TelemetryParser ──▶ TelemetryCsvLogger (container + payload CSVs, opt-in per file)
 ///                                           └─▶ MqttTelemetryPublisher (opt-in)
 ///                                           └─▶ FrameAccepted / FrameRejected (UI, via events)
 ///
@@ -70,6 +70,9 @@ public sealed class GcsAppServices : IDisposable
         CsvLogger = new TelemetryCsvLogger(new CsvLogOptions
         {
             TeamId = Settings.TeamId,
+
+            // One payload log per payload block the mission profile declares.
+            PayloadCount = Profile.Payloads.Count,
         });
 
         Mqtt = CreatePublisher(Settings);
@@ -328,7 +331,7 @@ public sealed class GcsAppServices : IDisposable
 
         if (result.Success)
         {
-            // Logging is a no-op while all three files are stopped.
+            // Logging is a no-op while no log switch is on.
             CsvLogger.Write(result.Packet!);
 
             if (fromLink && Mqtt.Enabled)
@@ -460,13 +463,15 @@ public sealed class GcsAppServices : IDisposable
         if (CsvLogger.Options.TeamId == settings.TeamId)
             return true;
 
-        var enabled = Enum.GetValues<CsvLogKind>()
-            .Where(CsvLogger.IsEnabled)
-            .ToArray();
+        var enabled = CsvLogger.EnabledKinds;
 
         CsvLogger.Dispose();
 
-        var logger = new TelemetryCsvLogger(new CsvLogOptions { TeamId = settings.TeamId });
+        var logger = new TelemetryCsvLogger(new CsvLogOptions
+        {
+            TeamId = settings.TeamId,
+            PayloadCount = Profile.Payloads.Count,
+        });
         CsvLogger = logger;
 
         var ok = true;
