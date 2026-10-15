@@ -88,6 +88,21 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _locationOk;
 
+    /// <summary>
+    /// Attitude the mission profile binds (custom fields Yaw / Pitch / Roll), degrees:
+    /// heading compass-true, pitch nose-up, roll right-side-down. Null per axis = the
+    /// profile carries no such field, which the 3D scene answers with the GPS-track
+    /// fallback (<see cref="Gcs.Core.Geo.AttitudeOrientation.FromTrack"/>).
+    /// </summary>
+    [ObservableProperty]
+    private double? _attitudeYaw;
+
+    [ObservableProperty]
+    private double? _attitudePitch;
+
+    [ObservableProperty]
+    private double? _attitudeRoll;
+
     /// <summary>Legacy status strings, unchanged: red until the service answers.</summary>
     [ObservableProperty]
     private string _locationStatus = "Can't get GCS location";
@@ -199,9 +214,18 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             return [.. _trail];
     }
 
-    /// <summary>Legacy Map_Region (L873-910): the container marker follows every frame.</summary>
+    /// <summary>
+    /// Legacy Map_Region (L873-910): the container marker follows every frame. Attitude
+    /// is read first because the 3D scene consumes it in the ContainerFixChanged handler
+    /// that fires at the end of this method.
+    /// </summary>
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
     {
+        AttitudeSample attitude = AttitudeSample.FromCustomFields(packet.Container.CustomFields);
+        AttitudeYaw = attitude.Heading;
+        AttitudePitch = attitude.Pitch;
+        AttitudeRoll = attitude.Roll;
+
         ContainerLatitude = packet.Container.Latitude;
         ContainerLongitude = packet.Container.Longitude;
         ContainerAltitude = packet.Container.Altitude;

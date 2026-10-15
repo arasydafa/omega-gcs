@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using Gcs.Core.Geo;
 using Omega_Ground_Control_Station.ViewModels;
 
 namespace Omega_Ground_Control_Station.Services;
@@ -317,7 +318,22 @@ public sealed class Scene3DHost : IDisposable
         }
 
         _previousFix = point;
-        _vehicleRotation.Quaternion = RotationFromUp(_vehicleDirection);
+
+        // Attitude: every axis the mission profile binds (custom fields Yaw / Pitch /
+        // Roll) comes straight from telemetry; the rest is what the GPS track proves -
+        // heading and climb angle of the recent motion - and roll stays level. The math
+        // is pure Gcs.Core.Geo (unit-tested); here it is only wrapped for WPF. Note the
+        // WPF Quaternion takes the scalar first: (w, x, y, z).
+        (double trackHeading, double trackPitch) = AttitudeOrientation.FromTrack(
+            _vehicleDirection.X, _vehicleDirection.Y, -_vehicleDirection.Z);
+
+        AttitudeOrientation.Quat attitude = AttitudeOrientation.Quaternion(
+            _viewModel.AttitudeYaw ?? trackHeading,
+            _viewModel.AttitudePitch ?? trackPitch,
+            _viewModel.AttitudeRoll ?? 0.0);
+
+        _vehicleRotation.Quaternion = new Quaternion(
+            attitude.W, attitude.X, attitude.Y, attitude.Z);
 
         double h = _tubeRadius * 4.5;
         _vehicleTranslate.OffsetX = point.X - _vehicleDirection.X * (h * 0.5);
@@ -455,12 +471,101 @@ public sealed class Scene3DHost : IDisposable
         _start.Transform = new TranslateTransform3D(first.X, first.Y, first.Z);
     }
 
-    /// <summary>The vehicle cone, rebuilt whenever the scene metrics change.</summary>
+    /// <summary>
+    /// The vehicle rocket, rebuilt whenever the scene metrics change: navy body and nose,
+    /// orange fins in the trail colour. The fins are load-bearing, not decoration - a
+    /// body of revolution cannot show roll, and showing roll is the point of the
+    /// attitude marker.
+    /// </summary>
     private void BuildVehicle()
     {
-        _vehicle.Content = new GeometryModel3D(
-            BuildCone(_tubeRadius * 2.0, _tubeRadius * 4.5),
-            new DiffuseMaterial(FrozenBrush(KeyColor("Brush.Navy", Color.FromRgb(0x1E, 0x3A, 0x5F)))));
+        double radius = _tubeRadius * 1.3;
+        double height = _tubeRadius * 4.5;
+
+        var bodyMaterial = new DiffuseMaterial(
+            FrozenBrush(KeyColor("Brush.Navy", Color.FromRgb(0x1E, 0x3A, 0x5F))));
+        var finMaterial = new DiffuseMaterial(FrozenBrush(TrailColor));
+
+        var body = new GeometryModel3D(BuildRocketBody(radius, height), bodyMaterial)
+        {
+            BackMaterial = bodyMaterial,
+        };
+        var fins = new GeometryModel3D(BuildRocketFins(radius, height), finMaterial)
+        {
+            BackMaterial = finMaterial,
+        };
+
+        var rocket = new Model3DGroup();
+        rocket.Children.Add(body);
+        rocket.Children.Add(fins);
+        _vehicle.Content = rocket;
+    }
+
+    /// <summary>Slender body along +Y with a pointed nose (base at y = 0, tip at y = height).</summary>
+    private static MeshGeometry3D BuildRocketBody(double radius, double height)
+    {
+        const int sides = 12;
+        const int centre = 2 * sides;
+        int apex = centre + 1;
+        double shoulder = height * 0.68; // where the nose cone starts
+        var mesh = new MeshGeometry3D();
+
+        for (int k = 0; k < sides; k++)
+        {
+            double angle = k * (2.0 * Math.PI / sides);
+            double x = radius * Math.Cos(angle);
+            double z = radius * Math.Sin(angle);
+            mesh.Positions.Add(new Point3D(x, 0, z));
+            mesh.Positions.Add(new Point3D(x, shoulder, z));
+        }
+
+        mesh.Positions.Add(new Point3D(0, 0, 0));
+        mesh.Positions.Add(new Point3D(0, height, 0));
+
+        for (int k = 0; k < sides; k++)
+        {
+            int next = (k + 1) % sides;
+
+            // Body side quad: base k -> base next -> shoulder next -> shoulder k.
+            AddTriangle(mesh, k, next, sides + next);
+            AddTriangle(mesh, k, sides + next, sides + k);
+
+            // Nose: shoulder ring up to the apex.
+            AddTriangle(mesh, sides + k, sides + next, apex);
+
+            // Base cap, so the rocket reads solid from below too.
+            AddTriangle(mesh, centre, next, k);
+        }
+
+        return mesh;
+    }
+
+    /// <summary>Three swept trapezoid fins around the base - one radial plate each.</summary>
+    private static MeshGeometry3D BuildRocketFins(double radius, double height)
+    {
+        const int finCount = 3;
+        double finHeight = height * 0.32;
+        double outer = radius * 1.8;
+        double tip = finHeight * 0.4;
+        var mesh = new MeshGeometry3D();
+
+        for (int k = 0; k < finCount; k++)
+        {
+            double angle = k * (2.0 * Math.PI / finCount);
+            double c = Math.Cos(angle);
+            double s = Math.Sin(angle);
+
+            int b = mesh.Positions.Count;
+            mesh.Positions.Add(new Point3D(radius * c, 0, radius * s));           // inner low
+            mesh.Positions.Add(new Point3D(radius * c, finHeight, radius * s));   // inner high
+            mesh.Positions.Add(new Point3D(outer * c, 0, outer * s));             // outer low
+            mesh.Positions.Add(new Point3D(outer * c, tip, outer * s));           // outer high (swept)
+
+            AddTriangle(mesh, b + 0, b + 2, b + 3);
+            AddTriangle(mesh, b + 0, b + 3, b + 1);
+        }
+
+        return mesh;
     }
 
     private static Point3D[] Ring(Point3D center, Vector3D normal, Vector3D binormal, double radius)
@@ -475,31 +580,6 @@ public sealed class Scene3DHost : IDisposable
         }
 
         return ring;
-    }
-
-    /// <summary>Cone along +Y (base at y = 0, apex at y = height).</summary>
-    private static MeshGeometry3D BuildCone(double radius, double height)
-    {
-        const int sides = 12;
-        var mesh = new MeshGeometry3D();
-        mesh.Positions.Add(new Point3D(0, 0, 0)); // base centre, index 0
-        for (int k = 0; k < sides; k++)
-        {
-            double angle = k * (2.0 * Math.PI / sides);
-            mesh.Positions.Add(new Point3D(radius * Math.Cos(angle), 0, radius * Math.Sin(angle)));
-        }
-
-        mesh.Positions.Add(new Point3D(0, height, 0)); // apex, index sides + 1
-        int apex = sides + 1;
-
-        for (int k = 1; k <= sides; k++)
-        {
-            int next = k == sides ? 1 : k + 1;
-            AddTriangle(mesh, 0, next, k);    // base fan
-            AddTriangle(mesh, k, next, apex); // side
-        }
-
-        return mesh;
     }
 
     private static MeshGeometry3D BuildOctahedron(double size)
@@ -603,31 +683,6 @@ public sealed class Scene3DHost : IDisposable
     }
 
     // ----- small geometry helpers ------------------------------------------
-
-    /// <summary>Axis-angle rotation taking +Y onto <paramref name="direction"/>.</summary>
-    private static Quaternion RotationFromUp(Vector3D direction)
-    {
-        var up = new Vector3D(0, 1, 0);
-        Vector3D axis = Vector3D.CrossProduct(up, direction);
-        double sin = axis.Length;
-        double cos = Vector3D.DotProduct(up, direction);
-
-        if (sin < 1e-6)
-        {
-            // Parallel (identity) or antiparallel (180 degrees about any perpendicular).
-            return cos > 0
-                ? new Quaternion(1, 0, 0, 0)
-                : new Quaternion(0, 1, 0, 0);
-        }
-
-        axis /= sin;
-        double half = Math.Atan2(sin, cos) / 2.0;
-        return new Quaternion(
-            Math.Cos(half),
-            axis.X * Math.Sin(half),
-            axis.Y * Math.Sin(half),
-            axis.Z * Math.Sin(half));
-    }
 
     private static double NiceSize(double value)
     {
