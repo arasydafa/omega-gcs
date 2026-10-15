@@ -197,8 +197,11 @@ public class MissionProfileTests : IDisposable
     }
 
     [Fact]
-    public void An_Unknown_Container_Field_Is_Reported()
+    public void An_Unfamiliar_Field_Name_Is_A_Valid_Custom_Field()
     {
+        // Names beyond the canonical sets are custom fields now: parsed, logged and
+        // graphed like any other — validation only rejects unsafe shapes (see
+        // CustomFieldTests), not unfamiliar names.
         var profile = LegacyMissionProfile.Create() with
         {
             Container = [new FieldBinding { Field = "bogusField", Index = 33 }],
@@ -208,7 +211,7 @@ public class MissionProfileTests : IDisposable
 
         var errors = profile.Validate();
 
-        Assert.Contains(errors, e => e.Contains("Unknown container field 'bogusField'"));
+        Assert.DoesNotContain(errors, e => e.Contains("bogusField"));
     }
 
     [Fact]

@@ -73,7 +73,7 @@ public sealed class GcsAppServices : IDisposable
 
             // One payload log per payload block the mission profile declares.
             PayloadCount = Profile.Payloads.Count,
-        });
+        }, Profile);
 
         Mqtt = CreatePublisher(Settings);
         Mqtt.Faulted += PublisherFaultedRelay;
@@ -471,7 +471,7 @@ public sealed class GcsAppServices : IDisposable
         {
             TeamId = settings.TeamId,
             PayloadCount = Profile.Payloads.Count,
-        });
+        }, Profile);
         CsvLogger = logger;
 
         var ok = true;

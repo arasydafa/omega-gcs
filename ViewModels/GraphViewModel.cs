@@ -5,6 +5,8 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
+using Gcs.Core.Parsing;
+using Gcs.Core.Profile;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -17,12 +19,14 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// <summary>
 /// Graph tab: four LiveCharts2 line charts (altimeter, temperature, voltage, rotation
 /// rate) ported from the legacy ZedGraph graph (Form1.cs Graph_Load L914-1092,
-/// Designer L2290-2873):
+/// Designer L2290-2873), plus an optional fifth card:
 ///
 ///   top-left     ALTITUDE    Altitude / one series per payload / GPS Altitude
 ///   top-right    TEMPERATURE Temperature / one series per payload
 ///   bottom-left  VOLTAGE     voltage (single series)
 ///   bottom-right ROTATION    one series per payload (the container has no rotation)
+///   full-width   CUSTOM      one series per numeric custom field the profile declares
+///                            (card collapsed when there are none — the legacy 2x2)
 ///
 /// Topology is profile-driven: payload series, legend chips and their colors come from
 /// the mission profile (0..N payloads), never from hard-coded slot names. The first two
@@ -84,6 +88,11 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     private readonly PointBuffer[] _payloadTemperature;
     private readonly PointBuffer[] _payloadRotationRate;
 
+    // ----- profile-declared custom fields (one shared CUSTOM FIELDS chart) --
+    private readonly CustomSeriesSpec[] _customSpecs;
+    private readonly PointBuffer[] _customBuffers;
+    private readonly LegendChip[] _customChips;
+
     // ----- legend chip instances (also referenced by the collections) -----
     private readonly LegendChip _altitudeChip;
     private readonly LegendChip _gpsChip;
@@ -129,6 +138,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         TemperatureLegend = new ObservableCollection<LegendChip>();
         VoltageLegend = new ObservableCollection<LegendChip>();
         RotationRateLegend = new ObservableCollection<LegendChip>();
+        CustomLegend = new ObservableCollection<LegendChip>();
 
         _altitudeChip = new LegendChip("Altitude", "m", "Icon.Box", "#FF9933", "000.0");
         _temperatureChip = new LegendChip("Temperature", "°C", "Icon.Box", "#FF9933", "00.0");
@@ -208,6 +218,66 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         RotationRateSeries = rotationSeries.ToArray();
 
+        // Chart 5 - CUSTOM FIELDS: one series per numeric custom field the mission
+        // profile declares (container first, then payloads in order). Text fields are
+        // not graphable — they ride the CSV grids instead. With no custom fields the
+        // card stays collapsed and the tab renders exactly like the legacy 2x2.
+        var customSpecs = new List<CustomSeriesSpec>();
+
+        foreach (FieldBinding binding in services.Profile.CustomContainerFields())
+        {
+            if (MissionProfile.ResolveKind(binding) == FieldKind.Text)
+                continue;
+
+            customSpecs.Add(new CustomSeriesSpec(
+                IsContainer: true, PayloadIndex: -1, binding.Field,
+                binding.DisplayLabel(), binding.Unit));
+        }
+
+        for (int i = 0; i < payloadCount; i++)
+        {
+            string payloadLabel = services.Profile.Payloads[i].DisplayLabel(i);
+
+            foreach (FieldBinding binding in services.Profile.CustomPayloadFields(i))
+            {
+                if (MissionProfile.ResolveKind(binding) == FieldKind.Text)
+                    continue;
+
+                customSpecs.Add(new CustomSeriesSpec(
+                    IsContainer: false, PayloadIndex: i, binding.Field,
+                    $"{payloadLabel} {binding.DisplayLabel()}", binding.Unit));
+            }
+        }
+
+        _customSpecs = customSpecs.ToArray();
+        _customBuffers = new PointBuffer[_customSpecs.Length];
+        _customChips = new LegendChip[_customSpecs.Length];
+
+        var customSeries = new List<ISeries>(_customSpecs.Length);
+
+        for (int i = 0; i < _customSpecs.Length; i++)
+        {
+            CustomSeriesSpec spec = _customSpecs[i];
+
+            // First series keeps the container orange, the rest cycle the payload
+            // palette so every line of the shared chart stays distinguishable.
+            string color = i == 0 ? "#FF9933" : PayloadColors[(i - 1) % PayloadColors.Length];
+
+            _customBuffers[i] = new PointBuffer();
+            _customChips[i] = new LegendChip(
+                spec.SeriesName,
+                spec.Unit,
+                spec.IsContainer ? "Icon.Box" : "Icon.Dish",
+                color,
+                "0.###");
+
+            CustomLegend.Add(_customChips[i]);
+            customSeries.Add(MakeSeries(_customBuffers[i], spec.SeriesName, SKColor.Parse(color)));
+        }
+
+        CustomSeries = customSeries.ToArray();
+        HasCustomSeries = _customSpecs.Length > 0;
+
         // One axis instance per chart: LiveCharts axes must not be shared between
         // chart controls. Legacy titles kept verbatim, including the "Celcius" typo.
         AltitudeXAxes = new[] { MakeXAxis() };
@@ -218,6 +288,11 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         VoltageYAxes = new[] { MakeYAxis("Volt") };
         RotationRateXAxes = new[] { MakeXAxis() };
         RotationRateYAxes = new[] { MakeYAxis("rpm") };
+
+        // Custom fields carry per-field units (shown in the legend chips), so the
+        // shared chart leaves its value axis untitled.
+        CustomXAxes = new[] { MakeXAxis() };
+        CustomYAxes = new[] { MakeYAxis(string.Empty) };
 
         _services.FrameAccepted += OnFrameAccepted;
     }
@@ -248,6 +323,16 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
     public Axis[] RotationRateYAxes { get; }
 
+    /// <summary>One series per numeric custom field the mission profile declares (chart 5).</summary>
+    public ISeries[] CustomSeries { get; }
+
+    public Axis[] CustomXAxes { get; }
+
+    public Axis[] CustomYAxes { get; }
+
+    /// <summary>False hides the CUSTOM FIELDS card, restoring the legacy 2x2 layout.</summary>
+    public bool HasCustomSeries { get; }
+
     // ----- legend chips (one collection per chart, in series order) --------
 
     public ObservableCollection<LegendChip> AltitudeLegend { get; }
@@ -257,6 +342,8 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     public ObservableCollection<LegendChip> VoltageLegend { get; }
 
     public ObservableCollection<LegendChip> RotationRateLegend { get; }
+
+    public ObservableCollection<LegendChip> CustomLegend { get; }
 
     // ----- updates --------------------------------------------------------
 
@@ -309,6 +396,43 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
             _payloadTemperatureChips[i].Value = F(temperature, "00.0");
             _payloadRotationChips[i].Value = F(rotationRate, "0000");
         }
+
+        // Custom fields: one lookup per declared series (tiny lists, once per frame).
+        for (int i = 0; i < _customSpecs.Length; i++)
+        {
+            double value = CustomValue(packet, _customSpecs[i]);
+
+            _customBuffers[i].Push(x, value);
+            _customChips[i].Value = F(value, "0.###");
+        }
+    }
+
+    /// <summary>Value of one custom field on this frame; 0 when the field is absent.</summary>
+    private static double CustomValue(TelemetryPacket packet, CustomSeriesSpec spec)
+    {
+        IReadOnlyList<CustomFieldValue> source;
+
+        if (spec.IsContainer)
+        {
+            source = packet.Container.CustomFields;
+        }
+        else if (spec.PayloadIndex >= 0 && spec.PayloadIndex < packet.Payloads.Count)
+        {
+            source = packet.Payloads[spec.PayloadIndex].CustomFields;
+        }
+        else
+        {
+            // Short payload list — same defensive rule as the fixed series above.
+            return 0;
+        }
+
+        foreach (CustomFieldValue field in source)
+        {
+            if (string.Equals(field.Name, spec.FieldName, StringComparison.Ordinal))
+                return field.IsNumeric ? field.Number : 0;
+        }
+
+        return 0;
     }
 
     // ----- chart building blocks -----------------------------------------
@@ -438,6 +562,14 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
             Points.Add(new ObservablePoint(x, y));
         }
     }
+
+    /// <summary>One graphable custom field: where its value lives and how the chart names it.</summary>
+    private sealed record CustomSeriesSpec(
+        bool IsContainer,
+        int PayloadIndex,
+        string FieldName,
+        string SeriesName,
+        string Unit);
 
     public void Dispose()
     {

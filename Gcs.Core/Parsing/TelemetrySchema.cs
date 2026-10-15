@@ -26,6 +26,13 @@ public sealed class SchemaField
 
     /// <summary>Wire unit to canonical unit factor (e.g. 0.01 for centimetres to metres).</summary>
     public double Scale { get; init; } = 1.0;
+
+    /// <summary>
+    /// Explicit wire type for this binding (custom fields declare theirs in the
+    /// profile). Null falls back to <see cref="TelemetrySchema.KindOf"/> — the
+    /// canonical kind, or text for names the schema does not know.
+    /// </summary>
+    public FieldKind? Kind { get; init; }
 }
 
 /// <summary>A payload block bound by absolute field positions.</summary>

@@ -26,4 +26,10 @@ public sealed record PayloadTelemetry
 
     /// <summary>Always stored as an absolute value, matching base Form1.cs.</summary>
     public double RotationRate { get; init; }
+
+    /// <summary>
+    /// Profile-declared custom fields of this block in wire order (empty for the
+    /// legacy payload, which binds only canonical fields).
+    /// </summary>
+    public IReadOnlyList<CustomFieldValue> CustomFields { get; init; } = Array.Empty<CustomFieldValue>();
 }

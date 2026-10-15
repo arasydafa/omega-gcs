@@ -87,7 +87,8 @@
                       IsReadOnly="True"
                       CanUserAddRows="False"
                       ItemsSource="{Binding Rows}"
-                      vm:CsvGridScroll.Version="{Binding RowVersion}">
+                      vm:CsvGridScroll.Version="{Binding RowVersion}"
+                      vm:CsvGridColumns.Columns="{Binding CustomColumns}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="Team ID"          Binding="{Binding TeamId}"          Width="*" MinWidth="108" />
                     <DataGridTextColumn Header="Mission Time"     Binding="{Binding MissionTime}"     Width="*" MinWidth="108" />

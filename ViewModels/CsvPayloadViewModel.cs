@@ -103,6 +103,11 @@ public sealed partial class PayloadGridViewModel : ObservableObject
         Kind = kind;
         Label = label;
         LogOn = services.CsvLogger.IsEnabled(kind);
+
+        // This block's own custom-field columns (each payload may declare different ones);
+        // 120 matches the legacy payload columns of this grid.
+        CustomColumns = CsvColumnSpec.ForCustomFields(
+            services.Profile.CustomPayloadFields(kind.PayloadIndex), minWidth: 120);
     }
 
     /// <summary>CSV stream this grid feeds.</summary>
@@ -110,6 +115,9 @@ public sealed partial class PayloadGridViewModel : ObservableObject
 
     /// <summary>Display name from the profile ("Payload 1" or a custom label).</summary>
     public string Label { get; }
+
+    /// <summary>Generated columns for this block's custom fields (empty for the legacy wire).</summary>
+    public IReadOnlyList<CsvColumnSpec> CustomColumns { get; }
 
     /// <summary>Path of this payload's CSV (rotates with the team id).</summary>
     public string FilePath => _services.CsvLogger.FilePath(Kind);
@@ -151,6 +159,9 @@ public sealed class PayloadLogRow
 
     public string RotationRate { get; init; } = Placeholder;
 
+    /// <summary>Profile custom-field cells in wire order (generated columns bind these).</summary>
+    public IReadOnlyList<string> CustomCells { get; init; } = Array.Empty<string>();
+
     public static PayloadLogRow From(PayloadTelemetry p) => new()
     {
         TeamId = F(p.TeamId, "0000"),
@@ -161,6 +172,7 @@ public sealed class PayloadLogRow
         Temperature = F(p.Temperature, "00.0"),
         // Same display rule as FlightDataViewModel (legacy stored it as an absolute value).
         RotationRate = F(Math.Abs(p.RotationRate), "0000"),
+        CustomCells = CustomCellText.From(p.CustomFields),
     };
 
     private static string F(double value, string format)

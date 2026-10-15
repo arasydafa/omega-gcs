@@ -32,6 +32,9 @@ public sealed partial class CsvContainerViewModel : ObservableObject
     {
         _services = services;
 
+        // Custom-field columns, appended after the legacy 19 — same order as the file.
+        CustomColumns = CsvColumnSpec.ForCustomFields(services.Profile.CustomContainerFields());
+
         // Seed from the logger's actual state; the switches live in the Operate workspace.
         IsLogging = _services.CsvLogger.IsEnabled(CsvLogKind.Container);
         _services.FrameAccepted += OnFrameAccepted;
@@ -45,6 +48,9 @@ public sealed partial class CsvContainerViewModel : ObservableObject
 
     /// <summary>Grid rows — appended only while the container log switch is ON.</summary>
     public ObservableCollection<ContainerLogRow> Rows { get; } = new();
+
+    /// <summary>Generated columns for the profile's custom fields (empty for the legacy wire).</summary>
+    public IReadOnlyList<CsvColumnSpec> CustomColumns { get; }
 
     /// <summary>Live state of the container log switch (CsvLogger.IsEnabled).</summary>
     [ObservableProperty]
@@ -129,6 +135,9 @@ public sealed class ContainerLogRow
 
     public string CmdEcho { get; init; } = Placeholder;
 
+    /// <summary>Profile custom-field cells in wire order (generated columns bind these).</summary>
+    public IReadOnlyList<string> CustomCells { get; init; } = Array.Empty<string>();
+
     public static ContainerLogRow From(ContainerTelemetry c) => new()
     {
         TeamId = F(c.TeamId, "0000"),
@@ -150,6 +159,7 @@ public sealed class ContainerLogRow
         Sp1PacketCount = F(c.Sp1PacketCount, "0000"),
         Sp2PacketCount = F(c.Sp2PacketCount, "0000"),
         CmdEcho = T(c.CmdEcho),
+        CustomCells = CustomCellText.From(c.CustomFields),
     };
 
     private static string F(double value, string format)

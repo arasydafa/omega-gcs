@@ -109,6 +109,7 @@ public sealed record MissionProfile
                     Name = binding.Field,
                     Index = binding.Index,
                     Scale = binding.Scale,
+                    Kind = ResolveKind(binding),
                 })
                 .ToList(),
             Payloads = Payloads
@@ -121,11 +122,73 @@ public sealed record MissionProfile
                             Name = binding.Field,
                             Index = binding.Index,
                             Scale = binding.Scale,
+                            Kind = ResolveKind(binding),
                         })
                         .ToList(),
                 })
                 .ToList(),
         };
+
+    /// <summary>
+    /// Container bindings beyond the canonical model (the profile's custom fields),
+    /// in wire order — the same order the parser collects them into
+    /// <c>ContainerTelemetry.CustomFields</c>.
+    /// </summary>
+    public IReadOnlyList<FieldBinding> CustomContainerFields()
+        => Container
+            .Where(binding => !TelemetrySchema.IsKnownContainerField(binding.Field))
+            .ToList();
+
+    /// <summary>
+    /// Custom field bindings of one payload block (index into <see cref="Payloads"/>),
+    /// in wire order; empty when the index is out of range.
+    /// </summary>
+    public IReadOnlyList<FieldBinding> CustomPayloadFields(int payloadIndex)
+    {
+        if (payloadIndex < 0 || payloadIndex >= Payloads.Count)
+            return Array.Empty<FieldBinding>();
+
+        return Payloads[payloadIndex]
+            .Fields
+            .Where(binding => !TelemetrySchema.IsKnownPayloadField(binding.Field))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Maps a field's declared type token onto the parser kind. False for anything
+    /// outside "int" / "double" / "text" (the profile validator rejects those).
+    /// </summary>
+    public static bool TryParseFieldType(string? text, out FieldKind kind)
+    {
+        switch (text?.Trim().ToLowerInvariant())
+        {
+            case "int": kind = FieldKind.Int; return true;
+            case "double": kind = FieldKind.Double; return true;
+            case "text": kind = FieldKind.Text; return true;
+            default: kind = FieldKind.Text; return false;
+        }
+    }
+
+    /// <summary>
+    /// Wire type of a binding: the declared "type" when present, otherwise the
+    /// canonical kind of the name — which is text outside the canonical sets, so an
+    /// undeclared custom field carries its value verbatim and never rejects a frame.
+    /// </summary>
+    public static FieldKind ResolveKind(FieldBinding binding)
+        => string.IsNullOrWhiteSpace(binding.Type)
+            ? TelemetrySchema.KindOf(binding.Field)
+            : TryParseFieldType(binding.Type, out FieldKind kind) ? kind : FieldKind.Text;
+
+    private static string TypeWord(FieldKind kind)
+        => kind switch
+        {
+            FieldKind.Int => "int",
+            FieldKind.Double => "double",
+            _ => "text",
+        };
+
+    private static bool HasBinding(IReadOnlyList<FieldBinding> fields, string name)
+        => fields.Any(binding => string.Equals(binding.Field, name, StringComparison.Ordinal));
 
     /// <summary>Maps a single-character JSON string onto the parser delimiter enum.</summary>
     public static bool TryParseDelimiter(string? text, out FieldDelimiter delimiter)
@@ -174,8 +237,7 @@ public sealed record MissionProfile
                 continue;
             }
 
-            if (!TelemetrySchema.IsKnownContainerField(binding.Field))
-                errors.Add($"Unknown container field '{binding.Field}'.");
+            ValidateBindingShape(binding, payloadBlockName: null, errors);
 
             if (binding.Index < 0)
             {
@@ -192,6 +254,47 @@ public sealed record MissionProfile
 
             if (binding.Index >= 0 && !indexes.Add(binding.Index))
                 errors.Add($"Frame index {binding.Index} is bound more than once in the container.");
+        }
+    }
+
+    /// <summary>
+    /// Shared checks for one field binding beyond index/duplicate rules: CSV-safe
+    /// names (the name or label becomes a log column header, so a comma or line break
+    /// would corrupt every logged row) and a type that resolves — canonical names must
+    /// keep their canonical kind, custom names may declare int / double / text.
+    /// </summary>
+    private static void ValidateBindingShape(
+        FieldBinding binding,
+        string? payloadBlockName,
+        List<string> errors)
+    {
+        string scope = payloadBlockName is null ? string.Empty : $" in block '{payloadBlockName}'";
+        bool canonical = payloadBlockName is null
+            ? TelemetrySchema.IsKnownContainerField(binding.Field)
+            : TelemetrySchema.IsKnownPayloadField(binding.Field);
+
+        if (binding.Field.Contains(',') || binding.Field.Contains('\n') || binding.Field.Contains('\r'))
+            errors.Add($"Field name '{binding.Field}'{scope} must not contain commas or line breaks.");
+
+        if (!string.IsNullOrWhiteSpace(binding.Label)
+            && (binding.Label.Contains(',') || binding.Label.Contains('\n') || binding.Label.Contains('\r')))
+        {
+            errors.Add($"Label '{binding.Label}' of field '{binding.Field}'{scope} " +
+                       "must not contain commas or line breaks.");
+        }
+
+        if (string.IsNullOrWhiteSpace(binding.Type))
+            return;
+
+        if (!TryParseFieldType(binding.Type, out FieldKind declared))
+        {
+            errors.Add($"Field '{binding.Field}'{scope} has unknown type '{binding.Type}'; " +
+                       "use int, double or text.");
+        }
+        else if (canonical && declared != TelemetrySchema.KindOf(binding.Field))
+        {
+            errors.Add($"Field '{binding.Field}'{scope} is a {TypeWord(TelemetrySchema.KindOf(binding.Field))} " +
+                       $"field; declared type '{binding.Type.Trim().ToLowerInvariant()}' does not match.");
         }
     }
 
@@ -221,8 +324,7 @@ public sealed record MissionProfile
                     continue;
                 }
 
-                if (!TelemetrySchema.IsKnownPayloadField(binding.Field))
-                    errors.Add($"Unknown payload field '{binding.Field}' in block '{block.Name}'.");
+                ValidateBindingShape(binding, block.Name, errors);
 
                 if (binding.Index < 0)
                 {
@@ -293,18 +395,21 @@ public sealed record MissionProfile
         foreach (FieldLimit limit in Limits)
         {
             bool isContainer = string.Equals(limit.Scope, "container", StringComparison.OrdinalIgnoreCase);
-            bool isDeclaredPayload = !isContainer
-                && Payloads.Any(block => string.Equals(block.Name, limit.Scope, StringComparison.OrdinalIgnoreCase));
+            PayloadBinding? scopeBlock = Payloads
+                .FirstOrDefault(block => string.Equals(block.Name, limit.Scope, StringComparison.OrdinalIgnoreCase));
 
-            if (!isContainer && !isDeclaredPayload)
+            if (!isContainer && scopeBlock is null)
             {
                 errors.Add($"Unknown limit scope '{limit.Scope}'; use 'container' or a declared payload block name.");
                 continue;
             }
 
+            // Canonical names are always eligible; a custom one must be bound by this
+            // very scope, so a limit can only ever target a field the frame carries.
             bool known = isContainer
-                ? TelemetrySchema.IsKnownContainerField(limit.Field)
-                : TelemetrySchema.IsKnownPayloadField(limit.Field);
+                ? TelemetrySchema.IsKnownContainerField(limit.Field) || HasBinding(Container, limit.Field)
+                : TelemetrySchema.IsKnownPayloadField(limit.Field)
+                  || HasBinding(scopeBlock!.Fields, limit.Field);
 
             if (string.IsNullOrWhiteSpace(limit.Field) || !known)
                 errors.Add($"Limit field '{limit.Field}' is not a {limit.Scope} field.");
@@ -369,10 +474,14 @@ public sealed record WireProfile
     public bool LegacyLengthGate { get; init; }
 }
 
-/// <summary>One canonical field bound to a frame position inside a profile document.</summary>
+/// <summary>
+/// One field bound to a frame position inside a profile document. Names beyond the
+/// canonical container/payload sets are custom fields: they parse, log and graph like
+/// any other, at whatever index the mission's firmware appends them.
+/// </summary>
 public sealed record FieldBinding
 {
-    /// <summary>Canonical field name, e.g. "altitude".</summary>
+    /// <summary>Wire field name, e.g. "altitude" or "fuelTemp".</summary>
     public string Field { get; init; } = string.Empty;
 
     /// <summary>Absolute zero-based index within the split frame.</summary>
@@ -383,6 +492,18 @@ public sealed record FieldBinding
 
     /// <summary>Documentation of the wire unit (e.g. "cm"); not used in computation.</summary>
     public string Unit { get; init; } = string.Empty;
+
+    /// <summary>Operator-facing label (CSV column header, graph series name); empty keeps <see cref="Field"/>.</summary>
+    public string Label { get; init; } = string.Empty;
+
+    /// <summary>Wire type: "int" | "double" | "text". Empty picks the canonical kind
+    /// for canonical names and text for custom names — a custom field only rejects
+    /// frames when it declares a numeric type and the value will not convert.</summary>
+    public string Type { get; init; } = string.Empty;
+
+    /// <summary>Display name for this field: the label when declared, the wire name otherwise.</summary>
+    public string DisplayLabel()
+        => string.IsNullOrWhiteSpace(Label) ? Field : Label.Trim();
 }
 
 /// <summary>A payload block inside a profile document (0..N per mission).</summary>

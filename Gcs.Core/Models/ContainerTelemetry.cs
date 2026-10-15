@@ -51,4 +51,10 @@ public sealed record ContainerTelemetry
     public int Sp2PacketCount { get; init; }
 
     public string CmdEcho { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Profile-declared custom fields in wire order (empty for the legacy frame, which
+    /// binds only canonical fields).
+    /// </summary>
+    public IReadOnlyList<CustomFieldValue> CustomFields { get; init; } = Array.Empty<CustomFieldValue>();
 }

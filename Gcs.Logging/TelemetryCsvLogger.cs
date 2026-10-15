@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using Gcs.Core.Models;
+using Gcs.Core.Profile;
 
 namespace Gcs.Logging;
 
@@ -9,7 +11,9 @@ namespace Gcs.Logging;
 ///
 /// File names, headers and row layout are byte-compatible with the legacy WinForms GUI
 /// (Form1.cs LogData*_OnValueChanged / WriteLog*): append mode, Windows-1252, a header on
-/// every start and a trailing comma before the line break.
+/// every start and a trailing comma before the line break. Profile-declared custom fields
+/// append their own columns after the legacy ones (header and cells in wire order), so a
+/// mission with extra firmware columns logs them without any code change.
 ///
 /// Two deliberate improvements over the base: numbers are written with the invariant
 /// culture (the base used the current culture, so a tr-TR machine would emit "29,5" and
@@ -30,10 +34,28 @@ public sealed class TelemetryCsvLogger : IDisposable
     private readonly Dictionary<CsvLogKind, StreamWriter> _writers = new();
     private readonly Dictionary<CsvLogKind, long> _rows = new();
 
+    /// <summary>Column headers appended after the legacy container columns.</summary>
+    private readonly string[] _containerColumns;
+
+    /// <summary>Column headers appended after the legacy columns, per payload block.</summary>
+    private readonly string[][] _payloadColumns;
+
     private bool _disposed;
 
-    public TelemetryCsvLogger(CsvLogOptions? options = null)
-        => Options = options ?? new CsvLogOptions();
+    public TelemetryCsvLogger(CsvLogOptions? options = null, MissionProfile? profile = null)
+    {
+        Options = options ?? new CsvLogOptions();
+
+        // Custom columns come from the same profile the parser runs on, so header and
+        // row order always agree. A logger without a profile logs the legacy columns only.
+        _containerColumns = ColumnHeaders(profile?.CustomContainerFields());
+        _payloadColumns = profile is null
+            ? Array.Empty<string[]>()
+            : new string[profile.Payloads.Count][];
+
+        for (int i = 0; profile is not null && i < profile.Payloads.Count; i++)
+            _payloadColumns[i] = ColumnHeaders(profile.CustomPayloadFields(i));
+    }
 
     public CsvLogOptions Options { get; }
 
@@ -154,14 +176,17 @@ public sealed class TelemetryCsvLogger : IDisposable
 
     public void WriteContainer(ContainerTelemetry c)
     {
-        WriteRow(CsvLogKind.Container, new[]
+        var values = new List<string>(19 + _containerColumns.Length)
         {
             Text(c.TeamId), c.MissionTime, Text(c.PacketCount), c.PacketType,
             c.Mode, c.Sp1Released, c.Sp2Released, Text(c.Altitude), Text(c.Temperature),
             Text(c.Voltage), c.GpsTime, Text(c.Latitude), Text(c.Longitude),
             Text(c.GpsAltitude), Text(c.GpsSatellites), c.SoftwareState,
             Text(c.Sp1PacketCount), Text(c.Sp2PacketCount), c.CmdEcho,
-        });
+        };
+
+        AppendCustom(values, c.CustomFields, _containerColumns.Length);
+        WriteRow(CsvLogKind.Container, values);
     }
 
     public void WritePayload(CsvLogKind kind, PayloadTelemetry payload)
@@ -169,11 +194,18 @@ public sealed class TelemetryCsvLogger : IDisposable
         if (kind.IsContainer)
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "Use CsvLogKind.Container for container rows.");
 
-        WriteRow(kind, new[]
+        int columnCount = kind.PayloadIndex >= 0 && kind.PayloadIndex < _payloadColumns.Length
+            ? _payloadColumns[kind.PayloadIndex].Length
+            : 0;
+
+        var values = new List<string>(7 + columnCount)
         {
             Text(payload.TeamId), payload.MissionTime, Text(payload.PacketCount), payload.PacketType,
             Text(payload.Altitude), Text(payload.Temperature), Text(payload.RotationRate),
-        });
+        };
+
+        AppendCustom(values, payload.CustomFields, columnCount);
+        WriteRow(kind, values);
     }
 
     public void Dispose()
@@ -201,10 +233,81 @@ public sealed class TelemetryCsvLogger : IDisposable
         }
     }
 
-    private static string HeaderFor(CsvLogKind kind)
-        => kind.IsContainer ? ContainerHeader : PayloadHeader;
+    private string HeaderFor(CsvLogKind kind)
+    {
+        if (kind.IsContainer)
+            return ComposeHeader(ContainerHeader, _containerColumns);
 
-    private void WriteRow(CsvLogKind kind, string[] values)
+        string[] columns = kind.PayloadIndex >= 0 && kind.PayloadIndex < _payloadColumns.Length
+            ? _payloadColumns[kind.PayloadIndex]
+            : Array.Empty<string>();
+
+        return ComposeHeader(PayloadHeader, columns);
+    }
+
+    /// <summary>
+    /// Appends the custom cells of one frame and pads the row to the declared column
+    /// count, so every row of a file stays as wide as its header.
+    /// </summary>
+    private static void AppendCustom(
+        List<string> values,
+        IReadOnlyList<CustomFieldValue> custom,
+        int headerColumnCount)
+    {
+        int baseCount = values.Count;
+
+        foreach (CustomFieldValue field in custom)
+            values.Add(Cell(field));
+
+        while (values.Count - baseCount < headerColumnCount)
+            values.Add(string.Empty);
+    }
+
+    private static string Cell(CustomFieldValue field)
+        => field.IsNumeric ? Text(field.Number) : EscapeCsv(field.Text);
+
+    /// <summary>Quotes a custom text cell when it carries CSV metacharacters.</summary>
+    private static string EscapeCsv(string text)
+        => text.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0
+            ? "\"" + text.Replace("\"", "\"\"") + "\""
+            : text;
+
+    /// <summary>Profile custom fields → column headers (display label, CSV-safe).</summary>
+    private static string[] ColumnHeaders(IReadOnlyList<FieldBinding>? bindings)
+    {
+        if (bindings is null || bindings.Count == 0)
+            return Array.Empty<string>();
+
+        var headers = new string[bindings.Count];
+
+        for (int i = 0; i < bindings.Count; i++)
+        {
+            // Profile validation already rejects commas/line breaks in labels; sanitize
+            // once more here so a hand-built profile can never corrupt the file layout.
+            headers[i] = bindings[i]
+                .DisplayLabel()
+                .Replace(',', ';')
+                .Replace('\r', ' ')
+                .Replace('\n', ' ');
+        }
+
+        return headers;
+    }
+
+    /// <summary>Base legacy header plus the custom column list; no columns = byte-identical legacy header.</summary>
+    private static string ComposeHeader(string baseHeader, string[] columns)
+    {
+        if (columns.Length == 0)
+            return baseHeader;
+
+        var builder = new StringBuilder(baseHeader.TrimEnd('\n', ' '));
+        foreach (string column in columns)
+            builder.Append(", ").Append(column);
+        builder.Append('\n');
+        return builder.ToString();
+    }
+
+    private void WriteRow(CsvLogKind kind, IReadOnlyList<string> values)
     {
         lock (_gate)
         {

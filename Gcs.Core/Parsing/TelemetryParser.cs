@@ -142,6 +142,11 @@ public sealed class TelemetryParser
                 return failure;
         }
 
+        // Profile-declared custom fields ride along in wire order; the canonical
+        // properties above carry the rest.
+        IReadOnlyList<CustomFieldValue> customContainer = CollectCustom(
+            Schema.Container, numbers, texts, TelemetrySchema.IsKnownContainerField);
+
         // Payload blocks, one entry per block the schema declares (a schema without
         // payload blocks yields an empty list — a container-only wire format).
         var payloads = new List<PayloadTelemetry>(Schema.Payloads.Count);
@@ -168,6 +173,8 @@ public sealed class TelemetryParser
                 Altitude = ReadDouble(blockNumbers, "altitude"),
                 Temperature = ReadDouble(blockNumbers, "temperature"),
                 RotationRate = ReadDouble(blockNumbers, "rotationRate"),
+                CustomFields = CollectCustom(
+                    block.Fields, blockNumbers, blockTexts, TelemetrySchema.IsKnownPayloadField),
             });
         }
 
@@ -206,6 +213,7 @@ public sealed class TelemetryParser
             Sp1PacketCount = ReadInt(numbers, "sp1PacketCount"),
             Sp2PacketCount = ReadInt(numbers, "sp2PacketCount"),
             CmdEcho = ReadText(texts, "cmdEcho"),
+            CustomFields = customContainer,
         };
 
         var packet = new TelemetryPacket
@@ -222,8 +230,10 @@ public sealed class TelemetryParser
 
     /// <summary>
     /// Reads one schema-bound field: numbers are parsed and scaled into the canonical
-    /// dictionary, text goes verbatim. Returns a failure result when a numeric field
-    /// cannot be converted (message identical to the legacy parser).
+    /// dictionary, text goes verbatim. The wire type is the binding's explicit kind
+    /// (custom fields declare theirs in the profile) or the canonical kind for names
+    /// the schema knows. Returns a failure result when a numeric field cannot be
+    /// converted (message identical to the legacy parser).
     /// </summary>
     private static ParseResult? ReadField(
         string raw,
@@ -234,7 +244,7 @@ public sealed class TelemetryParser
     {
         string value = fields[field.Index];
 
-        switch (TelemetrySchema.KindOf(field.Name))
+        switch (field.Kind ?? TelemetrySchema.KindOf(field.Name))
         {
             case FieldKind.Int:
                 if (!TryInt(value, out int integer))
@@ -270,6 +280,40 @@ public sealed class TelemetryParser
 
     private static string ReadText(IReadOnlyDictionary<string, string> texts, string name)
         => texts.TryGetValue(name, out string? value) ? value : string.Empty;
+
+    /// <summary>
+    /// Collects the non-canonical bindings of one block (the profile's custom fields)
+    /// in wire order. Canonical names were already mapped onto the typed model
+    /// properties; everything else rides along as <see cref="CustomFieldValue"/>.
+    /// </summary>
+    private static IReadOnlyList<CustomFieldValue> CollectCustom(
+        IReadOnlyList<SchemaField> fields,
+        IReadOnlyDictionary<string, double> numbers,
+        IReadOnlyDictionary<string, string> texts,
+        Func<string, bool> isCanonical)
+    {
+        List<CustomFieldValue>? custom = null;
+
+        foreach (SchemaField field in fields)
+        {
+            if (isCanonical(field.Name))
+                continue;
+
+            custom ??= new List<CustomFieldValue>(fields.Count);
+
+            // ReadField stored exactly one of the two (or the frame was rejected above).
+            if (numbers.TryGetValue(field.Name, out double number))
+            {
+                custom.Add(new CustomFieldValue { Name = field.Name, IsNumeric = true, Number = number });
+            }
+            else if (texts.TryGetValue(field.Name, out string? text))
+            {
+                custom.Add(new CustomFieldValue { Name = field.Name, Text = text });
+            }
+        }
+
+        return custom is null ? Array.Empty<CustomFieldValue>() : custom;
+    }
 
     /// <summary>
     /// Byte-for-byte port of the legacy gate in base Form1.cs VerifyData. Note that it
