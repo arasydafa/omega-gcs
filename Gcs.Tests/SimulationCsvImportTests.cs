@@ -152,10 +152,12 @@ public class SimulationCsvImportTests : SimulationTestBase
     }
 
     [Fact]
-    public void Import_Of_The_Legacy_Flight_Log_Yields_No_Rows_Because_The_Rows_End_With_A_Comma()
+    public void Import_Of_The_Legacy_Flight_Log_Keeps_The_Rows_With_Their_Trailing_Comma()
     {
-        // The GUI's own FLIGHT_2722_C.csv rows end with "SP2XON,", so the legacy
-        // !values.Any(s => s == "") rule in SendCSV drops every single one of them.
+        // The GUI's own FLIGHT_2722_C.csv rows end with "SP2XON,". The legacy
+        // !values.Any(s => s == "") rule in SendCSV dropped every single one of them;
+        // with the header detected as a container flight log, the trailing comma (and
+        // any empty pad cell) is now part of the format instead of a defect.
         string path = WriteCsv(
             "flight-log.csv",
             CsvHeader,
@@ -164,8 +166,10 @@ public class SimulationCsvImportTests : SimulationTestBase
         var source = new CsvTelemetrySource();
 
         Assert.True(source.Load(path), source.LastError);
-        Assert.Empty(source.Rows);
-        Assert.Equal(1, source.IncompleteRowsSkipped);
+        Assert.Single(source.Rows);
+        Assert.Equal(CsvFileLayout.ContainerLog, source.Layout);
+        Assert.Equal(0, source.IncompleteRowsSkipped);
+        Assert.Equal("C", source.Rows[0].PacketType);
     }
 
     [Fact]

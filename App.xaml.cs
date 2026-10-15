@@ -52,8 +52,9 @@ public partial class App : Application
             // map / 3D, 1-4 Analyze sub-tabs, 5 Config) so the UI can be verified without
             // screen capture. OMEGA_SELFTEST_CMD additionally brings a loopback link up and
             // submits the given line through the real console path, so the command
-            // transcript (palette draft, [tx] echo) can be screenshotted too. Both removed
-            // once the visual regression pass is done.
+            // transcript (palette draft, [tx] echo) can be screenshotted too, and
+            // OMEGA_SELFTEST_REPLAY="<csv>" swaps the demo frames for a real flight-log
+            // import + replay. All removed once the visual regression pass is done.
             if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1")
                 _ = RunSelfTestAsync(window, _services);
         }
@@ -103,6 +104,14 @@ public partial class App : Application
             services.CsvLogger.StartAll();
 
             services.StartSimulation();
+
+            // TEMP DIAGNOSTIC: OMEGA_SELFTEST_REPLAY="<csv>" swaps the generated demo
+            // frames for a real flight-log import + replay, so the log → field-definition
+            // pipeline (rebuilt frames, SIMP ticks, replayed values) can be screenshotted.
+            var replayCsv = Environment.GetEnvironmentVariable("OMEGA_SELFTEST_REPLAY");
+            if (!string.IsNullOrEmpty(replayCsv) && services.ImportSimulationCsv(replayCsv))
+                services.StartSimulation();
+
             await Task.Delay(2200);
 
             var tab = int.TryParse(Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TAB"), out var t)

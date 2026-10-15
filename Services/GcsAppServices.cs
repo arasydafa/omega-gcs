@@ -237,6 +237,12 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>
     /// Imports the simulation CSV (legacy Import button). Kept here so the replay engine
     /// and the CSV Data tab read one source of truth.
+    ///
+    /// Deviation from the legacy lazy load, on purpose: the rows are bound at import so
+    /// the engine replays exactly the file just picked (a second import used to leave the
+    /// first file's rows loaded), and a flight log is rebuilt into wire frames through
+    /// the mission profile's field definitions right here — a failure surfaces as
+    /// <see cref="SimulationError"/> instead of a replay that silently moves nothing.
     /// </summary>
     public bool ImportSimulationCsv(string path)
     {
@@ -246,12 +252,32 @@ public sealed class GcsAppServices : IDisposable
         var ok = SimulationSource.Load(path);
         if (ok)
         {
-            _simulationPath = path;
-            SimulationError = null;
+            IReadOnlyList<CsvRow> rows = SimulationSource.Rows;
 
-            // A new file means a fresh replay (legacy timerCSV = 0).
-            Replay.Stop();
-            Replay.Reset();
+            // A flight log (FLIGHT_*_C.csv) replays through the profile: its columns are
+            // matched to the field definitions and rebuilt into wire frames, the payload
+            // logs joining row by row. Bare frame files replay exactly as they are.
+            if (SimulationSource.Layout != CsvFileLayout.BareFrames)
+            {
+                ReplayRebuildResult rebuilt = LogFrameRebuilder.Rebuild(SimulationSource, Profile, path);
+                rows = rebuilt.Rows;
+                if (rebuilt.Error is not null)
+                {
+                    ok = false;
+                    SimulationError = rebuilt.Error;
+                }
+            }
+
+            if (ok)
+            {
+                // Load rewinds everything; a header-only file clears the engine (its
+                // "nothing to replay" error surfaces when the replay is started).
+                Replay.Load(rows.Count > 0 ? rows : null);
+                Replay.Reset();
+
+                _simulationPath = path;
+                SimulationError = null;
+            }
         }
         else
         {

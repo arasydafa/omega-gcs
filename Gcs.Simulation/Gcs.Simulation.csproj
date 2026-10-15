@@ -7,4 +7,10 @@
     <RootNamespace>Gcs.Simulation</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The flight-log rebuilder maps CSV columns onto profile field definitions. -->
+    <ProjectReference Include="..\Gcs.Core\Gcs.Core.csproj" />
+    <ProjectReference Include="..\Gcs.Logging\Gcs.Logging.csproj" />
+  </ItemGroup>
+
 </Project>

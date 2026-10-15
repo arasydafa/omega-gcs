@@ -36,6 +36,23 @@ public sealed record CsvLogOptions
             ? $"FLIGHT_{FilePrefix}_C.csv"
             : $"FLIGHT_{FilePrefix}_SP{kind.PayloadIndex + 1}.csv";
 
+    /// <summary>
+    /// Payload sibling of a container log file name, so an imported FLIGHT_2722_C.csv
+    /// can join its FLIGHT_2722_SP1.csv / _SP2.csv in the same folder. Null when the
+    /// name does not follow the container pattern.
+    /// </summary>
+    public static string? PayloadFileName(string containerFileName, int payloadIndex)
+    {
+        const string suffix = "_C.csv";
+        if (payloadIndex < 0 || !containerFileName.EndsWith(suffix, StringComparison.Ordinal))
+            return null;
+
+        return containerFileName[..^suffix.Length]
+            + "_SP"
+            + (payloadIndex + 1).ToString(CultureInfo.InvariantCulture)
+            + ".csv";
+    }
+
     private string FilePrefix
         => TeamId is int team ? team.ToString(CultureInfo.InvariantCulture) : SessionId;
 }

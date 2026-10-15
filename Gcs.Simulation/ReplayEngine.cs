@@ -277,7 +277,7 @@ public sealed class ReplayEngine : IDisposable
 
                 frame = new ReplayFrameEventArgs(
                     _currentIndex,
-                    row.RawLine,
+                    row.TelemetryLine,
                     packetType,
                     FormatCommand(TeamId, packetType),
                     FormatConsoleLine(TeamId, packetType));

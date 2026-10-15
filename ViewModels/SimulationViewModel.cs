@@ -61,7 +61,6 @@ public sealed partial class SimulationViewModel : ObservableObject
         if (_services.ImportSimulationCsv(path))
         {
             CsvPath = path;
-            RowsLoaded = _services.Replay.Count;
             Error = null;
         }
         else
@@ -70,7 +69,11 @@ public sealed partial class SimulationViewModel : ObservableObject
             Error = _services.SimulationError;
         }
 
-        RowsLoaded = _services.SimulationSource.Rows.Count;
+        // Replayed rows when they are bound (a rebuilt flight log can have fewer than
+        // the file's rows), the file's rows otherwise (header-only / not yet loaded).
+        RowsLoaded = _services.Replay.Count > 0
+            ? _services.Replay.Count
+            : _services.SimulationSource.Rows.Count;
     }
 
     [RelayCommand]
