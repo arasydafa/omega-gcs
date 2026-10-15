@@ -663,7 +663,11 @@ public sealed class Scene3DHost : IDisposable
                 + Math.Pow((_maxY - _minY) / 2.0, 2)),
             40.0);
 
-        _distance = Math.Clamp(radius * 2.7, MinDistance, MaxDistance);
+        // Fit the bounding sphere into the vertical FOV with margin: without it a trail
+        // end sitting on the sphere silhouette lands exactly on the viewport edge, where
+        // perspective swallows half the marker.
+        double halfFovRadians = _camera.FieldOfView / 2.0 * Math.PI / 180.0;
+        _distance = Math.Clamp(radius / Math.Sin(halfFovRadians) * 1.2, MinDistance, MaxDistance);
         ApplyCamera();
     }
 
