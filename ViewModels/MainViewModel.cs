@@ -32,7 +32,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         State = new FlightState(services.Profile) { TeamId = services.Settings.TeamId ?? 0 };
         Serial = new SerialViewModel(services);
         FlightData = new FlightDataViewModel(services, State);
-        Cmd = new CmdViewModel(services, State);
+        Cmd = new CmdViewModel(services, State, dialogs);
         Logs = new LogViewModel(services);
         Simulation = new SimulationViewModel(services, State, dialogs);
         Map = new MapViewModel(services);

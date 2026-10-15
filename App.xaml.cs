@@ -50,7 +50,10 @@ public partial class App : Application
             // TEMP DIAGNOSTIC: OMEGA_SELFTEST=1 replays generated frames through the real
             // pipeline and renders a workspace to a PNG (OMEGA_SELFTEST_TAB: 0/6 Operate
             // map / 3D, 1-4 Analyze sub-tabs, 5 Config) so the UI can be verified without
-            // screen capture. Removed once the visual regression pass is done.
+            // screen capture. OMEGA_SELFTEST_CMD additionally brings a loopback link up and
+            // submits the given line through the real console path, so the command
+            // transcript (palette draft, [tx] echo) can be screenshotted too. Both removed
+            // once the visual regression pass is done.
             if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1")
                 _ = RunSelfTestAsync(window, _services);
         }
@@ -136,6 +139,29 @@ public partial class App : Application
                 {
                     main.Map.Is3D = true;
                     header = "Operate-3D";
+                }
+
+                // TEMP DIAGNOSTIC: submit a command through the real console path. The
+                // link must be up for the legacy port-open gate, so swap to a loopback
+                // UDP link for this run only (OS-picked listen port, uplink to the
+                // proof listener the shell runs on this port — a dead port would ICMP-
+                // fault the receive loop before the submit).
+                var typedCommand = Environment.GetEnvironmentVariable("OMEGA_SELFTEST_CMD");
+                if (!string.IsNullOrEmpty(typedCommand))
+                {
+                    services.Save(services.Settings with
+                    {
+                        Link = new Gcs.Transport.Links.LinkOptions
+                        {
+                            Kind = Gcs.Transport.Links.LinkOptions.UdpKind,
+                            UdpListenPort = 0,
+                            UdpRemoteHost = "127.0.0.1",
+                            UdpRemotePort = 47999,
+                        },
+                    });
+                    services.ConnectLink();
+                    main.Cmd.CommandInput = typedCommand;
+                    main.Cmd.SubmitCommand.Execute(null);
                 }
 
                 window.UpdateLayout();

@@ -239,7 +239,7 @@
             <Border Grid.Row="0"
                     Style="{StaticResource Border.Card}"
                     Padding="3"
-                    MinHeight="320">
+                    MinHeight="240">
                 <Grid ClipToBounds="True">
                     <!-- No Background here on purpose: GMapControl draws its tiles in the
                          control-level OnRender, which renders BELOW its ItemsControl

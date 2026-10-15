@@ -54,6 +54,10 @@ public sealed record CommandDefinition
     public string Render(string? teamId, IReadOnlyDictionary<string, string>? arguments = null)
         => CommandTemplate.Render(Template, SeparatorChar, teamId, arguments);
 
+    /// <summary>Palette draft line for this command (parameters as empty slots).</summary>
+    public string Draft(string? teamId)
+        => CommandTemplate.RenderDraft(Template, SeparatorChar, teamId);
+
     /// <summary>Matches a typed command line; captured parameters land in <paramref name="arguments"/>.</summary>
     public bool TryMatch(string typed, string? teamId, out Dictionary<string, string> arguments)
         => CommandTemplate.TryMatch(Template, SeparatorChar, typed, teamId, out arguments);

@@ -24,7 +24,9 @@
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
-            <RowDefinition Height="270" />
+            <!-- Fixed strip: palette row (~78) + the CMD/serial cards, which keep the
+                 same 270 they had before the palette existed. -->
+            <RowDefinition Height="348" />
         </Grid.RowDefinitions>
 
         <!-- Ground track: map with trail, markers, zoom and layer controls. -->
@@ -377,15 +379,44 @@
 
         <!-- ================= bottom strip: CMD console | serial monitor ================= -->
         <Grid Grid.Row="1" Grid.Column="0">
+            <Grid.RowDefinitions>
+                <!-- Palette row: one chip per profile command across the full strip width,
+                     so the CMD/serial cards below keep their transcript height. -->
+                <RowDefinition Height="Auto" />
+                <!-- Cards stretch: whatever the palette leaves of the fixed strip becomes
+                     console transcript, so nothing can ever push the input row off-screen. -->
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
+            <!-- Palette: clicking a chip drafts the line into the CMD input below;
+                 sending stays manual (tooltip = wire template). -->
+            <ItemsControl Grid.Row="0" Grid.ColumnSpan="2" Margin="0,8,0,6"
+                          ItemsSource="{Binding Cmd.Palette}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource Button.Secondary}"
+                                FontSize="11" Padding="9,2" Margin="0,0,5,5"
+                                Content="{Binding Label}"
+                                ToolTip="{Binding Hint}"
+                                Command="{Binding DataContext.Cmd.UseCommandCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                CommandParameter="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <!-- CMD console -->
-            <Border Grid.Column="0"
+            <Border Grid.Row="1" Grid.Column="0"
                     Style="{StaticResource Border.Card}"
-                    Margin="0,8,4,0"
+                    Margin="0,0,4,0"
                     Padding="14">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -439,9 +470,9 @@
             </Border>
 
             <!-- Serial monitor -->
-            <Border Grid.Column="1"
+            <Border Grid.Row="1" Grid.Column="1"
                     Style="{StaticResource Border.Card}"
-                    Margin="4,8,0,0"
+                    Margin="4,0,0,0"
                     Padding="14">
                 <Grid>
                     <Grid.RowDefinitions>

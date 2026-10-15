@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,7 +20,11 @@ namespace Omega_Ground_Control_Station.ViewModels;
 ///   every key press; here input and output are separate boxes (the typed command is
 ///   echoed into the console so the transcript stays readable);
 /// - the team token must match the configured team id instead of being hard-coded 2722;
-/// - "port closed" is reported in the console instead of silently doing nothing.
+/// - "port closed" is reported in the console instead of silently doing nothing;
+/// - a command the app has no special reaction for is still sent (the profile owns the
+///   wire, the app only adds its chip/banner side effects), the profile's confirm flag
+///   opens a dialog before the write, a rejected write reports in the console, and the
+///   palette chips draft a line into the input — they never send on their own.
 /// Sounds (.wav per command) are not ported.
 /// </summary>
 public sealed partial class CmdViewModel : ObservableObject
@@ -31,18 +36,33 @@ public sealed partial class CmdViewModel : ObservableObject
 
     private readonly GcsAppServices _services;
     private readonly FlightState _state;
+    private readonly IAppDialogs _dialogs;
     private int _serialLines;
 
-    public CmdViewModel(GcsAppServices services, FlightState state)
+    public CmdViewModel(GcsAppServices services, FlightState state, IAppDialogs dialogs)
     {
         _services = services;
         _state = state;
+        _dialogs = dialogs;
+
+        // Palette: one chip per profile command (legacy set + any mission-defined one).
+        // The chip only drafts the typed line; sending always stays a manual step.
+        foreach (CommandDefinition command in _services.Profile.Commands)
+        {
+            Palette.Add(new CommandChip(
+                command,
+                string.IsNullOrWhiteSpace(command.Label) ? command.Id : command.Label,
+                command.Template));
+        }
 
         _services.ConsoleLine += OnConsoleLine;
         _services.SerialConsoleLine += OnSerialConsoleLine;
         _services.LineReceived += OnLineReceived;
         _services.SerialFaulted += OnSerialFaulted;
     }
+
+    /// <summary>Quick-send palette: every command the mission profile declares.</summary>
+    public ObservableCollection<CommandChip> Palette { get; } = new();
 
     /// <summary>CMD output box (echoes, notices).</summary>
     [ObservableProperty]
@@ -79,6 +99,15 @@ public sealed partial class CmdViewModel : ObservableObject
         SerialConsoleText = string.Empty;
         _serialLines = 0;
     }
+
+    /// <summary>
+    /// Palette chip: fills the input with this command's draft line (team token placed,
+    /// parameter slots empty). Deliberately does not send — one stray click must never
+    /// put a command on the wire.
+    /// </summary>
+    [RelayCommand]
+    private void UseCommand(CommandChip? chip)
+        => CommandInput = chip?.Command.Draft(TeamToken) ?? string.Empty;
 
     // ----- command table (Form1.cs L1926-2331) ---------------------------
 
@@ -174,6 +203,15 @@ public sealed partial class CmdViewModel : ObservableObject
     /// <summary>Runs a matched profile command: wire send(s), banner and chip updates.</summary>
     private void Execute(CommandDefinition command, Dictionary<string, string> arguments)
     {
+        // The profile's confirm flag (legacy set: all false) makes the operator OK the
+        // exact wire line first — mission-defined commands can arm pyro channels.
+        if (command.Confirm
+            && !_dialogs.Confirm($"Send \"{command.Label}\" now?\n\n{Preview(command, arguments)}", command.Label))
+        {
+            Echo("Cancelled - command not sent.");
+            return;
+        }
+
         switch (command.Id)
         {
             case "flightOn":
@@ -253,22 +291,44 @@ public sealed partial class CmdViewModel : ObservableObject
                 Send(command, arguments);
                 Echo("------------------------TES OFF----------------------------\r");
                 break;
+
+            default:
+                // The profile owns the wire: a command the app has no special reaction
+                // for (mission-defined CMD entries) still goes out, echoed as the exact
+                // framed payload with its send count. This is what makes custom commands
+                // work without touching code. The attempt is logged first, so a rejected
+                // write (Send's console notice) reads as the outcome of this line.
+                Echo($"[tx x{command.SendCount}] {Preview(command, arguments)}");
+                Send(command, arguments);
+                break;
         }
+    }
+
+    /// <summary>The framed wire payload of a command (profile envelope included).</summary>
+    private string Preview(CommandDefinition command, IReadOnlyDictionary<string, string> arguments)
+    {
+        var wire = _services.Profile.Wire;
+        return wire.Header + command.Render(TeamToken, arguments) + wire.Footer;
     }
 
     /// <summary>
     /// Frames the command with the profile envelope and writes it SendCount times
     /// (legacy loop: 5, ST = 1); the team segment vanishes for a team-less station.
+    /// False when any write was rejected (reported once in the console — legacy dropped
+    /// failed writes silently, same deviation as the port-closed notice above).
     /// </summary>
-    private void Send(CommandDefinition command, IReadOnlyDictionary<string, string> arguments)
+    private bool Send(CommandDefinition command, IReadOnlyDictionary<string, string> arguments)
     {
-        var wire = _services.Profile.Wire;
-        var payload = wire.Header
-            + command.Render(TeamToken, arguments)
-            + wire.Footer;
+        var payload = Preview(command, arguments);
+        var delivered = true;
 
         for (var i = 0; i < command.SendCount; i++)
-            _services.SendToSerial(payload);
+            delivered = _services.SendToSerial(payload) && delivered;
+
+        if (!delivered)
+            Echo("[link] write failed - command not delivered.");
+
+        return delivered;
     }
 
     private void Echo(string banner)
@@ -322,3 +382,9 @@ public sealed partial class CmdViewModel : ObservableObject
         return builder.ToString();
     }
 }
+
+/// <summary>
+/// One palette chip: the profile command itself plus display text — label for the
+/// button, the raw template as the tooltip syntax hint.
+/// </summary>
+public sealed record CommandChip(CommandDefinition Command, string Label, string Hint);

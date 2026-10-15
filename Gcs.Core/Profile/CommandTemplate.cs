@@ -79,6 +79,39 @@ public static class CommandTemplate
     }
 
     /// <summary>
+    /// Pre-fills a typed line for the command palette: literals stay, <c>{team}</c>
+    /// takes the station token (dropped when the station has none) and each parameter
+    /// becomes an empty slot — <c>CMD,{team},ST,{time}</c> drafts as <c>CMD,2722,ST,</c>
+    /// so the operator types the value after the last separator and the line only
+    /// matches once every slot is filled.
+    /// </summary>
+    public static string RenderDraft(string template, char separator, string? teamId)
+    {
+        var segments = new List<string>();
+
+        foreach (string segment in SplitSegments(template, separator))
+        {
+            if (!IsPlaceholder(segment, out string name))
+            {
+                segments.Add(segment);
+                continue;
+            }
+
+            if (string.Equals(name, TeamPlaceholder, StringComparison.Ordinal))
+            {
+                if (!string.IsNullOrEmpty(teamId))
+                    segments.Add(teamId);
+                continue;
+            }
+
+            // Parameter slot: an empty segment the operator fills in before sending.
+            segments.Add(string.Empty);
+        }
+
+        return string.Join(separator.ToString(), segments);
+    }
+
+    /// <summary>
     /// Matches a typed command line against a template. The <c>{team}</c> segment must
     /// equal the station team (and may be absent entirely when the station has no team);
     /// parameter placeholders capture exactly one non-empty segment each. Returns false
