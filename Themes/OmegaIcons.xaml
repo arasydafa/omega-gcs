@@ -343,6 +343,24 @@
         </Setter>
     </Style>
 
+    <!-- Camera: body with a viewfinder bump and a lens (MJPEG video panel). -->
+    <Style x:Key="Icon.Camera" TargetType="ContentControl" BasedOn="{StaticResource Icon.Base}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Viewbox Stretch="Uniform">
+                        <Path Fill="{x:Null}"
+                              Data="M22,19 a2,2 0 0,1 -2,2 H4 a2,2 0 0,1 -2,-2 V8 a2,2 0 0,1 2,-2 h3.5 l1.8,-2.8 h5.4 l1.8,2.8 H20 a2,2 0 0,1 2,2 Z M15.5,13.5 a3.5,3.5 0 1,1 -7,0 a3.5,3.5 0 1,1 7,0"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"
+                              StrokeThickness="1.75"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round" />
+                    </Viewbox>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Folded map: three panels with two fold creases (default map layer). -->
     <Style x:Key="Icon.Map" TargetType="ContentControl" BasedOn="{StaticResource Icon.Base}">
         <Setter Property="Template">

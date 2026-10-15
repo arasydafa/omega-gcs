@@ -37,6 +37,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Simulation = new SimulationViewModel(services, State, dialogs);
         Map = new MapViewModel(services);
         Graph = new GraphViewModel(services);
+        Camera = new CameraViewModel(services);
         Settings = new SettingsViewModel(services);
         CsvContainer = new CsvContainerViewModel(services);
         CsvPayload = new CsvPayloadViewModel(services);
@@ -64,6 +65,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Graph tab (altitude / temperature / voltage / rotation rate trends).</summary>
     public GraphViewModel Graph { get; }
+
+    /// <summary>Floating MJPEG video panel over the Operate map.</summary>
+    public CameraViewModel Camera { get; }
 
     /// <summary>Config workspace (station identity + broker link).</summary>
     public SettingsViewModel Settings { get; }
@@ -127,6 +131,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         Map.Dispose();
         Graph.Dispose();
+        Camera.Dispose();
         GC.SuppressFinalize(this);
     }
 }

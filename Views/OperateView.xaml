@@ -29,11 +29,19 @@
             <RowDefinition Height="348" />
         </Grid.RowDefinitions>
 
-        <!-- Ground track: map with trail, markers, zoom and layer controls. -->
-        <views:MapView Grid.Row="0"
-                       Grid.Column="0"
-                       Margin="0,0,8,8"
-                       DataContext="{Binding Map}" />
+        <!-- Ground track: map with trail, markers, zoom and layer controls. The camera
+             card floats over the map slot (top-right, dragged by its header) so live
+             video sits exactly where the operator is watching. -->
+        <Grid Grid.Row="0"
+              Grid.Column="0"
+              Margin="0,0,8,8">
+            <views:MapView DataContext="{Binding Map}" />
+            <views:CameraView DataContext="{Binding Camera}"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Top"
+                              Margin="12"
+                              Panel.ZIndex="10" />
+        </Grid>
 
         <!-- ================= telemetry column (spans both rows) ================= -->
         <Grid Grid.Row="0"

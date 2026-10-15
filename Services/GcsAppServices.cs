@@ -8,6 +8,7 @@ using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Serial;
 using Gcs.Transport.Settings;
+using Gcs.Transport.Video;
 
 namespace Omega_Ground_Control_Station.Services;
 
@@ -82,6 +83,10 @@ public sealed class GcsAppServices : IDisposable
         Replay = new ReplayEngine { TeamId = Settings.TeamId };
         Replay.FrameEmitted += OnReplayFrameEmitted;
         Replay.Finished += (_, _) => ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+
+        // Video is a transport like any other: the MJPEG reader owns the socket work and
+        // hands frames to whoever subscribes (the camera panel view model).
+        Camera = new MjpegClient();
     }
 
     // ----- owned services -------------------------------------------------
@@ -116,6 +121,9 @@ public sealed class GcsAppServices : IDisposable
     public CsvTelemetrySource SimulationSource { get; }
 
     public ReplayEngine Replay { get; }
+
+    /// <summary>MJPEG camera reader behind the floating video panel (raw frames + state).</summary>
+    public MjpegClient Camera { get; }
 
     // ----- events (raised on background threads) --------------------------
 
@@ -532,6 +540,7 @@ public sealed class GcsAppServices : IDisposable
             Serial.Dispose();
             Replay.Dispose();
             CsvLogger.Dispose();
+            Camera.Dispose();
 
             try
             {

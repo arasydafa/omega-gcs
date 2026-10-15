@@ -1,6 +1,12 @@
+using System.Globalization;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Omega_Ground_Control_Station.Services;
 using Omega_Ground_Control_Station.ViewModels;
 
@@ -15,6 +21,9 @@ public partial class App : Application
 {
     private GcsAppServices? _services;
     private MainViewModel? _viewModel;
+
+    /// <summary>TEMP DIAGNOSTIC: MJPEG server backing OMEGA_SELFTEST_CAM (lives for the process).</summary>
+    private static SelfTestCameraServer? _selfTestCamera;
 
     static App()
     {
@@ -52,9 +61,11 @@ public partial class App : Application
             // map / 3D, 1-4 Analyze sub-tabs, 5 Config) so the UI can be verified without
             // screen capture. OMEGA_SELFTEST_CMD additionally brings a loopback link up and
             // submits the given line through the real console path, so the command
-            // transcript (palette draft, [tx] echo) can be screenshotted too, and
+            // transcript (palette draft, [tx] echo) can be screenshotted too,
             // OMEGA_SELFTEST_REPLAY="<csv>" swaps the demo frames for a real flight-log
-            // import + replay. All removed once the visual regression pass is done.
+            // import + replay, and OMEGA_SELFTEST_CAM="1" serves a local MJPEG stream and
+            // connects the camera panel to it. All removed once the visual regression
+            // pass is done.
             if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1")
                 _ = RunSelfTestAsync(window, _services);
         }
@@ -71,6 +82,10 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // TEMP DIAGNOSTIC: stop the self-test MJPEG server with the rest of the self test.
+        _selfTestCamera?.Dispose();
+        _selfTestCamera = null;
+
         // View models first (unhook service events), then the services themselves.
         _viewModel?.Dispose();
         _viewModel = null;
@@ -111,6 +126,16 @@ public partial class App : Application
             var replayCsv = Environment.GetEnvironmentVariable("OMEGA_SELFTEST_REPLAY");
             if (!string.IsNullOrEmpty(replayCsv) && services.ImportSimulationCsv(replayCsv))
                 services.StartSimulation();
+
+            // TEMP DIAGNOSTIC: OMEGA_SELFTEST_CAM="1" serves a local MJPEG stream (raw
+            // TcpListener, no URL ACL / admin) with generated JPEG test cards and
+            // connects the camera panel to it, so the floating video card can be
+            // screenshotted live. UI thread on purpose: the test cards are WPF visuals.
+            if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_CAM") == "1")
+            {
+                _selfTestCamera = new SelfTestCameraServer(BuildSelfTestCameraJpegs());
+                services.Camera.Connect($"http://127.0.0.1:{_selfTestCamera.Port}/stream");
+            }
 
             await Task.Delay(2200);
 
@@ -409,5 +434,181 @@ public partial class App : Application
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// TEMP DIAGNOSTIC: eight 480x270 JPEG test cards (colour + frame number + progress
+    /// bar) cycled by <see cref="SelfTestCameraServer"/>, so the camera panel shows
+    /// visibly changing live frames in the screenshot.
+    /// </summary>
+    private static byte[][] BuildSelfTestCameraJpegs()
+    {
+        var palette = new[]
+        {
+            Color.FromRgb(24, 52, 104),   // navy
+            Color.FromRgb(186, 84, 21),   // orange
+            Color.FromRgb(150, 34, 44),   // red
+            Color.FromRgb(26, 110, 70),   // green
+            Color.FromRgb(22, 112, 122),  // teal
+            Color.FromRgb(92, 44, 128),   // purple
+            Color.FromRgb(150, 116, 20),  // gold
+            Color.FromRgb(44, 58, 76),    // slate
+        };
+
+        const int width = 480;
+        const int height = 270;
+        var frames = new byte[palette.Length][];
+        var typeface = new Typeface(
+            new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+
+        for (var i = 0; i < palette.Length; i++)
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(new SolidColorBrush(palette[i]), null, new Rect(0, 0, width, height));
+
+                var number = new FormattedText(
+                    $"{i:00}",
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    96,
+                    Brushes.White,
+                    1.0);
+                dc.DrawText(number, new Point((width - number.Width) / 2, (height - number.Height) / 2 - 14));
+
+                var label = new FormattedText(
+                    "OMEGA CAM - MJPEG",
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    16,
+                    Brushes.White,
+                    1.0);
+                dc.DrawText(label, new Point((width - label.Width) / 2, 22));
+
+                // The bar grows with the frame index, so motion survives into the PNG.
+                var barWidth = (width - 80) * (i + 1) / palette.Length;
+                dc.DrawRectangle(Brushes.White, null, new Rect(40, height - 34, barWidth, 8));
+            }
+
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+
+            var encoder = new JpegBitmapEncoder { QualityLevel = 70 };
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var stream = new MemoryStream();
+            encoder.Save(stream);
+            frames[i] = stream.ToArray();
+        }
+
+        return frames;
+    }
+
+    /// <summary>
+    /// TEMP DIAGNOSTIC: minimal loopback MJPEG server for OMEGA_SELFTEST_CAM. A raw
+    /// TcpListener (no HttpListener, so no URL ACL or admin rights) that answers one GET
+    /// with multipart/x-mixed-replace parts and then pumps the given frames at ~12 fps
+    /// until disposed. Removed with the rest of the self-test block.
+    /// </summary>
+    private sealed class SelfTestCameraServer : IDisposable
+    {
+        private readonly TcpListener _listener;
+        private readonly CancellationTokenSource _cts = new();
+        private readonly IReadOnlyList<byte[]> _frames;
+        private int _next;
+
+        public SelfTestCameraServer(IReadOnlyList<byte[]> frames)
+        {
+            _frames = frames;
+            _listener = new TcpListener(IPAddress.Loopback, 0);
+            _listener.Start();
+            Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            _ = Task.Run(AcceptLoopAsync);
+        }
+
+        public int Port { get; }
+
+        public void Dispose()
+        {
+            _cts.Cancel();
+            _listener.Stop();
+            _cts.Dispose();
+        }
+
+        private async Task AcceptLoopAsync()
+        {
+            while (!_cts.IsCancellationRequested)
+            {
+                TcpClient client;
+                try
+                {
+                    client = await _listener.AcceptTcpClientAsync(_cts.Token);
+                }
+                catch
+                {
+                    return; // Listener stopped (dispose).
+                }
+
+                _ = Task.Run(() => ServeAsync(client));
+            }
+        }
+
+        private async Task ServeAsync(TcpClient client)
+        {
+            using (client)
+            {
+                try
+                {
+                    var stream = client.GetStream();
+
+                    // Swallow the request headers, then stream until shutdown.
+                    var pending = new List<byte>(256);
+                    var chunk = new byte[1024];
+                    while (!HasHeaderEnd(pending))
+                    {
+                        var read = await stream.ReadAsync(chunk, _cts.Token);
+                        if (read == 0)
+                            return;
+                        for (var i = 0; i < read; i++)
+                            pending.Add(chunk[i]);
+                    }
+
+                    var head = Encoding.ASCII.GetBytes(
+                        "HTTP/1.1 200 OK\r\n" +
+                        "Content-Type: multipart/x-mixed-replace; boundary=frame\r\n" +
+                        "Cache-Control: no-cache\r\nConnection: close\r\n\r\n");
+                    await stream.WriteAsync(head, _cts.Token);
+
+                    while (!_cts.IsCancellationRequested)
+                    {
+                        var jpeg = _frames[_next++ % _frames.Count];
+                        var part = Encoding.ASCII.GetBytes(
+                            "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " +
+                            jpeg.Length +
+                            "\r\n\r\n");
+                        await stream.WriteAsync(part, _cts.Token);
+                        await stream.WriteAsync(jpeg, _cts.Token);
+                        await stream.WriteAsync(Encoding.ASCII.GetBytes("\r\n"), _cts.Token);
+                        await Task.Delay(80, _cts.Token);
+                    }
+                }
+                catch
+                {
+                    // Client gone or shutting down.
+                }
+            }
+        }
+
+        private static bool HasHeaderEnd(List<byte> pending)
+        {
+            if (pending.Count < 4)
+                return false;
+
+            var n = pending.Count;
+            return pending[n - 4] == '\r' && pending[n - 3] == '\n'
+                && pending[n - 2] == '\r' && pending[n - 1] == '\n';
+        }
     }
 }
