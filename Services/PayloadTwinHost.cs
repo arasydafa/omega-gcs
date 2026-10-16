@@ -1,0 +1,510 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
+using System.Windows.Threading;
+using Gcs.Core.Geo;
+using Omega_Ground_Control_Station.ViewModels;
+
+namespace Omega_Ground_Control_Station.Services;
+
+/// <summary>
+/// The 3D scene inside the PAYLOAD TWIN card: the container as a navy tube with an
+/// orange nose, one pod per payload block the mission profile declares, oriented live
+/// from the same telemetry attitude the trajectory scene uses (profile-bound attitude
+/// fields first, GPS-track fallback after). A released pod drifts off the shell along
+/// its own face normal and spins with the rotation rate its payload reports - the
+/// deployment the wire says happened, rendered.
+///
+/// <para>
+/// Media3D only, same lighting and colour keys as <see cref="Scene3DHost"/>; module
+/// topology comes from the unit-tested <see cref="PayloadTwinLayout"/>, so this file
+/// only turns placements into transforms and freshness states into materials. The pod
+/// animation timer runs only while a pod is moving or spinning - a still twin costs
+/// nothing per frame.
+/// </para>
+/// </summary>
+public sealed class PayloadTwinHost : IDisposable
+{
+    private const double BodyHeight = 10.0;
+    private const double BodyRadius = 1.6;
+    private const double NoseShoulder = 7.8;
+
+    private const double MinPitch = 5.0;
+    private const double MaxPitch = 85.0;
+    private const double MinDistance = 9.0;
+    private const double MaxDistance = 45.0;
+
+    private const double DegLatMetres = 110540.0;
+    private const double DegLonMetres = 111320.0;
+
+    /// <summary>Accent colour, identical to the trail and the rocket fins.</summary>
+    private static readonly Color Accent = Color.FromRgb(0xFF, 0x99, 0x33);
+
+    private readonly Viewport3D _viewport;
+    private readonly PayloadTwinViewModel _viewModel;
+    private readonly MapViewModel _map;
+    private readonly PerspectiveCamera _camera = new() { FieldOfView = 38 };
+
+    private readonly ModelVisual3D _tilt = new();
+    private readonly QuaternionRotation3D _tiltRotation = new(new Quaternion(1, 0, 0, 0));
+
+    private readonly ModuleRig[] _rigs;
+
+    /// <summary>GPS-track fallback state for profiles that bind no attitude fields.</summary>
+    private bool _hadFix;
+    private double _previousLatitude;
+    private double _previousLongitude;
+    private double _previousAltitude;
+    private Vector3D _trackDirection = new(0, 1, 0);
+
+    /// <summary>30 Hz pod animation; runs only while a pod is moving or spinning.</summary>
+    private readonly DispatcherTimer _animation;
+
+    private double _yaw = 38.0;
+    private double _pitch = 16.0;
+    private double _distance = 24.0;
+
+    private bool _disposed;
+
+    public PayloadTwinHost(Viewport3D viewport, PayloadTwinViewModel viewModel)
+    {
+        _viewport = viewport;
+        _viewModel = viewModel;
+        _map = viewModel.Map;
+
+        var lights = new ModelVisual3D();
+        var lightGroup = new Model3DGroup();
+        lightGroup.Children.Add(new AmbientLight(Color.FromRgb(166, 172, 184)));
+        lightGroup.Children.Add(new DirectionalLight(Color.FromRgb(255, 255, 255), new Vector3D(-0.4, -1, -0.6)));
+        lights.Content = lightGroup;
+
+        _tilt.Transform = new RotateTransform3D(_tiltRotation, 0, BodyHeight / 2.0, 0);
+        _tilt.Children.Add(new ModelVisual3D { Content = BuildShell() });
+
+        IReadOnlyList<PayloadTwinLayout.ModulePlacement> placements =
+            PayloadTwinLayout.Place(viewModel.Modules.Count);
+        _rigs = new ModuleRig[placements.Count];
+
+        for (int i = 0; i < placements.Count; i++)
+        {
+            ModuleRig rig = BuildPod(placements[i]);
+            _rigs[i] = rig;
+            _tilt.Children.Add(rig.Visual);
+        }
+
+        _viewport.Camera = _camera;
+        _viewport.Children.Add(lights);
+        _viewport.Children.Add(_tilt);
+
+        ApplyCamera();
+
+        _animation = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(33),
+        };
+        _animation.Tick += OnAnimationTick;
+
+        for (int i = 0; i < viewModel.Modules.Count && i < _rigs.Length; i++)
+            viewModel.Modules[i].PropertyChanged += OnModulePropertyChanged;
+
+        _map.ContainerFixChanged += OnContainerFixChanged;
+        ApplyAttitude();
+    }
+
+    // ----- input from the view (UI thread) ---------------------------------
+
+    /// <summary>Drag the scene: yaw follows the horizontal delta, pitch the vertical one.</summary>
+    public void Orbit(double dx, double dy)
+    {
+        _yaw -= dx * 0.4;
+        _pitch = Math.Clamp(_pitch + dy * 0.4, MinPitch, MaxPitch);
+        ApplyCamera();
+    }
+
+    /// <summary>Mouse wheel zoom towards the container, clamped to inspection scales.</summary>
+    public void Zoom(int delta)
+    {
+        _distance = Math.Clamp(_distance * (delta > 0 ? 0.88 : 1.14), MinDistance, MaxDistance);
+        ApplyCamera();
+    }
+
+    // ----- view-model events (frame thread -> dispatcher) -------------------
+
+    private void OnContainerFixChanged(object? sender, EventArgs e)
+        => OnUi(ApplyAttitude);
+
+    private void OnModulePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not PayloadTwinModuleViewModel module)
+            return;
+
+        int index = _viewModel.Modules.IndexOf(module);
+        if (index < 0 || index >= _rigs.Length)
+            return;
+
+        ModuleRig rig = _rigs[index];
+
+        if (e.PropertyName == nameof(PayloadTwinModuleViewModel.Status))
+            OnUi(() => ApplyStatus(rig, module.Status));
+        else if (e.PropertyName == nameof(PayloadTwinModuleViewModel.IsSelected))
+            OnUi(() => rig.GlowBrush.Color = module.IsSelected ? Accent : Colors.Black);
+        else if (e.PropertyName is nameof(PayloadTwinModuleViewModel.IsReleased)
+            or nameof(PayloadTwinModuleViewModel.SpinDegreesPerSecond))
+            OnUi(() =>
+            {
+                rig.Released = module.IsReleased;
+                rig.SpinRate = module.SpinDegreesPerSecond;
+                EnsureAnimating();
+            });
+    }
+
+    /// <summary>GMap objects are dependency objects: always touch them on their own thread.</summary>
+    private void OnUi(Action action)
+    {
+        if (_viewport.Dispatcher.CheckAccess())
+            action();
+        else
+            _ = _viewport.Dispatcher.InvokeAsync(action);
+    }
+
+    // ----- attitude ---------------------------------------------------------
+
+    /// <summary>
+    /// Tilts the whole container with the frame's attitude - the exact convention the
+    /// trajectory rocket uses: profile-bound Yaw / Pitch / Roll straight from telemetry,
+    /// heading and climb angle from the recent GPS motion when a axis is not bound, and
+    /// level roll when nothing proves otherwise.
+    /// </summary>
+    private void ApplyAttitude()
+    {
+        if (_disposed || !_map.HasContainerFix)
+            return;
+
+        double latitude = _map.ContainerLatitude;
+        double longitude = _map.ContainerLongitude;
+        double altitude = _map.ContainerAltitude;
+
+        if (_hadFix)
+        {
+            double east = (longitude - _previousLongitude) * DegLonMetres
+                * Math.Cos(_previousLatitude * Math.PI / 180.0);
+            double north = (latitude - _previousLatitude) * DegLatMetres;
+            var direction = new Vector3D(east, altitude - _previousAltitude, -north);
+
+            if (direction.Length > 0.5)
+            {
+                direction.Normalize();
+                _trackDirection = direction;
+            }
+        }
+
+        _previousLatitude = latitude;
+        _previousLongitude = longitude;
+        _previousAltitude = altitude;
+        _hadFix = true;
+
+        // FromTrack takes east / climb / north; the scene direction carries -Z north.
+        (double trackHeading, double trackPitch) = AttitudeOrientation.FromTrack(
+            _trackDirection.X, _trackDirection.Y, -_trackDirection.Z);
+
+        AttitudeOrientation.Quat attitude = AttitudeOrientation.Quaternion(
+            _map.AttitudeYaw ?? trackHeading,
+            _map.AttitudePitch ?? trackPitch,
+            _map.AttitudeRoll ?? 0.0);
+
+        // The WPF Quaternion takes the scalar first: (w, x, y, z).
+        _tiltRotation.Quaternion = new Quaternion(attitude.W, attitude.X, attitude.Y, attitude.Z);
+    }
+
+    // ----- scene construction ----------------------------------------------
+
+    /// <summary>The container body: capped navy tube plus the orange nose cone.</summary>
+    private Model3D BuildShell()
+    {
+        var bodyMaterial = new DiffuseMaterial(Frozen(KeyColor("Brush.Navy", Color.FromRgb(0x1E, 0x3A, 0x5F))));
+        var noseMaterial = new DiffuseMaterial(Frozen(Accent));
+
+        var body = new GeometryModel3D(BuildTube(BodyRadius, NoseShoulder), bodyMaterial)
+        {
+            BackMaterial = bodyMaterial,
+        };
+        var nose = new GeometryModel3D(BuildCone(BodyRadius, NoseShoulder, BodyHeight), noseMaterial)
+        {
+            BackMaterial = noseMaterial,
+        };
+
+        var shell = new Model3DGroup();
+        shell.Children.Add(body);
+        shell.Children.Add(nose);
+        return shell;
+    }
+
+    /// <summary>
+    /// One pod: a box embedded in the shell at its placement, its transform chain
+    /// placement translate - outward yaw - release drift - payload spin, so a released
+    /// pod leaves along its own face normal and spins around its radial axis.
+    /// </summary>
+    private ModuleRig BuildPod(PayloadTwinLayout.ModulePlacement placement)
+    {
+        var bodyBrush = new SolidColorBrush(Colors.Gray);
+        var glowBrush = new SolidColorBrush(Colors.Black);
+        var material = new MaterialGroup();
+        material.Children.Add(new DiffuseMaterial(bodyBrush));
+        material.Children.Add(new EmissiveMaterial(glowBrush));
+
+        var pod = new GeometryModel3D(BuildPodBox(), material) { BackMaterial = material };
+
+        double angle = placement.AngleRadians;
+        double radial = BodyRadius * 0.9;
+        double y = placement.HeightFraction * NoseShoulder;
+
+        var root = new Transform3DGroup();
+        root.Children.Add(new TranslateTransform3D(radial * Math.Cos(angle), y, radial * Math.Sin(angle)));
+
+        // Local +Z must point along the face normal: a Y rotation by (90deg - angle)
+        // maps (0,0,1) onto (cos a, 0, sin a).
+        root.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(
+            new Vector3D(0, 1, 0), 90.0 - angle * 180.0 / Math.PI)));
+
+        var drift = new TranslateTransform3D();
+        root.Children.Add(drift);
+
+        var spin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+        root.Children.Add(new RotateTransform3D(spin));
+
+        var visual = new ModelVisual3D { Content = pod, Transform = root };
+        ApplyStatusFor(placement.Index, bodyBrush);
+
+        return new ModuleRig
+        {
+            Visual = visual,
+            Drift = drift,
+            Spin = spin,
+            BodyBrush = bodyBrush,
+            GlowBrush = glowBrush,
+            Angle = angle,
+        };
+    }
+
+    /// <summary>Status colour: fresh from telemetry, stale when quiet, muted while silent.</summary>
+    private void ApplyStatus(ModuleRig rig, TwinModuleStatus status)
+        => rig.BodyBrush.Color = StatusColor(status);
+
+    private void ApplyStatusFor(int index, SolidColorBrush brush)
+    {
+        if (index < _viewModel.Modules.Count)
+            brush.Color = StatusColor(_viewModel.Modules[index].Status);
+    }
+
+    private static Color StatusColor(TwinModuleStatus status) => status switch
+    {
+        TwinModuleStatus.Fresh => KeyColor("Brush.Success", Color.FromRgb(0x16, 0xA3, 0x4A)),
+        TwinModuleStatus.Stale => KeyColor("Brush.Warning", Color.FromRgb(0xF5, 0x9E, 0x0B)),
+        _ => KeyColor("Brush.Muted", Color.FromRgb(0x94, 0xA3, 0xB8)),
+    };
+
+    // ----- pod animation ----------------------------------------------------
+
+    private void EnsureAnimating()
+    {
+        if (!_animation.IsEnabled)
+            _animation.Start();
+    }
+
+    private void OnAnimationTick(object? sender, EventArgs e)
+    {
+        if (_disposed)
+            return;
+
+        bool busy = false;
+
+        foreach (ModuleRig rig in _rigs)
+        {
+            double target = rig.Released ? 1.0 : 0.0;
+            if (Math.Abs(rig.DriftProgress - target) > 1e-3)
+            {
+                busy = true;
+                double step = 1.0 / 30.0 * 2.2;
+                double delta = target - rig.DriftProgress;
+                rig.DriftProgress += Math.Clamp(delta, -step, step);
+
+                // Released pods leave along the face normal and sink slightly, and fade
+                // as they go so the trail keeps the eye.
+                double reach = rig.DriftProgress * (BodyRadius * 1.6);
+                rig.Drift.OffsetX = reach * Math.Cos(rig.Angle);
+                rig.Drift.OffsetZ = reach * Math.Sin(rig.Angle);
+                rig.Drift.OffsetY = -rig.DriftProgress * 1.4;
+                rig.BodyBrush.Opacity = 1.0 - rig.DriftProgress * 0.45;
+            }
+
+            if (rig.Released && rig.SpinRate > 0.0)
+            {
+                busy = true;
+                rig.Spin.Angle = (rig.Spin.Angle + rig.SpinRate / 30.0) % 360.0;
+            }
+        }
+
+        if (!busy)
+            _animation.Stop();
+    }
+
+    // ----- camera -----------------------------------------------------------
+
+    private void ApplyCamera()
+    {
+        double pitch = _pitch * Math.PI / 180.0;
+        double yaw = _yaw * Math.PI / 180.0;
+        var offset = new Vector3D(
+            Math.Cos(pitch) * Math.Sin(yaw),
+            Math.Sin(pitch),
+            Math.Cos(pitch) * Math.Cos(yaw));
+
+        var target = new Point3D(0, NoseShoulder * 0.55, 0);
+        Point3D position = target + (_distance * offset);
+        _camera.Position = position;
+        _camera.LookDirection = target - position;
+        _camera.UpDirection = new Vector3D(0, 1, 0);
+    }
+
+    // ----- mesh builders ----------------------------------------------------
+
+    /// <summary>Capped tube along +Y from 0 to height (the container body).</summary>
+    private static MeshGeometry3D BuildTube(double radius, double height)
+    {
+        const int sides = 16;
+        const int centre = 2 * sides;
+        int top = centre + 1;
+        var mesh = new MeshGeometry3D();
+
+        for (int k = 0; k < sides; k++)
+        {
+            double angle = k * (2.0 * Math.PI / sides);
+            double x = radius * Math.Cos(angle);
+            double z = radius * Math.Sin(angle);
+            mesh.Positions.Add(new Point3D(x, 0, z));
+            mesh.Positions.Add(new Point3D(x, height, z));
+        }
+
+        mesh.Positions.Add(new Point3D(0, 0, 0));
+        mesh.Positions.Add(new Point3D(0, height, 0));
+
+        for (int k = 0; k < sides; k++)
+        {
+            int next = (k + 1) % sides;
+
+            AddTriangle(mesh, k, next, sides + next);
+            AddTriangle(mesh, k, sides + next, sides + k);
+            AddTriangle(mesh, centre, next, k);
+            AddTriangle(mesh, top, sides + k, sides + next);
+        }
+
+        return mesh;
+    }
+
+    /// <summary>Nose cone from the shoulder ring up to the apex.</summary>
+    private static MeshGeometry3D BuildCone(double radius, double fromY, double toY)
+    {
+        const int sides = 16;
+        int apex = sides;
+        var mesh = new MeshGeometry3D();
+
+        for (int k = 0; k < sides; k++)
+        {
+            double angle = k * (2.0 * Math.PI / sides);
+            mesh.Positions.Add(new Point3D(radius * Math.Cos(angle), fromY, radius * Math.Sin(angle)));
+        }
+
+        mesh.Positions.Add(new Point3D(0, toY, 0));
+
+        for (int k = 0; k < sides; k++)
+            AddTriangle(mesh, k, (k + 1) % sides, apex);
+
+        return mesh;
+    }
+
+    /// <summary>Pod box: local +Z is the face normal, embedded a third in the shell.</summary>
+    private static MeshGeometry3D BuildPodBox()
+    {
+        var mesh = new MeshGeometry3D();
+        AddBox(mesh, -0.85, 0.85, -0.95, 0.95, -0.55, 0.8);
+        return mesh;
+    }
+
+    private static void AddBox(MeshGeometry3D mesh, double x0, double x1, double y0, double y1, double z0, double z1)
+    {
+        int b = mesh.Positions.Count;
+        mesh.Positions.Add(new Point3D(x0, y0, z0));
+        mesh.Positions.Add(new Point3D(x1, y0, z0));
+        mesh.Positions.Add(new Point3D(x1, y1, z0));
+        mesh.Positions.Add(new Point3D(x0, y1, z0));
+        mesh.Positions.Add(new Point3D(x0, y0, z1));
+        mesh.Positions.Add(new Point3D(x1, y0, z1));
+        mesh.Positions.Add(new Point3D(x1, y1, z1));
+        mesh.Positions.Add(new Point3D(x0, y1, z1));
+
+        AddTriangle(mesh, b + 0, b + 1, b + 2);
+        AddTriangle(mesh, b + 0, b + 2, b + 3);
+        AddTriangle(mesh, b + 4, b + 6, b + 5);
+        AddTriangle(mesh, b + 4, b + 7, b + 6);
+        AddTriangle(mesh, b + 0, b + 3, b + 7);
+        AddTriangle(mesh, b + 0, b + 7, b + 4);
+        AddTriangle(mesh, b + 1, b + 5, b + 6);
+        AddTriangle(mesh, b + 1, b + 6, b + 2);
+        AddTriangle(mesh, b + 0, b + 4, b + 5);
+        AddTriangle(mesh, b + 0, b + 5, b + 1);
+        AddTriangle(mesh, b + 3, b + 2, b + 6);
+        AddTriangle(mesh, b + 3, b + 6, b + 7);
+    }
+
+    private static void AddTriangle(MeshGeometry3D mesh, int a, int b, int c)
+    {
+        mesh.TriangleIndices.Add(a);
+        mesh.TriangleIndices.Add(b);
+        mesh.TriangleIndices.Add(c);
+    }
+
+    // ----- small helpers ----------------------------------------------------
+
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Color KeyColor(string key, Color fallback)
+        => Application.Current?.TryFindResource(key) is SolidColorBrush brush ? brush.Color : fallback;
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _animation.Stop();
+        _animation.Tick -= OnAnimationTick;
+        _map.ContainerFixChanged -= OnContainerFixChanged;
+
+        for (int i = 0; i < _viewModel.Modules.Count && i < _rigs.Length; i++)
+            _viewModel.Modules[i].PropertyChanged -= OnModulePropertyChanged;
+
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Per-pod scene state: placement transforms, status material and animation targets.</summary>
+    private sealed class ModuleRig
+    {
+        public required ModelVisual3D Visual { get; init; }
+        public required TranslateTransform3D Drift { get; init; }
+        public required AxisAngleRotation3D Spin { get; init; }
+        public required SolidColorBrush BodyBrush { get; init; }
+        public required SolidColorBrush GlowBrush { get; init; }
+        public required double Angle { get; init; }
+
+        public double DriftProgress;
+        public bool Released;
+        public double SpinRate;
+    }
+}

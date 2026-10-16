@@ -1,0 +1,213 @@
+<UserControl x:Class="Omega_Ground_Control_Station.Views.PayloadTwinView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="290" d:DesignWidth="430"
+             Loaded="OnSceneLoaded"
+             Unloaded="OnSceneUnloaded">
+    <!--
+        PAYLOAD TWIN card (Operate telemetry column): the container as a live 3D model
+        - one pod per payload block the mission profile declares, coloured by freshness,
+        drifting off the shell when the wire reports it released - next to a legend with
+        the same live readings the payload cards carry. Clicking a legend row highlights
+        its pod; dragging the scene orbits it. A container-only profile collapses the
+        whole card (Modules.Count = 0 trigger below).
+
+        State comes from PayloadTwinViewModel, meshes and materials from
+        Services/PayloadTwinHost (glue lives in PayloadTwinView.xaml.cs, orbit gestures
+        only - no serial or parsing logic anywhere in code-behind).
+    -->
+    <UserControl.Style>
+        <Style TargetType="UserControl">
+            <Setter Property="Visibility" Value="Visible" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Modules.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
+
+    <UserControl.Resources>
+        <!-- Flat legend row: transparent at rest, soft surface on hover, a navy outline
+             on the module selected in the 3D view. -->
+        <Style x:Key="Button.Module" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{StaticResource Radius.Sm}">
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.Surface2}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.Surface}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.Surface2}" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Style="{StaticResource Border.Card}" Padding="12">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header: title plus the module count the profile declared. -->
+            <Grid Grid.Row="0" Margin="0,0,0,8">
+                <StackPanel Orientation="Horizontal">
+                    <ContentControl Style="{StaticResource Icon.Dish}"
+                                    Width="16" Height="16"
+                                    Foreground="{StaticResource Brush.Navy}"
+                                    VerticalAlignment="Center" />
+                    <TextBlock Text="PAYLOAD TWIN"
+                               Style="{StaticResource Text.Label}"
+                               Foreground="{StaticResource Brush.Navy}"
+                               Margin="8,0,0,0"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Text.Muted}"
+                           FontSize="11"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center">
+                    <Run Text="{Binding Modules.Count, Mode=OneWay}" />
+                    <Run Text="modules" />
+                </TextBlock>
+            </Grid>
+
+            <!-- Body: the 3D container on the left, the live legend on the right. -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="168" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0"
+                        Height="150"
+                        CornerRadius="10"
+                        Background="{StaticResource Brush.Surface}"
+                        BorderBrush="{StaticResource Brush.Border}"
+                        BorderThickness="1"
+                        ClipToBounds="True">
+                    <Viewport3D x:Name="TwinScene"
+                                ClipToBounds="True"
+                                MouseLeftButtonDown="OnSceneMouseDown"
+                                MouseMove="OnSceneMouseMove"
+                                MouseLeftButtonUp="OnSceneMouseUp"
+                                MouseWheel="OnSceneWheel" />
+                </Border>
+
+                <ScrollViewer Grid.Column="1"
+                              Margin="10,0,0,0"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              PanningMode="VerticalOnly">
+                    <ItemsControl ItemsSource="{Binding Modules}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Button.Module}"
+                                        Margin="0,0,0,4"
+                                        Command="{Binding DataContext.SelectModuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Ellipse Grid.Column="0" Width="10" Height="10" VerticalAlignment="Center" Margin="1,0,8,0">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{StaticResource Brush.Muted}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Fresh">
+                                                            <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Status}" Value="Stale">
+                                                            <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Label}"
+                                                       Style="{StaticResource Text.Label}"
+                                                       FontSize="12" />
+                                            <TextBlock Style="{StaticResource Text.MonoValue}"
+                                                       FontSize="11"
+                                                       Margin="0,2,0,0">
+                                                <Run Text="{Binding Temperature, Mode=OneWay}" />
+                                                <Run Text="°C" Foreground="{StaticResource Brush.Muted}" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding RotationRate, Mode=OneWay}" />
+                                                <Run Text="°/s" Foreground="{StaticResource Brush.Muted}" />
+                                                <Run Text="  " />
+                                                <Run Text="{Binding Packets, Mode=OneWay}" />
+                                                <Run Text="pk" Foreground="{StaticResource Brush.Muted}" />
+                                            </TextBlock>
+                                        </StackPanel>
+
+                                        <Border Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                CornerRadius="6"
+                                                Padding="0,3"
+                                                MinWidth="26"
+                                                HorizontalAlignment="Right"
+                                                Margin="6,0,0,0"
+                                                ToolTip="R = released, N = not released">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsReleased}" Value="True">
+                                                            <Setter Property="Background" Value="{StaticResource Brush.Success}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding HasReleaseFlag}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Released}"
+                                                       Foreground="{StaticResource Brush.White}"
+                                                       FontWeight="Bold"
+                                                       FontSize="11"
+                                                       HorizontalAlignment="Center" />
+                                        </Border>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

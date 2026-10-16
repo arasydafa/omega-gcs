@@ -59,6 +59,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- Altitude hero -->
@@ -302,9 +303,16 @@
                         </DockPanel>
                     </Border>
 
+                    <!-- Payload twin: the container as a live 3D model with one pod per
+                         declared payload; collapses on its own for a container-only
+                         profile. Sits directly above the payload cards it mirrors. -->
+                    <views:PayloadTwinView Grid.Row="4"
+                                           DataContext="{Binding PayloadTwin}"
+                                           Margin="0,0,0,8" />
+
                     <!-- Payload cards: one per payload block the mission profile
                          declares (a container-only profile renders none). -->
-                    <ItemsControl Grid.Row="4" ItemsSource="{Binding FlightData.Payloads}">
+                    <ItemsControl Grid.Row="5" ItemsSource="{Binding FlightData.Payloads}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel />

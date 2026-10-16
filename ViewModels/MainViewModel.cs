@@ -36,6 +36,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Logs = new LogViewModel(services);
         Simulation = new SimulationViewModel(services, State, dialogs);
         Map = new MapViewModel(services);
+        PayloadTwin = new PayloadTwinViewModel(services, Map);
         Graph = new GraphViewModel(services);
         Camera = new CameraViewModel(services);
         Settings = new SettingsViewModel(services);
@@ -62,6 +63,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Map tab (container + GCS markers, zoom and Google layers).</summary>
     public MapViewModel Map { get; }
+
+    /// <summary>PAYLOAD TWIN card in the Operate column: the container as a live 3D model.</summary>
+    public PayloadTwinViewModel PayloadTwin { get; }
 
     /// <summary>Graph tab (altitude / temperature / voltage / rotation rate trends).</summary>
     public GraphViewModel Graph { get; }
@@ -130,6 +134,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Map.Dispose();
+        PayloadTwin.Dispose();
         Graph.Dispose();
         Camera.Dispose();
         GC.SuppressFinalize(this);
