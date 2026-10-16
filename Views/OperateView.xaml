@@ -14,8 +14,8 @@
         CSV switch strip are generated from the mission profile (container always,
         0..N payloads), so the topology never needs a XAML edit.
 
-        Later phases turn the right column into the drag-and-drop widget grid and drop
-        3D / camera slots between the map and the gauges.
+        Later phases turn the right column into the drag-and-drop widget grid; the
+        camera card already docks under the telemetry cards, bottom-right.
     -->
     <Grid Margin="4">
         <Grid.ColumnDefinitions>
@@ -29,26 +29,27 @@
             <RowDefinition Height="348" />
         </Grid.RowDefinitions>
 
-        <!-- Ground track: map with trail, markers, zoom and layer controls. The camera
-             card floats over the map slot (top-right, dragged by its header) so live
-             video sits exactly where the operator is watching. -->
+        <!-- Ground track: map with trail, markers, zoom and layer controls. -->
         <Grid Grid.Row="0"
               Grid.Column="0"
               Margin="0,0,8,8">
             <views:MapView DataContext="{Binding Map}" />
-            <views:CameraView DataContext="{Binding Camera}"
-                              HorizontalAlignment="Right"
-                              VerticalAlignment="Top"
-                              Margin="12"
-                              Panel.ZIndex="10" />
         </Grid>
 
         <!-- ================= telemetry column (spans both rows) ================= -->
+        <!-- Cards scroll on top; the camera card docks into the bottom-right corner
+             below them (Views/CameraView), which used to be dead space. -->
         <Grid Grid.Row="0"
               Grid.RowSpan="2"
               Grid.Column="1"
               Margin="8,0,0,0">
-            <ScrollViewer VerticalScrollBarVisibility="Auto"
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <ScrollViewer Grid.Row="0"
+                          VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           PanningMode="VerticalOnly">
                 <Grid>
@@ -383,6 +384,13 @@
                     </ItemsControl>
                 </Grid>
             </ScrollViewer>
+
+            <!-- Camera card: docked bottom-right (was a floating panel over the map);
+                 the rail's Show/Hide button and the ✕ in its header toggle it, the
+                 stream state lives in CameraViewModel. -->
+            <views:CameraView Grid.Row="1"
+                              DataContext="{Binding Camera}"
+                              Margin="0,8,0,0" />
         </Grid>
 
         <!-- ================= bottom strip: CMD console | serial monitor ================= -->

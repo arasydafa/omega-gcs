@@ -248,8 +248,8 @@
 
                 <Border Height="1" Background="{StaticResource Brush.Border}" Margin="12,12,12,6" />
 
-                <!-- Camera: MJPEG stream URL + connect, and the floating panel toggle
-                     (the video itself floats over the map, Views/CameraView). -->
+                <!-- Camera: MJPEG stream URL + connect, and the panel toggle (the video
+                     card docks at the bottom-right of the workspace, Views/CameraView). -->
                 <StackPanel Margin="20,6">
                     <TextBlock Text="CAMERA" Style="{StaticResource Text.Label}"
                                Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,8" />
@@ -275,7 +275,7 @@
                                 Command="{Binding Camera.TogglePanelCommand}"
                                 MinWidth="112"
                                 Margin="8,0,0,0"
-                                ToolTip="Show or hide the video panel over the map">
+                                ToolTip="Show or hide the video card in the bottom-right corner">
                             <TextBlock>
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">

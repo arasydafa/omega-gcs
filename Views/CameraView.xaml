@@ -6,9 +6,9 @@
              mc:Ignorable="d"
              d:DesignHeight="276" d:DesignWidth="360">
     <!--
-        Floating MJPEG video panel over the Operate map: header doubles as the drag
-        handle (bounded to the map slot, see CameraView.xaml.cs), a dark 16:9-ish stage
-        with a no-signal placeholder, and a footer with resolution, frame count and the
+        MJPEG video card docked at the bottom-right corner of the Operate workspace
+        (below the telemetry cards, Views/OperateView.xaml): a dark 16:9-ish stage with
+        a no-signal placeholder, and a footer with resolution, frame count and the
         stream URL. State and frames come from CameraViewModel; the socket work is
         Gcs.Transport.Video.MjpegClient behind GcsAppServices.Camera.
     -->
@@ -45,14 +45,8 @@
         </Style>
     </UserControl.Resources>
 
-    <Border x:Name="Root"
-            Width="360"
-            Style="{StaticResource Border.Card}"
+    <Border Style="{StaticResource Border.Card}"
             Visibility="{Binding IsVisible}">
-        <Border.RenderTransform>
-            <TranslateTransform x:Name="DragTransform" />
-        </Border.RenderTransform>
-
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -60,17 +54,10 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Header = drag surface. The x button marks the press handled implicitly
-                 (ButtonBase captures first), so dragging can never eat a close click. -->
-            <Border x:Name="Header"
-                    Grid.Row="0"
+            <!-- Header: icon, title, live status chip, hide button. -->
+            <Border Grid.Row="0"
                     Padding="12,9,8,9"
-                    Background="Transparent"
-                    Cursor="SizeAll"
-                    MouseLeftButtonDown="OnHeaderDown"
-                    MouseMove="OnHeaderMove"
-                    MouseLeftButtonUp="OnHeaderUp"
-                    LostMouseCapture="OnHeaderLostCapture">
+                    Background="Transparent">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
