@@ -43,6 +43,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        Trace("1 on-startup");
 
         try
         {
@@ -55,6 +56,7 @@ public partial class App : Application
 
             MainWindow = window;
             window.Show();
+            Trace("2 shown");
 
             // TEMP DIAGNOSTIC: OMEGA_SELFTEST=1 replays generated frames through the real
             // pipeline and renders a workspace to a PNG (OMEGA_SELFTEST_TAB: 0/6/7 Operate
@@ -68,10 +70,36 @@ public partial class App : Application
             // connects the camera panel to it. All removed once the visual regression
             // pass is done.
             if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1")
+            {
+                // TEMP DIAGNOSTIC: capture any crash outside the selftest try/catch
+                // (timer ticks, dispatcher callbacks) so a dead run leaves a reason.
+                void Record(object? _, UnhandledExceptionEventArgs crash)
+                {
+                    try
+                    {
+                        File.WriteAllText(
+                            Path.Combine(Path.GetTempPath(), "omega-selftest-error.txt"),
+                            crash.ExceptionObject?.ToString() ?? "unknown crash");
+                    }
+                    catch
+                    {
+                        // Diagnostics only.
+                    }
+                }
+
+                AppDomain.CurrentDomain.UnhandledException += Record;
+                DispatcherUnhandledException += (_, e) =>
+                {
+                    Record(null, new UnhandledExceptionEventArgs(e.Exception, false));
+                };
+
+                Trace("3 selftest-if");
                 _ = RunSelfTestAsync(window, _services);
+            }
         }
         catch (Exception ex)
         {
+            Trace("X startup-catch " + ex.Message);
             MessageBox.Show(
                 $"The station could not start:{Environment.NewLine}{ex.Message}",
                 "Omega GCS",
@@ -97,11 +125,28 @@ public partial class App : Application
 
     // ----- self test -------------------------------------------------------
 
-    private static async Task RunSelfTestAsync(Window window, GcsAppServices services)
+    /// <summary>TEMP DIAGNOSTIC: append-only one-line log of the selftest flow.</summary>
+    private static void Trace(string message)
     {
         try
         {
+            File.AppendAllText(
+                Path.Combine(Path.GetTempPath(), "omega-selftest-trace.txt"),
+                $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
+        }
+        catch
+        {
+            // Diagnostics only.
+        }
+    }
+
+    private static async Task RunSelfTestAsync(Window window, GcsAppServices services)
+    {
+        Trace("4 selftest-entry");
+        try
+        {
             var csv = Path.Combine(Path.GetTempPath(), "omega-gcs-selftest-frames.csv");
+            Trace("5 before-csv");
             File.WriteAllLines(
                 csv,
                 new[]
@@ -178,6 +223,12 @@ public partial class App : Application
 
                 if (tab == 7)
                 {
+                    // TEMP DIAGNOSTIC: OMEGA_GLOBE_OFFLINE=1 forces the page onto its
+                    // vendored offline world imagery (NaturalEarthII) for the proof;
+                    // set it before the stage switch so the ready snapshot carries it.
+                    if (Environment.GetEnvironmentVariable("OMEGA_GLOBE_OFFLINE") == "1")
+                        main.Map.GlobeOfflineImagery = true;
+
                     // The globe boots lazily on the stage switch; MapView may not have
                     // loaded yet, in which case GlobeHost starts from its constructor.
                     main.Map.Stage = MapStage.Globe;
@@ -230,8 +281,37 @@ public partial class App : Application
             // the globe capture from being cut off by the shutdown below.
             Task render = await window.Dispatcher.InvokeAsync(async () =>
             {
+                Trace("7 render");
                 var width = Math.Max(1, (int)window.ActualWidth);
                 var height = Math.Max(1, (int)window.ActualHeight);
+
+                // TEMP DIAGNOSTIC: the payload twin sits near the scroll fold of the
+                // right column - pull it fully into view so the proof capture shows it.
+                if (tab == 0 && FindElement<Views.PayloadTwinView>(window) is { } scrollTarget)
+                {
+                    DependencyObject? scroller = scrollTarget;
+                    System.Windows.Controls.ScrollViewer? hostScroller = null;
+                    while (scroller is not null)
+                    {
+                        if (scroller is System.Windows.Controls.ScrollViewer found)
+                        {
+                            hostScroller = found;
+                            break;
+                        }
+
+                        scroller = System.Windows.Media.VisualTreeHelper.GetParent(scroller);
+                    }
+
+                    if (hostScroller is not null)
+                    {
+                        Point top = scrollTarget.TranslatePoint(new Point(0, 0), hostScroller);
+                        double needed = top.Y + scrollTarget.ActualHeight - hostScroller.ViewportHeight + 16;
+                        if (needed > 0)
+                            hostScroller.ScrollToVerticalOffset(hostScroller.VerticalOffset + needed);
+
+                        hostScroller.UpdateLayout();
+                    }
+                }
 
                 var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
                     width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
@@ -257,7 +337,45 @@ public partial class App : Application
                 var textPath = Path.Combine(dir, $"omega-gcs-selftest-tab{tab}-{slug}.txt");
                 var text = CollectText(window);
                 text.InsertRange(0, FontDiagnostics());
+
+                // TEMP DIAGNOSTIC: payload twin card presence, so a missing card in the
+                // dump says why (found / visible / module count).
+                var twinEl = FindElement<Views.PayloadTwinView>(window);
+                text.Add($"[twin] found={twinEl is not null} visible={twinEl?.IsVisible} " +
+                         $"h={twinEl?.ActualHeight} w={twinEl?.ActualWidth} " +
+                         $"modules={(window.DataContext as MainViewModel)?.PayloadTwin.Modules.Count}");
+
                 File.WriteAllLines(textPath, text);
+
+                // TEMP DIAGNOSTIC: the payload twin card gets its own close-up - a crop
+                // of the window capture (rendering the subtree alone comes out blank
+                // around the Viewport3D), so pod colours and legend stay legible.
+                if (tab == 0 && FindElement<Views.PayloadTwinView>(window) is { } twin
+                    && twin.ActualHeight > 10)
+                {
+                    Point origin = twin.TranslatePoint(new Point(0, 0), window);
+                    int cropX = Math.Max(0, (int)origin.X);
+                    int cropY = Math.Max(0, (int)origin.Y);
+                    var crop = new System.Windows.Int32Rect(
+                        cropX,
+                        cropY,
+                        Math.Min((int)twin.ActualWidth, width - cropX),
+                        Math.Min((int)twin.ActualHeight, height - cropY));
+
+                    if (crop.Width > 0 && crop.Height > 0)
+                    {
+                        var cropped = new System.Windows.Media.Imaging.CroppedBitmap(bitmap, crop);
+
+                        var twinEncoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                        twinEncoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(cropped));
+
+                        var twinPath = Path.Combine(dir, $"omega-gcs-selftest-tab{tab}-{slug}-twin.png");
+                        using (var twinStream = File.Create(twinPath))
+                        {
+                            twinEncoder.Save(twinStream);
+                        }
+                    }
+                }
 
                 // TEMP DIAGNOSTIC: RenderTargetBitmap only sees the WPF tree - the
                 // globe lives in its own HWND, so the page gets its own capture from
@@ -310,6 +428,8 @@ public partial class App : Application
                                     " camLL: (function(){var c=window.__omega.viewer.camera.positionCartographic;" +
                                     "  return c?[Math.round(c.longitude*180/Math.PI*100)/100, Math.round(c.latitude*180/Math.PI*100)/100]:null})()," +
                                     " first: window.__omega.first," +
+                                    " imagery: window.__omega.imagery," +
+                                    " order: window.__omega.order," +
                                     " last: (performance.getEntriesByType('resource')" +
                                     "   .filter(function(r){return r.name.indexOf('openstreetmap')>=0}).slice(-1)[0]||{}).name || null," +
                                     " sphere: window.__omega.sphere || null," +
@@ -338,6 +458,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            Trace("X selftest-catch " + ex.Message);
             try
             {
                 File.WriteAllText(
