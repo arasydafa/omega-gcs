@@ -8,15 +8,17 @@ namespace Omega_Ground_Control_Station.Views;
 
 /// <summary>
 /// The single piece of code-behind glue allowed in this project: hand the GMapControl to
-/// <see cref="GMapHost"/> and the 3D viewport to <see cref="Scene3DHost"/> once the card
-/// has a visual tree, and forward the scene's orbit / zoom gestures. Provider, zoom,
-/// markers, tooltips and 3D meshes are the hosts' job, positions and formats are
-/// MapViewModel's - there is no serial or parsing logic here.
+/// <see cref="GMapHost"/>, the 3D viewport to <see cref="Scene3DHost"/> and the globe
+/// view to <see cref="GlobeHost"/> once the card has a visual tree, and forward the
+/// scene's orbit / zoom gestures. Provider, zoom, markers, tooltips, meshes and the web
+/// bridge are the hosts' job, positions and formats are MapViewModel's - there is no
+/// serial or parsing logic here.
 /// </summary>
 public partial class MapView : UserControl
 {
     private GMapHost? _host;
     private Scene3DHost? _scene;
+    private GlobeHost? _globe;
 
     private bool _orbiting;
     private Point _orbitLast;
@@ -30,6 +32,12 @@ public partial class MapView : UserControl
 
         if (_scene is null && DataContext is MapViewModel sceneModel)
             _scene = new Scene3DHost(Scene3D, sceneModel);
+
+        if (_globe is null && DataContext is MapViewModel globeModel)
+        {
+            _globe = new GlobeHost(Globe, globeModel);
+            _globe.StateChanged += globeModel.SetGlobeState;
+        }
     }
 
     private void OnMapUnloaded(object sender, RoutedEventArgs e)
@@ -40,6 +48,8 @@ public partial class MapView : UserControl
         _host = null;
         _scene?.Dispose();
         _scene = null;
+        _globe?.Dispose();
+        _globe = null;
         _orbiting = false;
     }
 

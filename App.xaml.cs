@@ -57,9 +57,10 @@ public partial class App : Application
             window.Show();
 
             // TEMP DIAGNOSTIC: OMEGA_SELFTEST=1 replays generated frames through the real
-            // pipeline and renders a workspace to a PNG (OMEGA_SELFTEST_TAB: 0/6 Operate
-            // map / 3D, 1-4 Analyze sub-tabs, 5 Config) so the UI can be verified without
-            // screen capture. OMEGA_SELFTEST_CMD additionally brings a loopback link up and
+            // pipeline and renders a workspace to a PNG (OMEGA_SELFTEST_TAB: 0/6/7 Operate
+            // map / trajectory / globe, 1-4 Analyze sub-tabs, 5 Config) so the UI can be
+            // verified without screen capture. OMEGA_SELFTEST_CMD additionally brings a
+            // loopback link up and
             // submits the given line through the real console path, so the command
             // transcript (palette draft, [tx] echo) can be screenshotted too,
             // OMEGA_SELFTEST_REPLAY="<csv>" swaps the demo frames for a real flight-log
@@ -152,10 +153,10 @@ public partial class App : Application
                 // A tighter zoom (default is 10) so the trail loop is legible in the PNG.
                 main.Map.Zoom = 14;
 
-                // Tab id -> workspace + inner tab: 0/6 Operate (map / 3D scene), 1-4
-                // Analyze (Graph, CSV Container, CSV Payload, CSV Data), 5 Config. The
-                // workspace swap only updates the logical tree, so layout must run before
-                // FindTabControl walks the visual one.
+                // Tab id -> workspace + inner tab: 0/6/7 Operate (map / trajectory scene
+                // / globe), 1-4 Analyze (Graph, CSV Container, CSV Payload, CSV Data),
+                // 5 Config. The workspace swap only updates the logical tree, so layout
+                // must run before FindTabControl walks the visual one.
                 var (workspace, inner) = tab switch
                 {
                     1 => (GcsWorkspace.Analyze, 0),
@@ -171,8 +172,16 @@ public partial class App : Application
 
                 if (tab == 6)
                 {
-                    main.Map.Is3D = true;
+                    main.Map.Stage = MapStage.Trajectory;
                     header = "Operate-3D";
+                }
+
+                if (tab == 7)
+                {
+                    // The globe boots lazily on the stage switch; MapView may not have
+                    // loaded yet, in which case GlobeHost starts from its constructor.
+                    main.Map.Stage = MapStage.Globe;
+                    header = "Operate-Globe";
                 }
 
                 // TEMP DIAGNOSTIC: submit a command through the real console path. The
@@ -212,10 +221,14 @@ public partial class App : Application
             });
 
             // Longer than a frame interval: let the replay finish and the map tiles land
-            // before the screenshot is taken.
-            await Task.Delay(1600);
+            // before the screenshot is taken. The globe additionally boots WebView2,
+            // CesiumJS and its first tiles plus a camera fly-to - give it the time.
+            await Task.Delay(tab == 7 ? 9500 : 1600);
 
-            await window.Dispatcher.InvokeAsync(() =>
+            // Double await on purpose: awaiting the DispatcherOperation only waits for
+            // the dispatch, not for the async delegate - the second await is what keeps
+            // the globe capture from being cut off by the shutdown below.
+            Task render = await window.Dispatcher.InvokeAsync(async () =>
             {
                 var width = Math.Max(1, (int)window.ActualWidth);
                 var height = Math.Max(1, (int)window.ActualHeight);
@@ -245,7 +258,80 @@ public partial class App : Application
                 var text = CollectText(window);
                 text.InsertRange(0, FontDiagnostics());
                 File.WriteAllLines(textPath, text);
+
+                // TEMP DIAGNOSTIC: RenderTargetBitmap only sees the WPF tree - the
+                // globe lives in its own HWND, so the page gets its own capture from
+                // WebView2 itself (this file is the globe proof).
+                if (tab == 7)
+                {
+                    var globePath = Path.Combine(dir, $"omega-gcs-selftest-tab{tab}-{slug}-globe.png");
+                    var meta = new System.Text.StringBuilder();
+                    if (FindElement<Views.MapView>(window) is { } mapView)
+                    {
+                        meta.AppendLine($"mapView found; Globe.IsLoaded={mapView.Globe.IsLoaded}; " +
+                                       $"Panel.Visibility={mapView.GlobePanel.Visibility}; " +
+                                       $"core={mapView.Globe.CoreWebView2 is not null}");
+                        if (mapView.Globe.CoreWebView2 is { } web)
+                        {
+                            for (var attempt = 1; attempt <= 4; attempt++)
+                            {
+                                await Task.Delay(500);
+                                try
+                                {
+                                    using var memory = new MemoryStream();
+                                    await web.CapturePreviewAsync(
+                                        Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,
+                                        memory);
+                                    meta.AppendLine($"attempt {attempt}: {memory.Length} bytes");
+                                    if (memory.Length > 0)
+                                    {
+                                        memory.Position = 0;
+                                        await using var stream = File.Create(globePath);
+                                        await memory.CopyToAsync(stream);
+                                        break;
+                                    }
+                                }
+                                catch (Exception capture)
+                                {
+                                    meta.AppendLine($"attempt {attempt}: {capture.Message}");
+                                }
+                            }
+
+                            try
+                            {
+                                var probe = await web.ExecuteScriptAsync(
+                                    "JSON.stringify({ pending: window.__omega.pending," +
+                                    " errors: window.__omega.errors," +
+                                    " layers: window.__omega.viewer.imageryLayers.length," +
+                                    " url: (window.__omega.viewer.imageryLayers.get(0).imageryProvider||{}).url || null," +
+                                    " req: performance.getEntriesByType('resource')" +
+                                    "   .filter(function(r){return r.name.indexOf('openstreetmap')>=0}).length," +
+                                    " camH: Math.round((window.__omega.viewer.camera.positionCartographic||{}).height)," +
+                                    " camLL: (function(){var c=window.__omega.viewer.camera.positionCartographic;" +
+                                    "  return c?[Math.round(c.longitude*180/Math.PI*100)/100, Math.round(c.latitude*180/Math.PI*100)/100]:null})()," +
+                                    " first: window.__omega.first," +
+                                    " last: (performance.getEntriesByType('resource')" +
+                                    "   .filter(function(r){return r.name.indexOf('openstreetmap')>=0}).slice(-1)[0]||{}).name || null," +
+                                    " sphere: window.__omega.sphere || null," +
+                                    " loaded: window.__omega.viewer.scene.globe.tilesLoaded })");
+                                meta.AppendLine($"page: {probe}");
+                            }
+                            catch (Exception script)
+                            {
+                                meta.AppendLine($"probe: {script.Message}");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        meta.AppendLine("MapView NOT found in the visual tree");
+                    }
+
+                    File.WriteAllText(globePath + ".meta.txt", meta.ToString());
+                }
             });
+
+            await render;
 
             services.StopSimulation();
             await window.Dispatcher.InvokeAsync(() => Application.Current?.Shutdown(0));
@@ -269,15 +355,18 @@ public partial class App : Application
 
     /// <summary>Visual-tree lookup: the shell keeps its TabControl anonymous in XAML.</summary>
     private static System.Windows.Controls.TabControl? FindTabControl(DependencyObject root)
+        => FindElement<System.Windows.Controls.TabControl>(root);
+
+    /// <summary>Depth-first visual-tree lookup of the first element of a type.</summary>
+    private static T? FindElement<T>(DependencyObject root) where T : DependencyObject
     {
-        if (root is System.Windows.Controls.TabControl tabs)
-            return tabs;
+        if (root is T match)
+            return match;
 
         var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
         {
-            var found = FindTabControl(System.Windows.Media.VisualTreeHelper.GetChild(root, i));
-            if (found is not null)
+            if (FindElement<T>(System.Windows.Media.VisualTreeHelper.GetChild(root, i)) is { } found)
                 return found;
         }
 

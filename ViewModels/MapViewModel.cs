@@ -14,13 +14,26 @@ public enum MapLayer
     Terrain,
 }
 
+/// <summary>Which scene occupies the map card's centre stage.</summary>
+public enum MapStage
+{
+    /// <summary>The 2D slippy map (GMap.NET).</summary>
+    Map,
+
+    /// <summary>The WPF 3D trajectory scene (altitude over the ground track).</summary>
+    Trajectory,
+
+    /// <summary>The live 3D globe (CesiumJS in WebView2).</summary>
+    Globe,
+}
+
 /// <summary>One GPS sample of the flight trail, in degrees with the baro altitude (m).</summary>
 public readonly record struct TrailPoint(double Latitude, double Longitude, double Altitude);
 
 /// <summary>
 /// Map card (Operate workspace): container marker, GCS marker, the flight trail line, the
 /// GCS fix status, the distance read-out and the zoom / layer controls - plus the switch
-/// to the 3D trajectory scene.
+/// between the three centre stages (2D map, 3D trajectory scene, live 3D globe).
 ///
 /// <para>
 /// Legacy parity (Form1.cs):
@@ -129,18 +142,41 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     private MapLayer _layer = MapLayer.Satellite;
 
     /// <summary>
-    /// Which centre-stage scene the map card shows: the 2D map (false) or the 3D
-    /// trajectory scene (true). Data lives here because the 3D view renders the same
-    /// trail this view model owns - see <see cref="Services.Scene3DHost"/>.
+    /// Which centre-stage scene the map card shows: the 2D map, the 3D trajectory
+    /// scene or the live 3D globe. Data lives here because every stage renders the
+    /// same trail this view model owns - see <see cref="Services.Scene3DHost"/> and
+    /// <see cref="Services.GlobeHost"/>.
     /// </summary>
     [ObservableProperty]
-    private bool _is3D;
+    private MapStage _stage = MapStage.Map;
+
+    /// <summary>Status line shown over the globe while it boots (mirrored by GlobeHost).</summary>
+    [ObservableProperty]
+    private string _globeStatus = "Starting the 3D map...";
+
+    /// <summary>True once the globe page acknowledged the bridge; the boot overlay steps aside.</summary>
+    [ObservableProperty]
+    private bool _globeReady;
 
     [RelayCommand]
-    private void SelectMap() => Is3D = false;
+    private void SelectMap() => Stage = MapStage.Map;
 
     [RelayCommand]
-    private void Select3D() => Is3D = true;
+    private void SelectTrajectory() => Stage = MapStage.Trajectory;
+
+    [RelayCommand]
+    private void SelectGlobe() => Stage = MapStage.Globe;
+
+    /// <summary>
+    /// GlobeHost reports its boot state here (status text + whether the page answered
+    /// the bridge). Plain method so the host has one explicit way in; GlobeHost only
+    /// calls it on the UI thread.
+    /// </summary>
+    public void SetGlobeState(string status, bool ready)
+    {
+        GlobeStatus = status;
+        GlobeReady = ready;
+    }
 
     // ----- flight trail ----------------------------------------------------
 

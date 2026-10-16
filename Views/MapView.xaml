@@ -1,17 +1,19 @@
 <UserControl x:Class="Omega_Ground_Control_Station.Views.MapView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:gmap="clr-namespace:GMap.NET.WindowsPresentation;assembly=GMap.NET.WindowsPresentation">
+             xmlns:gmap="clr-namespace:GMap.NET.WindowsPresentation;assembly=GMap.NET.WindowsPresentation"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf">
 
     <!--
         Map card (Operate workspace) - layout mirrors the legacy MapTab/MapPanel
         (Form1.Designer.cs L2032-2288): three layer buttons stacked left of the map, the
         GCS status / coordinates / distance strip under it, and the zoom slider across the
         bottom. New beyond legacy: the flight trail - an orange polyline of every GPS fix,
-        toggled/cleared from the left column - and the MAP/3D switch, which swaps the map
-        for the 3D trajectory scene (Services/Scene3DHost). All behaviour lives in
-        Services/GMapHost.cs (map chrome), Services/Scene3DHost.cs (3D) and
-        ViewModels/MapViewModel.cs (data).
+        toggled/cleared from the left column - and the three centre stages (MapStage on
+        MapViewModel): the 2D map, the 3D trajectory scene and the live 3D globe, which
+        swaps in a WebView2 running CesiumJS from a local virtual host. All behaviour
+        lives in Services/GMapHost.cs (map chrome), Services/Scene3DHost.cs (trajectory),
+        Services/GlobeHost.cs (globe bridge) and ViewModels/MapViewModel.cs (data).
     -->
     <UserControl.Resources>
 
@@ -123,8 +125,9 @@
         </Grid.ColumnDefinitions>
 
         <!-- Legacy MapSatelliteButton / MapDefaultButton / MapTerrainButton (L858-871),
-             hidden in 3D mode together with the Layer chip - they mean nothing for the
-             trajectory scene. Above them: the MAP/3D centre-stage switch. -->
+             hidden together with the Layer chip whenever the centre stage is not the 2D
+             map - they mean nothing for the trajectory scene or the globe. Above them:
+             the MAP / TRAJ / GLOBE centre-stage switch. -->
         <StackPanel Grid.Column="0" Margin="0,0,16,0">
             <Border Style="{StaticResource Border.Chip}"
                     Padding="3"
@@ -137,7 +140,7 @@
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource Button.MapMode}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Is3D}" Value="False">
+                                    <DataTrigger Binding="{Binding Stage}" Value="Map">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
                                         <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
                                     </DataTrigger>
@@ -146,13 +149,28 @@
                         </Button.Style>
                     </Button>
 
-                    <Button Content="3D"
+                    <Button Content="TRAJ"
                             ToolTip="3D trajectory: climb, descent and the ground track"
-                            Command="{Binding Select3DCommand}">
+                            Command="{Binding SelectTrajectoryCommand}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource Button.MapMode}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Is3D}" Value="True">
+                                    <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
+                                        <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Button Content="GLOBE"
+                            ToolTip="Live 3D globe with the same trail over world imagery"
+                            Command="{Binding SelectGlobeCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Button.MapMode}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Stage}" Value="Globe">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
                                         <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
                                     </DataTrigger>
@@ -167,7 +185,10 @@
                 <StackPanel.Style>
                     <Style TargetType="StackPanel">
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Is3D}" Value="True">
+                            <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Stage}" Value="Globe">
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </Style.Triggers>
@@ -234,8 +255,8 @@
 
             <!-- The map itself; MapView.xaml.cs hands it to GMapHost on Loaded. The
                  trail polyline floats above it and is projected point-by-point by the
-                 host (GMap 1.9.6 has no route collection - see GMapHost). In 3D mode
-                 the scene panel covers both: same card, same trail, second skin. -->
+                 host (GMap 1.9.6 has no route collection - see GMapHost). The other
+                 two stages cover both: same card, same trail, second skin. -->
             <Border Grid.Row="0"
                     Style="{StaticResource Border.Card}"
                     Padding="3"
@@ -270,7 +291,7 @@
                             <Style TargetType="Border">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Is3D}" Value="True">
+                                    <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
                                         <Setter Property="Visibility" Value="Visible" />
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -294,6 +315,74 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
+                        </Grid>
+                    </Border>
+
+                    <!-- GLOBE stage: CesiumJS in WebView2 (Services/GlobeHost.cs serves
+                         Web/Globe from a local virtual host - no CDN at runtime). The
+                         overlay carries the boot/error status and steps aside the moment
+                         the page answers the bridge; the GPS hint only shows once the
+                         page is live but the trail is still empty. -->
+                    <Border x:Name="GlobePanel"
+                            Panel.ZIndex="30"
+                            Background="{StaticResource Brush.Surface2}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Stage}" Value="Globe">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+
+                        <Grid>
+                            <wv2:WebView2 x:Name="Globe" />
+
+                            <Border HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding GlobeReady}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding GlobeStatus}"
+                                           Style="{StaticResource Text.Muted}" />
+                            </Border>
+
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding GlobeReady}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+
+                                <TextBlock HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Text="Waiting for GPS fixes...">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TrailCount}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                         </Grid>
                     </Border>
                 </Grid>
@@ -361,13 +450,17 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Legacy MapZoomSlider: 0..20 under the map (L2231-2275); the 3D scene
-                 has its own wheel zoom, so the slider hides in that mode. -->
+            <!-- Legacy MapZoomSlider: 0..20 under the map (L2231-2275); the trajectory
+                 scene and the globe both carry their own wheel zoom, so the slider only
+                 belongs to the 2D map. -->
             <Grid Grid.Row="2" Margin="0,8,0,0">
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Is3D}" Value="True">
+                            <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Stage}" Value="Globe">
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                         </Style.Triggers>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Omega Globe</title>
+  <!-- Must precede the Cesium script: every runtime fetch (workers, assets,
+       widgets) resolves against this prefix on the virtual host. -->
+  <script>window.CESIUM_BASE_URL = "./cesium/";</script>
+  <link rel="stylesheet" href="cesium/Widgets/widgets.css" />
+  <style>
+    html, body, #globe {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      /* Light surface colour so the pre-tile flash matches the card behind it. */
+      background: #f1f5f9;
+    }
+    .cesium-viewer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="globe"></div>
+  <script src="cesium/Cesium.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
