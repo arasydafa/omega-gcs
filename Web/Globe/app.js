@@ -2,8 +2,9 @@
  *
  * Omega GCS globe stage. A CesiumJS viewer fed over the WebView2 bridge by
  * Services/GlobeHost.cs: the host ships data only (sync / fix / append / trim /
- * clear / trailVisible) and learns one word back - ready, which asks for the
- * initial snapshot. All rendering decisions stay here, on the page.
+ * clear / trailVisible / offline) and learns the page's words back - ready, then
+ * imagery when the tile source changes. All rendering decisions stay here, on
+ * the page.
  *
  * Geometry conventions match the rest of the station: degrees with baro
  * altitude, trail in #FF9933 orange, vehicle heading derived from consecutive
@@ -16,8 +17,11 @@
   const TRAIL_COLOR = Cesium.Color.fromCssColorString("#FF9933");
   const NAVY = "#1E3A5F";
 
-  // Token-free world imagery; swapping provider = this one line (offline tile sets
-  // arrive with the offline stage of the roadmap).
+  const bridge = window.chrome && window.chrome.webview;
+
+  // Token-free world imagery; swapping provider = this one line. When tiles stop
+  // arriving the page falls back to the vendored NaturalEarthII set (see the
+  // offline section below), so the globe keeps a world map with zero network.
   const imageryProvider = new Cesium.UrlTemplateImageryProvider({
     url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
     maximumLevel: 19,
@@ -42,12 +46,90 @@
   viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#f1f5f9");
 
   // TEMP diagnostics: tile pipeline state for the selftest meta file.
-  window.__omega = { pending: -1, errors: 0, viewer, first: null };
+  window.__omega = { pending: -1, errors: 0, viewer, first: null, imagery: "online", order: [] };
   viewer.scene.globe.tileLoadProgressEvent.addEventListener((pending) => {
     window.__omega.pending = pending;
   });
+
+  // ----- offline imagery ---------------------------------------------------
+  // The primary OSM layer falls back to the NaturalEarthII world tiles that ship
+  // inside the vendored CesiumJS (zero network) after a run of tile errors or when
+  // the browser reports the station offline; the host can also force either mode
+  // (sync / offline messages) for fields with no internet uplink at all.
+  let offlineImagery = false;
+
+  function useOfflineImagery() {
+    if (offlineImagery) {
+      return;
+    }
+    offlineImagery = true;
+    window.__omega.imagery = "offline";
+    window.__omega.order.push("offline@" + Math.round(performance.now()));
+    viewer.imageryLayers.removeAll();
+
+    // A trail fly-to may already be in the air (a fix can reach the page before the
+    // sync that flags offline): cancel it and frame the mission area from a world
+    // view instead - NaturalEarthII stops at country detail, so a camera parked on
+    // the vehicle would paint only the globe's base colour.
+    viewer.camera.cancelFlight();
+    const carto = viewer.camera.positionCartographic;
+    const anchor = fix
+      ? [fix[1], fix[0]]
+      : carto
+        ? [Cesium.Math.toDegrees(carto.longitude), Cesium.Math.toDegrees(carto.latitude)]
+        : null;
+    if (anchor) {
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(anchor[0], anchor[1], 14e6),
+        duration: 1.2,
+      });
+    }
+
+    // fromUrl is the supported entry point (the constructor wants pre-loaded
+    // tilemapresource metadata and would sit unready forever): the local set loads
+    // in milliseconds with no network.
+    Cesium.TileMapServiceImageryProvider.fromUrl(
+      "cesium/Assets/Textures/NaturalEarthII"
+    )
+      .then(function (provider) {
+        window.__omega.order.push("tms-ready");
+        // The link may have come back while the local tiles were loading.
+        if (!offlineImagery) {
+          return;
+        }
+        viewer.imageryLayers.removeAll();
+        viewer.imageryLayers.addImageryProvider(provider);
+      })
+      .catch(function () {
+        window.__omega.order.push("tms-err");
+        window.__omega.errors += 1;
+      });
+
+    if (bridge) {
+      bridge.postMessage({ type: "imagery", mode: "offline" });
+    }
+  }
+
+  function useOnlineImagery() {
+    if (!offlineImagery) {
+      return;
+    }
+    offlineImagery = false;
+    window.__omega.imagery = "online";
+    viewer.imageryLayers.removeAll();
+    viewer.imageryLayers.addImageryLayer(new Cesium.ImageryLayer(imageryProvider));
+    if (bridge) {
+      bridge.postMessage({ type: "imagery", mode: "online" });
+    }
+  }
+
+  // A stray 404 must not blank the world: only a run of failures means the field
+  // has no working tile source.
   imageryProvider.errorEvent.addEventListener(() => {
     window.__omega.errors += 1;
+    if (window.__omega.errors >= 3) {
+      useOfflineImagery();
+    }
   });
 
   // ----- state (mirrors the host's messages) ------------------------------
@@ -168,10 +250,13 @@
   // The operator's camera is never fought: one fly-to on the first known fix frames
   // the whole trail (bounding sphere + margin), everything after that is theirs to orbit.
   function maybeFly() {
-    if (flown || !fix) {
+    // Offline imagery stops at country detail: the operator keeps their own camera
+    // and useOfflineImagery() pulls a closer one back to a world view instead.
+    if (flown || !fix || offlineImagery) {
       return;
     }
     flown = true;
+    window.__omega.order.push("fly@" + Math.round(performance.now()));
     const samples = trail.length >= 3 ? trail.slice() : [];
     samples.push(fix[0], fix[1], fix[2]);
     const sphere = Cesium.BoundingSphere.fromPoints(fromLlh(samples));
@@ -211,6 +296,10 @@
         gcs = message.gcs || null;
         trailEntity.show = message.trailVisible !== false;
         window.__omega.first = (message.trail && message.trail[0]) || null;
+        window.__omega.order.push("sync" + (message.offline ? "+off" : "+on"));
+        if (message.offline) {
+          useOfflineImagery();
+        }
         const n = trail.length;
         if (fix && n >= 6) {
           heading = bearing([trail[n - 6], trail[n - 5]], [trail[n - 3], trail[n - 2]]);
@@ -258,14 +347,29 @@
         trailEntity.show = message.value !== false;
         break;
 
+      case "offline":
+        if (message.value) {
+          useOfflineImagery();
+        } else {
+          useOnlineImagery();
+        }
+        break;
+
       default:
         break;
     }
   }
 
-  const bridge = window.chrome && window.chrome.webview;
   if (bridge) {
     bridge.addEventListener("message", onMessage);
     bridge.postMessage({ type: "ready" });
+  }
+
+  // The station's own link is the authority: come up offline when the machine is
+  // already offline, and follow the OS link state afterwards.
+  window.addEventListener("offline", useOfflineImagery);
+  window.addEventListener("online", useOnlineImagery);
+  if (!navigator.onLine) {
+    useOfflineImagery();
   }
 })();

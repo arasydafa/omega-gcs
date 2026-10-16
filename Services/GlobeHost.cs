@@ -171,17 +171,34 @@ public sealed class GlobeHost : IDisposable
         try
         {
             using JsonDocument doc = JsonDocument.Parse(e.WebMessageAsJson);
-            if (doc.RootElement.ValueKind == JsonValueKind.Object
-                && doc.RootElement.TryGetProperty("type", out JsonElement type)
-                && type.GetString() == "ready")
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("type", out JsonElement type))
             {
-                Report("3D map live", true);
-                SendSync();
+                return;
+            }
+
+            switch (type.GetString())
+            {
+                case "ready":
+                    Report("3D map live", true);
+                    SendSync();
+                    break;
+
+                // The page fell back to (or recovered from) its vendored offline
+                // imagery - mirror it in the status line without touching readiness.
+                case "imagery" when doc.RootElement.TryGetProperty("mode", out JsonElement mode):
+                    Report(mode.GetString() == "offline"
+                        ? "3D map live - offline world imagery"
+                        : "3D map live", true);
+                    break;
+
+                default:
+                    break;
             }
         }
         catch
         {
-            // The bridge speaks exactly one word back; anything else is noise.
+            // The bridge speaks a handful of words back; anything else is noise.
         }
     }
 
@@ -205,6 +222,10 @@ public sealed class GlobeHost : IDisposable
         else if (e.PropertyName == nameof(MapViewModel.TrailVisible))
         {
             Post(new { type = "trailVisible", value = _map.TrailVisible });
+        }
+        else if (e.PropertyName == nameof(MapViewModel.GlobeOfflineImagery))
+        {
+            Post(new { type = "offline", value = _map.GlobeOfflineImagery });
         }
     }
 
@@ -236,7 +257,7 @@ public sealed class GlobeHost : IDisposable
         for (int i = 0; i < trail.Length; i++)
             points[i] = new[] { Num(trail[i].Latitude), Num(trail[i].Longitude), Num(trail[i].Altitude) };
 
-        Post(new { type = "sync", trail = points, fix = Fix(), gcs = Gcs(), trailVisible = _map.TrailVisible });
+        Post(new { type = "sync", trail = points, fix = Fix(), gcs = Gcs(), trailVisible = _map.TrailVisible, offline = _map.GlobeOfflineImagery });
     }
 
     private double[]? Fix()

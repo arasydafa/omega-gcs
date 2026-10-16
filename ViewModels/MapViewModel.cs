@@ -158,6 +158,15 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _globeReady;
 
+    /// <summary>
+    /// Force the globe onto its vendored offline world imagery (NaturalEarthII inside
+    /// the CesiumJS payload) instead of waiting for tile errors to fall back. The page
+    /// also follows the machine's own link state; this flag is the explicit override a
+    /// station config can bind for fields with no internet uplink.
+    /// </summary>
+    [ObservableProperty]
+    private bool _globeOfflineImagery;
+
     [RelayCommand]
     private void SelectMap() => Stage = MapStage.Map;
 
