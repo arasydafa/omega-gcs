@@ -20,7 +20,7 @@ namespace Omega_Ground_Control_Station.Services;
 ///
 /// <para>
 /// Mirrors legacy <c>Map_Load</c> (Form1.cs L753-851): system web proxy,
-/// <see cref="AccessMode.ServerAndCache"/>, cache next to the executable, satellite provider
+/// <see cref="AccessMode.ServerAndCache"/>, a per-user tile cache under LocalAppData, satellite provider
 /// at zoom 10 inside 0..18, centre cross hidden, a red container pin and a blue GCS pin with
 /// the Google-coloured tooltip (orange fill <c>#FF9933</c>, red stroke <c>#EA4335</c>, white
 /// text). The three layer buttons map to <c>MapSatellite/MapDefault/MapTerrainButton</c>
@@ -151,7 +151,15 @@ public sealed class GMapHost : IDisposable
         try
         {
             map.MapProvider = GoogleSatelliteMapProvider.Instance;
-            map.CacheLocation = System.IO.Path.Combine(AppContext.BaseDirectory, "MapCache") + System.IO.Path.DirectorySeparatorChar;
+
+            // Persistent per-user cache: tiles already seen stay available with no
+            // uplink at all, the folder survives rebuilds (next to the executable it
+            // was deleted every time) and needs no write access to Program Files.
+            string cache = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "OmegaGCS", "MapCache");
+            System.IO.Directory.CreateDirectory(cache);
+            map.CacheLocation = cache + System.IO.Path.DirectorySeparatorChar;
         }
         catch
         {
