@@ -28,6 +28,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="GMap.NET.WindowsPresentation" Version="1.9.6" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.5" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
 
     <!-- GMap.NET.Core pins Newtonsoft.Json 12.0.3 (GHSA-5crp-9r3c-p9vr) and
          System.Data.SqlClient 4.7.0 (GHSA-8g2p-5pqh-5jmc, GHSA-98g6-xh36-x2p7).
@@ -44,6 +45,10 @@
     <Content Include="Assets\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
     <!-- UI icons are vector Path glyphs in Themes/OmegaIcons.xaml (no raster assets).
          Legacy PNG icons under Assets\Icons are gone. -->
+    <!-- GLOBE stage: the local page plus vendored CesiumJS (Apache-2.0, licence in
+         Web/Globe/cesium/LICENSE.md), served to WebView2 through a virtual host
+         mapping - never fetched from a CDN at runtime. -->
+    <Content Include="Web\Globe\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
