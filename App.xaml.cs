@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Gcs.Core.Profile;
 using Omega_Ground_Control_Station.Services;
 using Omega_Ground_Control_Station.ViewModels;
 
@@ -47,6 +48,11 @@ public partial class App : Application
 
         try
         {
+            // TEMP DIAGNOSTIC: profile-picker proof state - seed the 3-payload demo
+            // profile or reset a previous proof run. Runs before the services are built
+            // so both the catalog and the startup resolution see the intended state.
+            SeedOrResetSelfTestProfile();
+
             _services = new GcsAppServices();
 
             var dialogs = new WpfAppDialogs();
@@ -157,7 +163,7 @@ public partial class App : Application
                     "GPS Longitude, GPS Altitude, GPS Satellites, Software State, " +
                     "SP1 Packet Count, SP2 Packet Count, CMD Echo",
                 }
-                .Concat(BuildSelfTestFrames()));
+                .Concat(BuildSelfTestFrames(Environment.GetEnvironmentVariable("OMEGA_SELFTEST_PROFILE3") == "1")));
 
             services.ImportSimulationCsv(csv);
             services.Replay.Interval = 35;
@@ -258,6 +264,27 @@ public partial class App : Application
                     main.Cmd.SubmitCommand.Execute(null);
                 }
 
+                // TEMP DIAGNOSTIC: OMEGA_SELFTEST_PROFILE3=1 picks the seeded demo
+                // profile in the picker and applies it live - the in-place swap
+                // (parser, logger, payload cards, twin pods, chips, charts, grids) is
+                // what the tab0 / tab5 captures then verify.
+                if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_PROFILE3") == "1")
+                {
+                    var demo = main.ProfileManager.Entries.FirstOrDefault(e =>
+                        e.FilePath?.EndsWith("demo-3payloads.json", StringComparison.OrdinalIgnoreCase) == true);
+
+                    if (demo is not null)
+                    {
+                        main.ProfileManager.SelectedEntry = demo;
+                        main.ProfileManager.ApplyDraftCommand.Execute(null);
+                        Trace("P applied: " + main.ProfileManager.Status);
+                    }
+                    else
+                    {
+                        Trace("P demo entry not found in catalog");
+                    }
+                }
+
                 window.UpdateLayout();
 
                 if (inner >= 0 && FindTabControl(window) is { } tabs && inner < tabs.Items.Count)
@@ -344,6 +371,14 @@ public partial class App : Application
                 text.Add($"[twin] found={twinEl is not null} visible={twinEl?.IsVisible} " +
                          $"h={twinEl?.ActualHeight} w={twinEl?.ActualWidth} " +
                          $"modules={(window.DataContext as MainViewModel)?.PayloadTwin.Modules.Count}");
+
+                // TEMP DIAGNOSTIC: profile picker state (catalog size, live profile,
+                // persisted selection, startup error) for the text twin of the capture.
+                var mainVm = window.DataContext as MainViewModel;
+                text.Add($"[profile] entries={mainVm?.ProfileManager.Entries.Count} " +
+                         $"active='{services.Profile.Name}' payloads={services.Profile.Payloads.Count} " +
+                         $"path='{services.Settings.ProfilePath ?? "default"}' " +
+                         $"error={services.ProfileError ?? "-"}");
 
                 File.WriteAllLines(textPath, text);
 
@@ -574,10 +609,71 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// TEMP DIAGNOSTIC: OMEGA_SELFTEST_PROFILE3=1 seeds a 3-payload demo profile file
+    /// into the Profiles folder; OMEGA_SELFTEST_PROFILE_RESET=1 deletes that file and
+    /// restores the default profile selection. Runs before the services are built, so
+    /// the picker catalog and the startup resolution both see the intended state.
+    /// </summary>
+    private static void SeedOrResetSelfTestProfile()
+    {
+        try
+        {
+            string folder = ProfileCatalog.DefaultFolder;
+            string demoPath = Path.Combine(folder, "demo-3payloads.json");
+
+            if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_PROFILE_RESET") == "1")
+            {
+                if (File.Exists(demoPath))
+                    File.Delete(demoPath);
+
+                var store = new Gcs.Transport.Settings.AppSettingsStore();
+                var settings = store.Load();
+                if (settings.ProfilePath is not null)
+                    store.Save(settings with { ProfilePath = null });
+
+                Trace("P reset: demo profile removed, default selection restored");
+                return;
+            }
+
+            if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_PROFILE3") != "1")
+                return;
+
+            MissionProfile legacy = LegacyMissionProfile.Create();
+
+            // sp3 clones the sp1 block's field layout, rebased past every index in use
+            // (19..25 + 14 = 33..39), so the demo profile is schema-valid and the
+            // 40-field replay frames decode into three payloads.
+            PayloadBinding sp3 = new()
+            {
+                Name = "sp3",
+                Fields = legacy.Payloads[0].Fields
+                    .Select(f => f with { Index = f.Index + 14 })
+                    .ToArray(),
+            };
+
+            var demo = legacy with
+            {
+                Name = "Demo 3 payloads",
+                Wire = legacy.Wire with { RequireFieldCount = 40 },
+                Payloads = legacy.Payloads.Append(sp3).ToArray(),
+            };
+
+            var saved = new ProfileCatalog(folder).Save(demo, "demo-3payloads");
+            Trace($"P seeded: {saved.FilePath} error={saved.Error ?? "-"}");
+        }
+        catch (Exception ex)
+        {
+            Trace("P seed-fail " + ex.Message);
+        }
+    }
+
+    /// <summary>
     /// 60 telemetry frames in the Data_Dummy_GUI_Bamantara.ino shape (33 fields) with
     /// drifting values, so altitude/voltage/temperature cards and the CSV grids show life.
+    /// With <paramref name="threePayloads"/> each frame carries one more 7-field sp3
+    /// block (40 fields total) for the profile-picker live-swap proof.
     /// </summary>
-    private static string[] BuildSelfTestFrames()
+    private static string[] BuildSelfTestFrames(bool threePayloads)
     {
         const int count = 60;
         var lines = new string[count];
@@ -605,7 +701,7 @@ public partial class App : Application
             var latitude = -6.2400 + (0.004 * Math.Sin(angle));
             var longitude = 106.6200 + (0.006 * Math.Cos(angle));
 
-            lines[i] = string.Join(",", new[]
+            var fields = new List<string>
             {
                 "2722",
                 mission,
@@ -640,7 +736,25 @@ public partial class App : Application
                 sp2Altitude.ToString(),
                 "30",
                 "35",
-            });
+            };
+
+            // TEMP DIAGNOSTIC: sp3 block (fields 33..39) for the live-swap proof; the
+            // 33-field parser rejects these frames until the demo profile is applied.
+            if (threePayloads)
+            {
+                fields.AddRange(new[]
+                {
+                    "2722",
+                    mission,
+                    $"{30 + i:0000}",
+                    "SP3",
+                    (420 - (i * 2)).ToString(),
+                    "29.9",
+                    "36",
+                });
+            }
+
+            lines[i] = string.Join(",", fields);
         }
 
         return lines;
