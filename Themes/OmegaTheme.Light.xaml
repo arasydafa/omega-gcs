@@ -24,6 +24,9 @@
     <System:Double x:Key="Size.Lg">18</System:Double>
     <System:Double x:Key="Size.Xl">20</System:Double>
     <System:Double x:Key="Size.Xxl">24</System:Double>
+    <!-- Hero telemetry readout (the altitude display card); everything else
+         stays on the 12/14/16/18/20/24 scale above. -->
+    <System:Double x:Key="Size.Display">36</System:Double>
 
     <!-- ===== Radius (tokens.css lines 43-47) ===== -->
     <CornerRadius x:Key="Radius.Sm">8</CornerRadius>
@@ -362,6 +365,32 @@
                 <Setter Property="Opacity" Value="0.45" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- Release state chip (R/N): one geometry and one state rule shared by the
+         payload card and the twin legend - red released by default, green when
+         released, hidden when the wire has no release flag for that payload. -->
+    <Style x:Key="Border.ReleaseChip" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="MinWidth" Value="32" />
+        <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+        <Setter Property="Visibility" Value="Visible" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsReleased}" Value="True">
+                <Setter Property="Background" Value="{StaticResource Brush.Success}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HasReleaseFlag}" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Text.ReleaseChip" TargetType="TextBlock" BasedOn="{StaticResource Text.Default}">
+        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
 
     <!-- ============================================================
