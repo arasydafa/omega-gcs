@@ -50,13 +50,11 @@ public sealed class GcsAppServices : IDisposable
         SettingsStore = new AppSettingsStore();
         Settings = SettingsStore.Load();
 
-        // Mission profile: wire format plus command table. mission-profile.json next to
-        // the executable overrides the built-in legacy profile; an unreadable or invalid
-        // file falls back to legacy with the reason in ProfileError, never a dead start.
-        var profileLoader = new ProfileLoader();
-        Profile = profileLoader.LoadOrDefault(
-            Path.Combine(AppContext.BaseDirectory, ProfileLoader.FileName));
-        ProfileError = profileLoader.LastError;
+        // Mission profile: the picker's persisted selection wins; otherwise
+        // mission-profile.json next to the executable overrides the built-in legacy
+        // profile. An unreadable or invalid file falls back to legacy with the reason
+        // in ProfileError, never a dead start.
+        (Profile, ProfileError) = ResolveProfile(Settings);
 
         _parser = CreateParser(Settings, Profile);
 
@@ -96,10 +94,10 @@ public sealed class GcsAppServices : IDisposable
     public AppSettings Settings { get; private set; }
 
     /// <summary>Active mission profile: wire format, field layout and command table.</summary>
-    public MissionProfile Profile { get; }
+    public MissionProfile Profile { get; private set; }
 
     /// <summary>Why the profile file was rejected (when it was); legacy profile is active.</summary>
-    public string? ProfileError { get; }
+    public string? ProfileError { get; private set; }
 
     public TelemetryParser Parser => _parser;
 
@@ -151,6 +149,9 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Raised when Save() swaps the publisher (running state may have changed).</summary>
     public event EventHandler? MqttChanged;
 
+    /// <summary>Raised after ApplyProfile() swaps the mission profile live.</summary>
+    public event EventHandler? ProfileChanged;
+
     /// <summary>Replay started, stopped or ran out of rows.</summary>
     public event EventHandler? ReplayStateChanged;
 
@@ -192,6 +193,68 @@ public sealed class GcsAppServices : IDisposable
         }
 
         return SettingsStore.Save(settings);
+    }
+
+    // ----- mission profile --------------------------------------------------
+
+    /// <summary>
+    /// Swaps the mission profile live: the parser is rebuilt against the new wire
+    /// format, the CSV logger is rotated onto payload files matching the new payload
+    /// count (switch states are preserved), the selection is persisted, and
+    /// <see cref="ProfileChanged"/> tells the view models to rebuild their
+    /// profile-derived collections (payload cards, twin pods, command chips).
+    /// Returns false only when the settings file could not be written.
+    /// </summary>
+    public bool ApplyProfile(MissionProfile profile, string? path, string? error = null)
+    {
+        lock (_gate)
+        {
+            Profile = profile;
+            ProfileError = error;
+
+            // Parser: rebuilt so the schema matches the new wire format.
+            _parser = CreateParser(Settings, profile);
+
+            // CSV logger: one payload log per payload block, so the count change
+            // forces a rotation onto files that match the new profile.
+            if (!RotateLoggerForProfile(profile))
+            {
+                // LastError already set by the logger; keep going with the old options.
+            }
+
+            // Remember the operator's pick for the next run.
+            Settings = Settings with { ProfilePath = path };
+        }
+
+        bool saved = SettingsStore.Save(Settings);
+
+        ProfileChanged?.Invoke(this, EventArgs.Empty);
+        return saved;
+    }
+
+    /// <summary>
+    /// Profile for this run: the persisted picker selection when its file still
+    /// exists, else mission-profile.json next to the executable, else the built-in
+    /// legacy profile. A rejected file reports the reason, never a dead start.
+    /// </summary>
+    private static (MissionProfile Profile, string? Error) ResolveProfile(AppSettings settings)
+    {
+        var loader = new ProfileLoader();
+
+        // A picked file that vanished degrades to the classic lookup, but says so.
+        if (!string.IsNullOrWhiteSpace(settings.ProfilePath))
+        {
+            if (File.Exists(settings.ProfilePath))
+                return (loader.LoadOrDefault(settings.ProfilePath), loader.LastError);
+
+            return (
+                loader.LoadOrDefault(Path.Combine(AppContext.BaseDirectory, ProfileLoader.FileName)),
+                $"Profile '{settings.ProfilePath}' was not found; using the default.");
+        }
+
+        return (
+            loader.LoadOrDefault(Path.Combine(AppContext.BaseDirectory, ProfileLoader.FileName)),
+            loader.LastError);
     }
 
     // ----- link ------------------------------------------------------------
@@ -506,6 +569,31 @@ public sealed class GcsAppServices : IDisposable
             TeamId = settings.TeamId,
             PayloadCount = Profile.Payloads.Count,
         }, Profile);
+        CsvLogger = logger;
+
+        var ok = true;
+        foreach (var kind in enabled)
+            ok &= logger.Start(kind);
+
+        return ok;
+    }
+
+    private bool RotateLoggerForProfile(MissionProfile profile)
+    {
+        // Same payload count means same file set; the wire columns of a live flight
+        // stay as they were until the operator restarts logging anyway.
+        if (CsvLogger.Options.PayloadCount == profile.Payloads.Count)
+            return true;
+
+        var enabled = CsvLogger.EnabledKinds;
+
+        CsvLogger.Dispose();
+
+        var logger = new TelemetryCsvLogger(new CsvLogOptions
+        {
+            TeamId = Settings.TeamId,
+            PayloadCount = profile.Payloads.Count,
+        }, profile);
         CsvLogger = logger;
 
         var ok = true;
