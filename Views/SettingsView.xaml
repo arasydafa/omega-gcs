@@ -5,8 +5,9 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
              d:DesignHeight="640" d:DesignWidth="960">
-    <!-- Station settings: active mission profile, team identity, the telemetry link
-         (serial / TCP / UDP) and the optional MQTT publishing. DataContext is a
+    <!-- Station settings: team identity, the telemetry link (serial / TCP / UDP) and
+         the optional MQTT publishing. The mission profile has its own picker/editor
+         column next to this one (ProfileManagerView). DataContext is a
          SettingsViewModel; the topic is derived from the team id (or the neutral
          team-less topic), never typed. -->
     <UserControl.Resources>
@@ -14,24 +15,6 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="24" MaxWidth="760">
-
-            <TextBlock Text="Mission profile" Style="{StaticResource Text.Heading}"
-                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
-            <TextBlock Text="{Binding ProfileName}" Style="{StaticResource Text.Default}" />
-            <TextBlock Text="{Binding ProfileError}" TextWrapping="Wrap" Margin="0,4,0,0">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
-                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding ProfileError}" Value="{x:Null}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-
-            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
             <TextBlock Text="Station" Style="{StaticResource Text.Heading}"
                        Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />

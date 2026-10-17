@@ -44,12 +44,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Kept for the window title / validation messages.</summary>
     public AppSettings Current => _services.Settings;
 
-    /// <summary>Active mission profile name (wire format loaded from disk or built in).</summary>
-    public string ProfileName => _services.Profile.Name;
-
-    /// <summary>Profile file problem, if any; the built-in legacy profile is active.</summary>
-    public string? ProfileError => _services.ProfileError;
-
     [ObservableProperty]
     private int? teamId;
 

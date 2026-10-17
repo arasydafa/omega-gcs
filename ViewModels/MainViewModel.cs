@@ -30,6 +30,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         // Seed the chips from the configured station team; 0 = no team configured.
         State = new FlightState(services.Profile) { TeamId = services.Settings.TeamId ?? 0 };
+
+        // A live profile swap re-maps raw software state codes through the new profile.
+        services.ProfileChanged += (_, _) => State.UseProfile(services.Profile);
         Serial = new SerialViewModel(services);
         FlightData = new FlightDataViewModel(services, State);
         Cmd = new CmdViewModel(services, State, dialogs);
@@ -40,6 +43,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Graph = new GraphViewModel(services);
         Camera = new CameraViewModel(services);
         Settings = new SettingsViewModel(services);
+        ProfileManager = new ProfileManagerViewModel(services);
         CsvContainer = new CsvContainerViewModel(services);
         CsvPayload = new CsvPayloadViewModel(services);
         CsvData = new CsvDataViewModel(services);
@@ -75,6 +79,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Config workspace (station identity + broker link).</summary>
     public SettingsViewModel Settings { get; }
+
+    /// <summary>Mission profile picker + editor (Config workspace, left column).</summary>
+    public ProfileManagerViewModel ProfileManager { get; }
 
     /// <summary>CSV Container tab (rows written by the container log switch).</summary>
     public CsvContainerViewModel CsvContainer { get; }

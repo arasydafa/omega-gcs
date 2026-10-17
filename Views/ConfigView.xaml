@@ -7,9 +7,31 @@
              mc:Ignorable="d"
              d:DesignHeight="900" d:DesignWidth="1490">
     <!--
-        Config workspace: everything that describes the station itself - MQTT, serial /
-        TCP / UDP link, mission profile. Legacy "MQTT Setting" tab renamed to its real
-        job: station configuration.
+        Config workspace: two independently scrolling columns separated by a hairline -
+        the mission profile picker/editor on the left, the station settings (team
+        identity, telemetry link, MQTT) on the right. Independent scrolls keep the
+        long settings column from nesting ScrollViewers inside the profile card.
     -->
-    <views:SettingsView DataContext="{Binding Settings}" />
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="600" MinWidth="440" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" MinWidth="420" />
+        </Grid.ColumnDefinitions>
+
+        <ScrollViewer Grid.Column="0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <views:ProfileManagerView DataContext="{Binding ProfileManager}" />
+        </ScrollViewer>
+
+        <Border Grid.Column="1" Width="1" Margin="0,24"
+                Background="{StaticResource Brush.Border}" />
+
+        <ScrollViewer Grid.Column="2"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <views:SettingsView DataContext="{Binding Settings}" />
+        </ScrollViewer>
+    </Grid>
 </UserControl>
