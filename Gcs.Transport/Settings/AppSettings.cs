@@ -31,6 +31,13 @@ public sealed record AppSettings
     public MqttOptions Mqtt { get; init; } = new();
 
     /// <summary>
+    /// Full path of the mission profile the operator picked in the Config workspace.
+    /// Null (the default) means the classic resolution: mission-profile.json next to
+    /// the executable, else the built-in legacy profile.
+    /// </summary>
+    public string? ProfilePath { get; init; }
+
+    /// <summary>
     /// Single source of truth for the team id: forces <see cref="MqttOptions.TeamId"/> to
     /// match <see cref="TeamId"/> so the topic can never drift from the rest of the app.
     /// </summary>
@@ -63,6 +70,7 @@ public sealed record AppSettings
         {
             TeamId = teamId,
             TeamName = TeamName.Trim(),
+            ProfilePath = string.IsNullOrWhiteSpace(ProfilePath) ? null : ProfilePath.Trim(),
             Mqtt = mqtt,
             Serial = serial,
             Link = Link.Normalized(),

@@ -235,4 +235,27 @@ public class SettingsTests : IDisposable
         Assert.Equal("192.168.1.50", loaded.Link.TcpHost);
         Assert.Equal(9000, loaded.Link.TcpPort);
     }
+
+    [Fact]
+    public void The_Picked_Mission_Profile_Path_Round_Trips()
+    {
+        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var original = new AppSettings
+        {
+            ProfilePath = Path.Combine(_dir, "profiles", "omega-3pay.json"),
+        };
+
+        Assert.True(store.Save(original), store.LastError);
+        var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
+
+        Assert.Equal(original.ProfilePath, loaded.ProfilePath);
+    }
+
+    [Fact]
+    public void A_Blank_Profile_Path_Falls_Back_To_The_Default_Resolution()
+    {
+        var settings = new AppSettings { ProfilePath = "   " }.Normalized();
+
+        Assert.Null(settings.ProfilePath);
+    }
 }
