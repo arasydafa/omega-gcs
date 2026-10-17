@@ -84,23 +84,23 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     private readonly PointBuffer _gpsAltitude = new();
     private readonly PointBuffer _containerTemperature = new();
     private readonly PointBuffer _containerVoltage = new();
-    private readonly PointBuffer[] _payloadAltitude;
-    private readonly PointBuffer[] _payloadTemperature;
-    private readonly PointBuffer[] _payloadRotationRate;
+    private PointBuffer[] _payloadAltitude = [];
+    private PointBuffer[] _payloadTemperature = [];
+    private PointBuffer[] _payloadRotationRate = [];
 
     // ----- profile-declared custom fields (one shared CUSTOM FIELDS chart) --
-    private readonly CustomSeriesSpec[] _customSpecs;
-    private readonly PointBuffer[] _customBuffers;
-    private readonly LegendChip[] _customChips;
+    private CustomSeriesSpec[] _customSpecs = [];
+    private PointBuffer[] _customBuffers = [];
+    private LegendChip[] _customChips = [];
 
     // ----- legend chip instances (also referenced by the collections) -----
     private readonly LegendChip _altitudeChip;
     private readonly LegendChip _gpsChip;
     private readonly LegendChip _temperatureChip;
     private readonly LegendChip _voltageChip;
-    private readonly LegendChip[] _payloadAltitudeChips;
-    private readonly LegendChip[] _payloadTemperatureChips;
-    private readonly LegendChip[] _payloadRotationChips;
+    private LegendChip[] _payloadAltitudeChips = [];
+    private LegendChip[] _payloadTemperatureChips = [];
+    private LegendChip[] _payloadRotationChips = [];
 
     public GraphViewModel(GcsAppServices services)
     {
@@ -116,21 +116,6 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         // tooltip/legend text all render in mono safely.
         ConfigureGlobalTypeface();
 
-        int payloadCount = services.Profile.Payloads.Count;
-        _payloadAltitude = new PointBuffer[payloadCount];
-        _payloadTemperature = new PointBuffer[payloadCount];
-        _payloadRotationRate = new PointBuffer[payloadCount];
-        _payloadAltitudeChips = new LegendChip[payloadCount];
-        _payloadTemperatureChips = new LegendChip[payloadCount];
-        _payloadRotationChips = new LegendChip[payloadCount];
-
-        for (int i = 0; i < payloadCount; i++)
-        {
-            _payloadAltitude[i] = new PointBuffer();
-            _payloadTemperature[i] = new PointBuffer();
-            _payloadRotationRate[i] = new PointBuffer();
-        }
-
         // Legend chips: one collection per chart, in series order (container / payloads
         // / GPS). The chip carries the series color, the source icon, the unit and the
         // live value; the full name rides in the tooltip.
@@ -145,13 +130,67 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         _voltageChip = new LegendChip("Voltage", "Volt", "Icon.Box", "#FF9933", "0.00");
         _gpsChip = new LegendChip("GPS Altitude", "m", "Icon.Gps", "#34A853", "000.0");
 
-        AltitudeLegend.Add(_altitudeChip);
-        TemperatureLegend.Add(_temperatureChip);
-        VoltageLegend.Add(_voltageChip);
+        // Series, payload buffers and payload legend chips follow the mission profile
+        // and are rebuilt in place when the operator swaps the profile live.
+        RebuildFromProfile();
+
+        // One axis instance per chart: LiveCharts axes must not be shared between
+        // chart controls. Legacy titles kept verbatim, including the "Celcius" typo.
+        AltitudeXAxes = new[] { MakeXAxis() };
+        AltitudeYAxes = new[] { MakeYAxis("Meters") };
+        TemperatureXAxes = new[] { MakeXAxis() };
+        TemperatureYAxes = new[] { MakeYAxis("°Celcius") };
+        VoltageXAxes = new[] { MakeXAxis() };
+        VoltageYAxes = new[] { MakeYAxis("Volt") };
+        RotationRateXAxes = new[] { MakeXAxis() };
+        RotationRateYAxes = new[] { MakeYAxis("rpm") };
+
+        // Custom fields carry per-field units (shown in the legend chips), so the
+        // shared chart leaves its value axis untitled.
+        CustomXAxes = new[] { MakeXAxis() };
+        CustomYAxes = new[] { MakeYAxis(string.Empty) };
+
+        _services.FrameAccepted += OnFrameAccepted;
+        _services.ProfileChanged += OnProfileChanged;
+    }
+
+    /// <summary>
+    /// Rebuilds every profile-derived part of the chart model - payload buffers,
+    /// series, legend chips and the shared CUSTOM FIELDS chart - from the active
+    /// mission profile. Runs at construction and again after a live profile swap,
+    /// always on the UI thread (the frame apply path hops there too, so arrays never
+    /// change under an in-flight update). The fixed container / voltage / GPS chips
+    /// keep their identity and live values; only the payload-derived parts follow.
+    /// </summary>
+    private void RebuildFromProfile()
+    {
+        int payloadCount = _services.Profile.Payloads.Count;
+
+        _payloadAltitude = new PointBuffer[payloadCount];
+        _payloadTemperature = new PointBuffer[payloadCount];
+        _payloadRotationRate = new PointBuffer[payloadCount];
+        _payloadAltitudeChips = new LegendChip[payloadCount];
+        _payloadTemperatureChips = new LegendChip[payloadCount];
+        _payloadRotationChips = new LegendChip[payloadCount];
 
         for (int i = 0; i < payloadCount; i++)
         {
-            string label = services.Profile.Payloads[i].DisplayLabel(i);
+            _payloadAltitude[i] = new PointBuffer();
+            _payloadTemperature[i] = new PointBuffer();
+            _payloadRotationRate[i] = new PointBuffer();
+        }
+
+        AltitudeLegend.Clear();
+        TemperatureLegend.Clear();
+        RotationRateLegend.Clear();
+        CustomLegend.Clear();
+
+        AltitudeLegend.Add(_altitudeChip);
+        TemperatureLegend.Add(_temperatureChip);
+
+        for (int i = 0; i < payloadCount; i++)
+        {
+            string label = _services.Profile.Payloads[i].DisplayLabel(i);
             string color = PayloadColors[i % PayloadColors.Length];
 
             _payloadAltitudeChips[i] = new LegendChip($"{label} Altitude", "m", "Icon.Dish", color, "000.0");
@@ -175,7 +214,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         {
             altitudeSeries.Add(MakeSeries(
                 _payloadAltitude[i],
-                $"{services.Profile.Payloads[i].DisplayLabel(i)} Altitude",
+                $"{_services.Profile.Payloads[i].DisplayLabel(i)} Altitude",
                 PayloadColor(i)));
         }
 
@@ -192,7 +231,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         {
             temperatureSeries.Add(MakeSeries(
                 _payloadTemperature[i],
-                $"{services.Profile.Payloads[i].DisplayLabel(i)} Temperature",
+                $"{_services.Profile.Payloads[i].DisplayLabel(i)} Temperature",
                 PayloadColor(i)));
         }
 
@@ -212,7 +251,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         {
             rotationSeries.Add(MakeSeries(
                 _payloadRotationRate[i],
-                $"{services.Profile.Payloads[i].DisplayLabel(i)} Rotation Rate",
+                $"{_services.Profile.Payloads[i].DisplayLabel(i)} Rotation Rate",
                 PayloadColor(i)));
         }
 
@@ -224,7 +263,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         // card stays collapsed and the tab renders exactly like the legacy 2x2.
         var customSpecs = new List<CustomSeriesSpec>();
 
-        foreach (FieldBinding binding in services.Profile.CustomContainerFields())
+        foreach (FieldBinding binding in _services.Profile.CustomContainerFields())
         {
             if (MissionProfile.ResolveKind(binding) == FieldKind.Text)
                 continue;
@@ -236,9 +275,9 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         for (int i = 0; i < payloadCount; i++)
         {
-            string payloadLabel = services.Profile.Payloads[i].DisplayLabel(i);
+            string payloadLabel = _services.Profile.Payloads[i].DisplayLabel(i);
 
-            foreach (FieldBinding binding in services.Profile.CustomPayloadFields(i))
+            foreach (FieldBinding binding in _services.Profile.CustomPayloadFields(i))
             {
                 if (MissionProfile.ResolveKind(binding) == FieldKind.Text)
                     continue;
@@ -278,34 +317,25 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         CustomSeries = customSeries.ToArray();
         HasCustomSeries = _customSpecs.Length > 0;
 
-        // One axis instance per chart: LiveCharts axes must not be shared between
-        // chart controls. Legacy titles kept verbatim, including the "Celcius" typo.
-        AltitudeXAxes = new[] { MakeXAxis() };
-        AltitudeYAxes = new[] { MakeYAxis("Meters") };
-        TemperatureXAxes = new[] { MakeXAxis() };
-        TemperatureYAxes = new[] { MakeYAxis("°Celcius") };
-        VoltageXAxes = new[] { MakeXAxis() };
-        VoltageYAxes = new[] { MakeYAxis("Volt") };
-        RotationRateXAxes = new[] { MakeXAxis() };
-        RotationRateYAxes = new[] { MakeYAxis("rpm") };
-
-        // Custom fields carry per-field units (shown in the legend chips), so the
-        // shared chart leaves its value axis untitled.
-        CustomXAxes = new[] { MakeXAxis() };
-        CustomYAxes = new[] { MakeYAxis(string.Empty) };
-
-        _services.FrameAccepted += OnFrameAccepted;
+        // The views bind these arrays directly, so a live swap needs the change
+        // notifications; the legend chips are observable collections and already
+        // reported their Clear/Add burst.
+        OnPropertyChanged(nameof(AltitudeSeries));
+        OnPropertyChanged(nameof(TemperatureSeries));
+        OnPropertyChanged(nameof(RotationRateSeries));
+        OnPropertyChanged(nameof(CustomSeries));
+        OnPropertyChanged(nameof(HasCustomSeries));
     }
 
     // ----- chart model (bound by GraphView) -------------------------------
 
-    public ISeries[] AltitudeSeries { get; }
+    public ISeries[] AltitudeSeries { get; private set; } = [];
 
-    public ISeries[] TemperatureSeries { get; }
+    public ISeries[] TemperatureSeries { get; private set; } = [];
 
-    public ISeries[] VoltageSeries { get; }
+    public ISeries[] VoltageSeries { get; private set; } = [];
 
-    public ISeries[] RotationRateSeries { get; }
+    public ISeries[] RotationRateSeries { get; private set; } = [];
 
     public Axis[] AltitudeXAxes { get; }
 
@@ -324,14 +354,14 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     public Axis[] RotationRateYAxes { get; }
 
     /// <summary>One series per numeric custom field the mission profile declares (chart 5).</summary>
-    public ISeries[] CustomSeries { get; }
+    public ISeries[] CustomSeries { get; private set; } = [];
 
     public Axis[] CustomXAxes { get; }
 
     public Axis[] CustomYAxes { get; }
 
     /// <summary>False hides the CUSTOM FIELDS card, restoring the legacy 2x2 layout.</summary>
-    public bool HasCustomSeries { get; }
+    public bool HasCustomSeries { get; private set; }
 
     // ----- legend chips (one collection per chart, in series order) --------
 
@@ -571,6 +601,18 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         string SeriesName,
         string Unit);
 
+    /// <summary>
+    /// The mission profile was swapped live: the payload-derived series, legend chips
+    /// and CUSTOM FIELDS chart are rebuilt from the new profile. The charts keep their
+    /// container / voltage / GPS history; payload charts start fresh, which is honest —
+    /// the old payload series decoded the previous wire format.
+    /// </summary>
+    private void OnProfileChanged(object? sender, EventArgs e)
+    {
+        if (!_disposed)
+            RebuildFromProfile();
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -578,6 +620,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.ProfileChanged -= OnProfileChanged;
         _clock.Stop();
     }
 }

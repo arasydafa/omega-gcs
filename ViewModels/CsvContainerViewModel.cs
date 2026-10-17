@@ -38,6 +38,7 @@ public sealed partial class CsvContainerViewModel : ObservableObject
         // Seed from the logger's actual state; the switches live in the Operate workspace.
         IsLogging = _services.CsvLogger.IsEnabled(CsvLogKind.Container);
         _services.FrameAccepted += OnFrameAccepted;
+        _services.ProfileChanged += OnProfileChanged;
 
         // There is no logger event to subscribe to, so poll cheaply: the state chip must
         // follow the Flight Data switch even while the downlink is silent.
@@ -50,7 +51,24 @@ public sealed partial class CsvContainerViewModel : ObservableObject
     public ObservableCollection<ContainerLogRow> Rows { get; } = new();
 
     /// <summary>Generated columns for the profile's custom fields (empty for the legacy wire).</summary>
-    public IReadOnlyList<CsvColumnSpec> CustomColumns { get; }
+    public IReadOnlyList<CsvColumnSpec> CustomColumns { get; private set; } = [];
+
+    /// <summary>
+    /// The mission profile was swapped live: the custom columns follow the new profile
+    /// and the grid clears - old rows carried the previous profile's custom cells.
+    /// The log file path is re-published too, since the logger was rotated.
+    /// </summary>
+    private void OnProfileChanged(object? sender, EventArgs e)
+    {
+        CustomColumns = CsvColumnSpec.ForCustomFields(_services.Profile.CustomContainerFields());
+        OnPropertyChanged(nameof(CustomColumns));
+
+        Rows.Clear();
+        RowCount = 0;
+        RowVersion++;
+
+        OnPropertyChanged(nameof(LogFilePath));
+    }
 
     /// <summary>Live state of the container log switch (CsvLogger.IsEnabled).</summary>
     [ObservableProperty]

@@ -46,6 +46,7 @@ public sealed partial class CsvPayloadViewModel : ObservableObject
         }
 
         _services.FrameAccepted += OnFrameAccepted;
+        _services.ProfileChanged += OnProfileChanged;
 
         // There is no logger event to subscribe to, so poll cheaply: the state chips must
         // follow the Operate workspace switches even while the downlink is silent.
@@ -60,6 +61,25 @@ public sealed partial class CsvPayloadViewModel : ObservableObject
 
     /// <summary>One grid (rows, counters, gate) per declared payload, in profile order.</summary>
     public ObservableCollection<PayloadGridViewModel> Payloads { get; }
+
+    /// <summary>
+    /// The mission profile was swapped live: one grid per new payload block. Rows are
+    /// not carried over - they decoded the previous wire format.
+    /// </summary>
+    private void OnProfileChanged(object? sender, EventArgs e)
+    {
+        var grids = new List<PayloadGridViewModel>();
+
+        for (int i = 0; i < _services.Profile.Payloads.Count; i++)
+        {
+            grids.Add(new PayloadGridViewModel(
+                _services, CsvLogKind.Payload(i), _services.Profile.Payloads[i].DisplayLabel(i)));
+        }
+
+        Payloads.Clear();
+        foreach (var grid in grids)
+            Payloads.Add(grid);
+    }
 
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
     {

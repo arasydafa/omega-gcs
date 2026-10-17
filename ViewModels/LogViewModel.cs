@@ -50,6 +50,7 @@ public sealed partial class LogViewModel : ObservableObject
         _services.FrameAccepted += OnFrameAccepted;
         _services.MqttFaulted += OnMqttFaulted;
         _services.MqttChanged += OnMqttChanged;
+        _services.ProfileChanged += OnProfileChanged;
     }
 
     /// <summary>Container switch first, then one switch per declared payload, in profile order.</summary>
@@ -69,6 +70,26 @@ public sealed partial class LogViewModel : ObservableObject
         var item = new LogSwitchViewModel(_services, kind, label, iconKey);
         item.Toggled += (_, value) => Toggle(kind, value);
         Switches.Add(item);
+    }
+
+    /// <summary>
+    /// The mission profile was swapped live: the switch row follows the new payload
+    /// block list. Each new switch seeds itself from the rotated logger, which kept
+    /// the previously enabled streams running.
+    /// </summary>
+    private void OnProfileChanged(object? sender, EventArgs e)
+    {
+        Switches.Clear();
+
+        AddSwitch(CsvLogKind.Container, "Container", "Icon.Box");
+
+        for (int i = 0; i < _services.Profile.Payloads.Count; i++)
+        {
+            AddSwitch(
+                CsvLogKind.Payload(i),
+                _services.Profile.Payloads[i].DisplayLabel(i),
+                "Icon.Dish");
+        }
     }
 
     private void Toggle(CsvLogKind kind, bool enabled)
