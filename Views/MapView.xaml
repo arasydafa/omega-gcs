@@ -85,37 +85,6 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="0,0,24,0" />
         </Style>
-
-        <!-- MAP / 3D mode pill. The active state is a per-button style trigger; the
-             template only changes opacity on hover, so the two never fight over the
-             same property (same rule the top bar switcher follows). -->
-        <Style x:Key="Button.MapMode" TargetType="Button">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Padding" Value="14,6" />
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
-                                CornerRadius="5"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Opacity" Value="0.8" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter Property="Opacity" Value="0.6" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </UserControl.Resources>
 
     <Grid Margin="16">
@@ -127,7 +96,9 @@
         <!-- Legacy MapSatelliteButton / MapDefaultButton / MapTerrainButton (L858-871),
              hidden together with the Layer chip whenever the centre stage is not the 2D
              map - they mean nothing for the trajectory scene or the globe. Above them:
-             the MAP / TRAJ / GLOBE centre-stage switch. -->
+             the MAP / TRAJ / GLOBE centre-stage switch (shared Button.Segment: the same
+             segments as the top bar switcher, each button only declaring which Stage
+             lights it navy). -->
         <StackPanel Grid.Column="0" Margin="0,0,16,0">
             <Border Style="{StaticResource Border.Chip}"
                     Padding="3"
@@ -138,7 +109,7 @@
                             ToolTip="2D map with the flight trail"
                             Command="{Binding SelectMapCommand}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource Button.MapMode}">
+                            <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Stage}" Value="Map">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
@@ -153,7 +124,7 @@
                             ToolTip="3D trajectory: climb, descent and the ground track"
                             Command="{Binding SelectTrajectoryCommand}">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource Button.MapMode}">
+                            <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
@@ -166,9 +137,10 @@
 
                     <Button Content="GLOBE"
                             ToolTip="Live 3D globe with the same trail over world imagery"
-                            Command="{Binding SelectGlobeCommand}">
+                            Command="{Binding SelectGlobeCommand}"
+                            Margin="0">
                         <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource Button.MapMode}">
+                            <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Stage}" Value="Globe">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
@@ -243,7 +215,7 @@
                     ToolTip="Erase the flight path"
                     Command="{Binding ClearTrailCommand}"
                     Content="Clear trail"
-                    Padding="8" Margin="0,10,0,0" Width="104" Height="36" />
+                    Margin="0,10,0,0" Width="104" Height="36" />
         </StackPanel>
 
         <Grid Grid.Column="1">
