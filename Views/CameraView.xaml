@@ -69,7 +69,7 @@
 
                     <ContentControl Grid.Column="0"
                                     Style="{StaticResource Icon.Camera}"
-                                    Width="15" Height="15"
+                                    Width="16" Height="16"
                                     VerticalAlignment="Center"
                                     Foreground="{StaticResource Brush.Navy}" />
 
@@ -194,7 +194,7 @@
                                MaxWidth="248"
                                Margin="0,4,0,0"
                                Foreground="#5F6C86"
-                               FontSize="11" />
+                               FontSize="12" />
                 </StackPanel>
             </Grid>
 
@@ -211,21 +211,21 @@
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Text.Mono}"
-                                   FontSize="11"
+                                   FontSize="12"
                                    Text="{Binding Resolution}" />
                         <TextBlock Style="{StaticResource Text.Mono}"
-                                   FontSize="11"
+                                   FontSize="12"
                                    Foreground="{StaticResource Brush.Muted}"
                                    Text="  ·  " />
                         <TextBlock Style="{StaticResource Text.Mono}"
-                                   FontSize="11"
+                                   FontSize="12"
                                    Foreground="{StaticResource Brush.Muted}"
                                    Text="{Binding FrameCount, StringFormat={}{0} frames}" />
                     </StackPanel>
 
                     <TextBlock Grid.Column="1"
                                Style="{StaticResource Text.Mono}"
-                               FontSize="11"
+                               FontSize="12"
                                Foreground="{StaticResource Brush.Muted}"
                                Text="{Binding ActiveUrl}"
                                ToolTip="{Binding ActiveUrl}"

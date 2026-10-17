@@ -133,10 +133,10 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="BUILT-IN" Style="{StaticResource Text.Mono}" FontSize="10" />
+                                <TextBlock Text="BUILT-IN" Style="{StaticResource Text.Mono}" FontSize="12" />
                             </Border>
                             <Border Style="{StaticResource Border.Chip}" Margin="8,0,0,0">
-                                <TextBlock Style="{StaticResource Text.Mono}" FontSize="11">
+                                <TextBlock Style="{StaticResource Text.Mono}" FontSize="12">
                                     <Run Text="{Binding PayloadCount, Mode=OneWay}" /><Run Text=" payloads" />
                                 </TextBlock>
                             </Border>
@@ -273,7 +273,7 @@
                     CommandParameter="{Binding SelectedItem, ElementName=FieldGrid}" />
         </StackPanel>
 
-        <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,18,0,14" />
+        <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
         <StackPanel Orientation="Horizontal">
             <Button Content="Validate" Style="{StaticResource Button.Toolbar}"

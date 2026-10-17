@@ -52,7 +52,7 @@
                                    Foreground="{StaticResource Brush.Muted}" />
                         <TextBlock Text="{Binding State.MissionTime}"
                                    Style="{StaticResource Text.MonoValue}"
-                                   FontSize="22" />
+                                   FontSize="24" />
                     </StackPanel>
                 </Grid>
 
@@ -78,7 +78,7 @@
                              wire token rides in the tooltip. -->
                         <TextBlock Text="{Binding State.SoftwareStateLabel}"
                                    ToolTip="{Binding State.SoftwareState}"
-                                   FontSize="22">
+                                   FontSize="24">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
                                     <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
@@ -103,7 +103,6 @@
 
                 <!-- MODE -->
                 <TextBlock Text="MODE" Style="{StaticResource Text.Label}"
-                           HorizontalAlignment="Center"
                            Foreground="{StaticResource Brush.Navy}"
                            Margin="0,10,0,6" />
 
@@ -114,7 +113,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Flight" Style="{StaticResource Text.Label}"
                                VerticalAlignment="Center" FontSize="16" />
-                    <Border Grid.Column="1" CornerRadius="6" Padding="16,5" MinWidth="86">
+                    <Border Grid.Column="1" CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
@@ -148,7 +147,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Simulation" Style="{StaticResource Text.Label}"
                                VerticalAlignment="Center" FontSize="16" />
-                    <Border Grid.Column="1" CornerRadius="6" Padding="16,5" MinWidth="86">
+                    <Border Grid.Column="1" CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
@@ -196,7 +195,7 @@
                         <Border Grid.Column="1" Style="{StaticResource Border.Chip}" Margin="8,0,0,0">
                             <TextBlock Text="{Binding Simulation.CsvPath}"
                                        Style="{StaticResource Text.Mono}"
-                                       FontSize="11"
+                                       FontSize="12"
                                        TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding Simulation.CsvPath}" />
                         </Border>
@@ -332,9 +331,7 @@
                 <StackPanel Margin="20,6,20,20">
                     <TextBlock Text="SERIAL PORT" Style="{StaticResource Text.Label}"
                                Foreground="{StaticResource Brush.Navy}"
-                               HorizontalAlignment="Center" />
-                    <TextBlock Text="SETTING" Style="{StaticResource Text.Muted}"
-                               HorizontalAlignment="Center" Margin="0,2,0,12" />
+                               Margin="0,0,0,8" />
 
                     <TextBlock Text="COM Port" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
                     <ComboBox ItemsSource="{Binding Serial.Ports}"

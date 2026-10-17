@@ -73,7 +73,7 @@
 
                             <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2">
                                 <TextBlock Text="Max. Altitude" Style="{StaticResource Text.Label}" Foreground="{StaticResource Brush.Muted}" />
-                                <TextBlock Text="{Binding FlightData.AltitudeMaxValue}" Style="{StaticResource Text.MonoValue}" FontSize="22" Margin="12,0,0,0" />
+                                <TextBlock Text="{Binding FlightData.AltitudeMaxValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" Margin="12,0,0,0" />
                                 <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="6,0,0,4" />
                             </StackPanel>
 
@@ -93,8 +93,8 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Altitude" Style="{StaticResource Text.Label}" Foreground="{StaticResource Brush.Muted}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.AltitudeValue}" Style="{StaticResource Text.MonoValue}" FontSize="36" />
-                                        <TextBlock Text="m" Style="{StaticResource Text.Muted}" FontSize="15" VerticalAlignment="Bottom" Margin="8,0,0,7" />
+                                        <TextBlock Text="{Binding FlightData.AltitudeValue}" Style="{StaticResource Text.MonoValue}" FontSize="{StaticResource Size.Display}" />
+                                        <TextBlock Text="m" Style="{StaticResource Text.Muted}" FontSize="16" VerticalAlignment="Bottom" Margin="8,0,0,7" />
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>
@@ -112,16 +112,16 @@
                         <Border Grid.Column="0"
                                 Style="{StaticResource Border.Card}"
                                 Margin="0,0,4,0"
-                                Padding="12">
+                                Padding="14">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Bolt}"
                                                  Width="34" Height="34"
                                                  Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                    <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.VoltageValue}" Style="{StaticResource Text.MonoValue}" FontSize="22" />
-                                        <TextBlock Text="V" Style="{StaticResource Text.Muted}" FontSize="11" VerticalAlignment="Bottom" Margin="4,0,0,3" />
+                                        <TextBlock Text="{Binding FlightData.VoltageValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" />
+                                        <TextBlock Text="V" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
@@ -130,16 +130,16 @@
                         <Border Grid.Column="1"
                                 Style="{StaticResource Border.Card}"
                                 Margin="4,0,4,0"
-                                Padding="12">
+                                Padding="14">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Thermometer}"
                                                  Width="34" Height="34"
                                                  Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                    <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.TemperatureValue}" Style="{StaticResource Text.MonoValue}" FontSize="22" />
-                                        <TextBlock Text="°C" Style="{StaticResource Text.Muted}" FontSize="11" VerticalAlignment="Bottom" Margin="4,0,0,3" />
+                                        <TextBlock Text="{Binding FlightData.TemperatureValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" />
+                                        <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
@@ -148,14 +148,14 @@
                         <Border Grid.Column="2"
                                 Style="{StaticResource Border.Card}"
                                 Margin="4,0,0,0"
-                                Padding="12">
+                                Padding="14">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Box}"
                                                  Width="34" Height="34"
                                                  Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" FontSize="11" />
-                                    <TextBlock Text="{Binding FlightData.ContainerPacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="22" />
+                                    <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" />
+                                    <TextBlock Text="{Binding FlightData.ContainerPacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="24" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -185,15 +185,15 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0">
-                                    <TextBlock Text="Latitude" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                    <TextBlock Text="Latitude" Style="{StaticResource Text.Muted}" />
                                     <TextBlock Text="{Binding FlightData.GpsLatitude}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Margin="0,4,0,0">
-                                    <TextBlock Text="Longitude" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                    <TextBlock Text="Longitude" Style="{StaticResource Text.Muted}" />
                                     <TextBlock Text="{Binding FlightData.GpsLongitude}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
                                 </StackPanel>
                                 <StackPanel Grid.Row="2" Margin="0,4,0,0">
-                                    <TextBlock Text="Time" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                    <TextBlock Text="Time" Style="{StaticResource Text.Muted}" />
                                     <TextBlock Text="{Binding FlightData.GpsTime}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
                                 </StackPanel>
                             </Grid>
@@ -206,14 +206,14 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0">
-                                    <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                    <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding FlightData.GpsAltitude}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
                                         <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,4" />
                                     </StackPanel>
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Margin="0,4,0,0">
-                                    <TextBlock Text="Sats" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                    <TextBlock Text="Sats" Style="{StaticResource Text.Muted}" />
                                     <TextBlock Text="{Binding FlightData.GpsSatellites}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
                                 </StackPanel>
                             </Grid>
@@ -222,7 +222,7 @@
 
                     <!-- Log switches + MQTT: the container switch is always here, the
                          payload switches are generated from the mission profile. -->
-                    <Border Grid.Row="3" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="10">
+                    <Border Grid.Row="3" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="14">
                         <DockPanel>
 
                             <!-- MQTT (always at the right edge) -->
@@ -254,7 +254,7 @@
                                            MaxWidth="120"
                                            HorizontalAlignment="Center"
                                            Margin="0,4,0,0"
-                                           FontSize="11" />
+                                           FontSize="12" />
                             </StackPanel>
 
                             <!-- CSV switches: container first, then one per declared
@@ -294,7 +294,7 @@
                                                        Style="{StaticResource Text.Muted}"
                                                        HorizontalAlignment="Center"
                                                        Margin="0,4,0,0"
-                                                       FontSize="11" />
+                                                       FontSize="12" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -319,7 +319,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="12">
+                                <Border Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="14">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -331,56 +331,40 @@
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                             <ContentControl Style="{StaticResource Icon.Dish}" Width="58" Height="58" />
                                             <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Label}"
-                                                       HorizontalAlignment="Center" Margin="0,4,0,0" FontSize="11" />
+                                                       HorizontalAlignment="Center" Margin="0,4,0,0" />
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-                                            <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                            <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" />
                                             <TextBlock Text="{Binding PacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
                                             <!-- Release chip: only the first two payloads
                                                  have an R/N flag on the canonical wire;
                                                  beyond that the chip stays hidden. -->
-                                            <Border CornerRadius="6" Padding="0,3" HorizontalAlignment="Left" MinWidth="42" Margin="0,6,0,0"
+                                            <Border Style="{StaticResource Border.ReleaseChip}"
+                                                    HorizontalAlignment="Left" Margin="0,6,0,0"
                                                     ToolTip="R = released, N = not released">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsReleased}" Value="True">
-                                                                <Setter Property="Background" Value="{StaticResource Brush.Success}" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding HasReleaseFlag}" Value="False">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
                                                 <TextBlock Text="{Binding Released}"
-                                                           Foreground="{StaticResource Brush.White}"
-                                                           FontWeight="Bold"
-                                                           FontSize="15"
-                                                           HorizontalAlignment="Center" />
+                                                           Style="{StaticResource Text.ReleaseChip}" />
                                             </Border>
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0">
-                                            <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                            <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" />
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Altitude}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
+                                                <TextBlock Text="{Binding Altitude}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
                                                 <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
-                                            <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" FontSize="11" />
+                                            <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" />
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Temperature}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
+                                                <TextBlock Text="{Binding Temperature}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
                                                 <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0">
-                                            <TextBlock Text="Rotation" Style="{StaticResource Text.Muted}" FontSize="11" />
+                                            <TextBlock Text="Rotation" Style="{StaticResource Text.Muted}" />
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding RotationRate}" Style="{StaticResource Text.MonoValue}" FontSize="17" />
+                                                <TextBlock Text="{Binding RotationRate}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
                                                 <TextBlock Text="rpm" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
                                         </StackPanel>
@@ -451,7 +435,7 @@
                         <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Button.Toolbar}"
                                 Command="{Binding Cmd.ClearCommand}" VerticalAlignment="Center" />
                         <ContentControl DockPanel.Dock="Left" Style="{StaticResource Icon.Terminal}"
-                                         Width="36" Height="36" Foreground="{StaticResource Brush.Navy}"
+                                         Width="24" Height="24" Foreground="{StaticResource Brush.Navy}"
                                          VerticalAlignment="Center" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                             <TextBlock Text="Command" Style="{StaticResource Text.Heading}" Foreground="{StaticResource Brush.Navy}" />
@@ -504,7 +488,7 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                        <ContentControl Style="{StaticResource Icon.Code}" Width="32" Height="32"
+                        <ContentControl Style="{StaticResource Icon.Code}" Width="24" Height="24"
                                          Foreground="{StaticResource Brush.Navy}" DockPanel.Dock="Left" />
                         <TextBlock Text="Serial Control" Style="{StaticResource Text.Heading}"
                                    Foreground="{StaticResource Brush.Navy}"
@@ -520,7 +504,7 @@
                              Text="{Binding Cmd.SerialConsoleText, Mode=OneWay}"
                              FontSize="12" />
 
-                    <Border Grid.Row="2" Margin="0,8,0,0" CornerRadius="6" Padding="8,5">
+                    <Border Grid.Row="2" Margin="0,8,0,0" CornerRadius="{StaticResource Radius.Sm}" Padding="8,5">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{StaticResource Brush.Danger}" />

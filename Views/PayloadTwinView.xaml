@@ -69,7 +69,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Style="{StaticResource Border.Card}" Padding="12">
+    <Border Style="{StaticResource Border.Card}" Padding="14">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -90,7 +90,6 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock Style="{StaticResource Text.Muted}"
-                           FontSize="11"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center">
                     <Run Text="{Binding Modules.Count, Mode=OneWay}" />
@@ -107,7 +106,7 @@
 
                 <Border Grid.Column="0"
                         Height="150"
-                        CornerRadius="10"
+                        CornerRadius="{StaticResource Radius.Sm}"
                         Background="{StaticResource Brush.Surface}"
                         BorderBrush="{StaticResource Brush.Border}"
                         BorderThickness="1"
@@ -157,49 +156,30 @@
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Label}"
-                                                       Style="{StaticResource Text.Label}"
-                                                       FontSize="12" />
-                                            <TextBlock Style="{StaticResource Text.MonoValue}"
-                                                       FontSize="11"
+                                                       Style="{StaticResource Text.Label}" />
+                                            <TextBlock Style="{StaticResource Text.Mono}"
                                                        Margin="0,2,0,0">
                                                 <Run Text="{Binding Temperature, Mode=OneWay}" />
                                                 <Run Text="°C" Foreground="{StaticResource Brush.Muted}" />
                                                 <Run Text="  " />
                                                 <Run Text="{Binding RotationRate, Mode=OneWay}" />
                                                 <Run Text="°/s" Foreground="{StaticResource Brush.Muted}" />
-                                                <Run Text="  " />
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource Text.Mono}"
+                                                       Margin="0,1,0,0">
                                                 <Run Text="{Binding Packets, Mode=OneWay}" />
                                                 <Run Text="pk" Foreground="{StaticResource Brush.Muted}" />
                                             </TextBlock>
                                         </StackPanel>
 
                                         <Border Grid.Column="2"
+                                                Style="{StaticResource Border.ReleaseChip}"
                                                 VerticalAlignment="Center"
-                                                CornerRadius="6"
-                                                Padding="0,3"
-                                                MinWidth="26"
                                                 HorizontalAlignment="Right"
                                                 Margin="6,0,0,0"
                                                 ToolTip="R = released, N = not released">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsReleased}" Value="True">
-                                                            <Setter Property="Background" Value="{StaticResource Brush.Success}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding HasReleaseFlag}" Value="False">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
                                             <TextBlock Text="{Binding Released}"
-                                                       Foreground="{StaticResource Brush.White}"
-                                                       FontWeight="Bold"
-                                                       FontSize="11"
-                                                       HorizontalAlignment="Center" />
+                                                       Style="{StaticResource Text.ReleaseChip}" />
                                         </Border>
                                     </Grid>
                                 </Button>

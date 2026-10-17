@@ -17,7 +17,7 @@
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                 <!-- Omega glyph badge: text + glyph identity, no external logo assets. -->
                 <Border Background="{StaticResource Brush.Navy}"
-                        CornerRadius="10"
+                        CornerRadius="{StaticResource Radius.Md}"
                         Width="72" Height="72"
                         VerticalAlignment="Center">
                     <TextBlock Text="&#x3A9;"
@@ -73,7 +73,7 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center">
                 <Border Background="{StaticResource Brush.Surface2}"
-                        CornerRadius="10"
+                        CornerRadius="{StaticResource Radius.Md}"
                         Padding="3">
                     <StackPanel Orientation="Horizontal">
 
