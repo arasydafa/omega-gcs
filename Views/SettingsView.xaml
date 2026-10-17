@@ -154,8 +154,8 @@
             </TextBlock>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,20,0,0">
-                <Button Content="Save" Style="{StaticResource Button.Primary}"
-                        Command="{Binding SaveCommand}" MinWidth="120" />
+                <Button Content="Save" Style="{StaticResource Button.Cta}"
+                        Command="{Binding SaveCommand}" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
