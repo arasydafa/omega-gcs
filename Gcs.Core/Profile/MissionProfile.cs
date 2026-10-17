@@ -20,6 +20,14 @@ public sealed record MissionProfile
 
     public WireProfile Wire { get; init; } = new();
 
+    /// <summary>
+    /// Optional 3D model of the container shell shown on the payload twin (.glb, .gltf,
+    /// .obj or .stl). Relative paths resolve against the profile file's folder, then the
+    /// executable folder; a missing or unreadable file falls back to the built-in
+    /// procedural shell - the twin never depends on an asset to render.
+    /// </summary>
+    public string? ContainerModel { get; init; }
+
     /// <summary>Canonical container fields bound to frame positions (index order).</summary>
     public IReadOnlyList<FieldBinding> Container { get; init; } = Array.Empty<FieldBinding>();
 
@@ -515,6 +523,12 @@ public sealed record PayloadBinding
     /// <summary>Optional display name shown in the UI (e.g. "Releasable Payload");
     /// empty falls back to "Payload {n}".</summary>
     public string Label { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Optional 3D model of this payload's pod on the twin (.glb, .gltf, .obj or .stl);
+    /// resolved and falling back exactly like <see cref="MissionProfile.ContainerModel"/>.
+    /// </summary>
+    public string? Model { get; init; }
 
     public IReadOnlyList<FieldBinding> Fields { get; init; } = Array.Empty<FieldBinding>();
 

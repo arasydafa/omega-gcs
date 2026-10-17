@@ -318,4 +318,49 @@ public class MissionProfileTests : IDisposable
         Assert.Contains("delimiter", loader.LastError, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(LegacyMissionProfile.Create().Name, profile.Name);
     }
+
+    // ----- 3D model slots ---------------------------------------------------
+
+    [Fact]
+    public void The_3D_Model_Slots_Round_Trip()
+    {
+        string json = """
+            {
+              "name": "Twin models",
+              "wire": { "header": "#", "footer": "~", "delimiter": ",", "requireFieldCount": 12 },
+              "containerModel": "models/shell.glb",
+              "container": [ { "field": "altitude", "index": 0, "scale": 0.1 } ],
+              "payloads": [
+                { "name": "sp1", "model": "models/sp1.obj", "fields": [ { "field": "altitude", "index": 1 } ] },
+                { "name": "sp2", "fields": [ { "field": "altitude", "index": 6 } ] }
+              ]
+            }
+            """;
+
+        var profile = new ProfileLoader().FromJson(json);
+
+        Assert.NotNull(profile);
+        Assert.Equal("models/shell.glb", profile!.ContainerModel);
+        Assert.Equal("models/sp1.obj", profile.Payloads[0].Model);
+        Assert.Null(profile.Payloads[1].Model);
+
+        var reparsed = new ProfileLoader().FromJson(new ProfileLoader().ToJson(profile));
+        Assert.Equal("models/shell.glb", reparsed!.ContainerModel);
+        Assert.Equal("models/sp1.obj", reparsed.Payloads[0].Model);
+    }
+
+    [Fact]
+    public void Model_Slots_Are_Opt_In_And_Never_Break_Validation()
+    {
+        var profile = LegacyMissionProfile.Create();
+
+        Assert.Null(profile.ContainerModel);
+        Assert.All(profile.Payloads, p => Assert.Null(p.Model));
+        Assert.Empty(profile.Validate());
+
+        // A declared path that points nowhere is not a schema error: the twin falls
+        // back to its procedural meshes, and the profile stays usable on any machine.
+        var withDanglingPath = profile with { ContainerModel = "models/gone.glb" };
+        Assert.Empty(withDanglingPath.Validate());
+    }
 }
