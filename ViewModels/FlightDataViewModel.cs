@@ -29,6 +29,7 @@ public sealed partial class FlightDataViewModel : ObservableObject
         _services = services;
         State = state;
         _services.FrameAccepted += OnFrameAccepted;
+        _services.ProfileChanged += OnProfileChanged;
 
         Payloads = BuildPayloadCards(services);
     }
@@ -99,6 +100,20 @@ public sealed partial class FlightDataViewModel : ObservableObject
         }
 
         return cards;
+    }
+
+    /// <summary>
+    /// The operator swapped the mission profile live: the card row follows the new
+    /// payload block list (count, labels, release-chip availability) in place — cards
+    /// keep showing their last values until fresh frames overwrite them.
+    /// </summary>
+    private void OnProfileChanged(object? sender, EventArgs e)
+    {
+        var cards = BuildPayloadCards(_services);
+
+        Payloads.Clear();
+        foreach (var card in cards)
+            Payloads.Add(card);
     }
 
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)

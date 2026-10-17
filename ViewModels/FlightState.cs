@@ -17,13 +17,16 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// </summary>
 public sealed partial class FlightState : ObservableObject
 {
-    private readonly MissionProfile _profile;
+    private MissionProfile _profile;
 
     public FlightState(MissionProfile profile)
     {
         _profile = profile;
         ApplySoftwareState("BOOT");
     }
+
+    /// <summary>Swaps the profile that maps raw software state codes to labels.</summary>
+    public void UseProfile(MissionProfile profile) => _profile = profile;
 
     [ObservableProperty]
     private int teamId = 2722;

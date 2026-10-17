@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -50,7 +51,13 @@ public sealed class PayloadTwinHost : IDisposable
     private readonly ModelVisual3D _tilt = new();
     private readonly QuaternionRotation3D _tiltRotation = new(new Quaternion(1, 0, 0, 0));
 
-    private readonly ModuleRig[] _rigs;
+    private ModuleRig[] _rigs = Array.Empty<ModuleRig>();
+
+    /// <summary>Modules the host currently listens to (rebuilt with the pod rigs).</summary>
+    private readonly List<PayloadTwinModuleViewModel> _subscribed = new();
+
+    /// <summary>Coalesces the Clear/Add burst of a live profile swap into one rebuild.</summary>
+    private bool _rebuildQueued;
 
     /// <summary>GPS-track fallback state for profiles that bind no attitude fields.</summary>
     private bool _hadFix;
@@ -106,11 +113,92 @@ public sealed class PayloadTwinHost : IDisposable
         };
         _animation.Tick += OnAnimationTick;
 
-        for (int i = 0; i < viewModel.Modules.Count && i < _rigs.Length; i++)
-            viewModel.Modules[i].PropertyChanged += OnModulePropertyChanged;
+        SubscribeModules();
+
+        // A live profile swap rebuilds the module list; the pod ring follows it.
+        viewModel.Modules.CollectionChanged += OnModulesChanged;
 
         _map.ContainerFixChanged += OnContainerFixChanged;
         ApplyAttitude();
+    }
+
+    // ----- live profile swap (module count changes) -------------------------
+
+    /// <summary>
+    /// The mission profile was swapped live: the module list was rebuilt, so the pod
+    /// ring is torn down and re-placed for the new payload block count. Coalesced —
+    /// a Clear/Add burst schedules exactly one rebuild.
+    /// </summary>
+    private void OnModulesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_disposed || _rebuildQueued)
+            return;
+
+        _rebuildQueued = true;
+        _ = _viewport.Dispatcher.InvokeAsync(() =>
+        {
+            _rebuildQueued = false;
+            RebuildRigs();
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>Removes the old pods and builds one pod per current module.</summary>
+    private void RebuildRigs()
+    {
+        if (_disposed)
+            return;
+
+        UnsubscribeModules();
+
+        foreach (ModuleRig old in _rigs)
+            _tilt.Children.Remove(old.Visual);
+
+        IReadOnlyList<PayloadTwinLayout.ModulePlacement> placements =
+            PayloadTwinLayout.Place(_viewModel.Modules.Count);
+        _rigs = new ModuleRig[placements.Count];
+
+        for (int i = 0; i < placements.Count; i++)
+        {
+            ModuleRig rig = BuildPod(placements[i]);
+            _rigs[i] = rig;
+            _tilt.Children.Add(rig.Visual);
+        }
+
+        SubscribeModules();
+        EnsureStoppedOrAnimating();
+        ApplyAttitude();
+    }
+
+    /// <summary>Starts listening to every current module (used at build and rebuild).</summary>
+    private void SubscribeModules()
+    {
+        foreach (PayloadTwinModuleViewModel module in _viewModel.Modules)
+        {
+            module.PropertyChanged += OnModulePropertyChanged;
+            _subscribed.Add(module);
+        }
+    }
+
+    /// <summary>Stops listening to the modules of the previous pod ring.</summary>
+    private void UnsubscribeModules()
+    {
+        foreach (PayloadTwinModuleViewModel module in _subscribed)
+            module.PropertyChanged -= OnModulePropertyChanged;
+
+        _subscribed.Clear();
+    }
+
+    /// <summary>Restarts the pod animation only while a pod is actually moving.</summary>
+    private void EnsureStoppedOrAnimating()
+    {
+        foreach (ModuleRig rig in _rigs)
+        {
+            if (rig.Released && (rig.SpinRate > 0.0 || Math.Abs(rig.DriftProgress - 1.0) > 1e-3))
+            {
+                EnsureAnimating();
+                return;
+            }
+        }
     }
 
     // ----- input from the view (UI thread) ---------------------------------
@@ -486,9 +574,8 @@ public sealed class PayloadTwinHost : IDisposable
         _animation.Stop();
         _animation.Tick -= OnAnimationTick;
         _map.ContainerFixChanged -= OnContainerFixChanged;
-
-        for (int i = 0; i < _viewModel.Modules.Count && i < _rigs.Length; i++)
-            _viewModel.Modules[i].PropertyChanged -= OnModulePropertyChanged;
+        _viewModel.Modules.CollectionChanged -= OnModulesChanged;
+        UnsubscribeModules();
 
         GC.SuppressFinalize(this);
     }

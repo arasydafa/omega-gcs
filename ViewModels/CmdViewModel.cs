@@ -47,13 +47,8 @@ public sealed partial class CmdViewModel : ObservableObject
 
         // Palette: one chip per profile command (legacy set + any mission-defined one).
         // The chip only drafts the typed line; sending always stays a manual step.
-        foreach (CommandDefinition command in _services.Profile.Commands)
-        {
-            Palette.Add(new CommandChip(
-                command,
-                string.IsNullOrWhiteSpace(command.Label) ? command.Id : command.Label,
-                command.Template));
-        }
+        RebuildPalette();
+        _services.ProfileChanged += (_, _) => RebuildPalette();
 
         _services.ConsoleLine += OnConsoleLine;
         _services.SerialConsoleLine += OnSerialConsoleLine;
@@ -63,6 +58,20 @@ public sealed partial class CmdViewModel : ObservableObject
 
     /// <summary>Quick-send palette: every command the mission profile declares.</summary>
     public ObservableCollection<CommandChip> Palette { get; } = new();
+
+    /// <summary>Rebuilds the palette from the active profile (startup and live swap).</summary>
+    private void RebuildPalette()
+    {
+        Palette.Clear();
+
+        foreach (CommandDefinition command in _services.Profile.Commands)
+        {
+            Palette.Add(new CommandChip(
+                command,
+                string.IsNullOrWhiteSpace(command.Label) ? command.Id : command.Label,
+                command.Template));
+        }
+    }
 
     /// <summary>CMD output box (echoes, notices).</summary>
     [ObservableProperty]

@@ -39,6 +39,7 @@ public sealed partial class PayloadTwinViewModel : ObservableObject, IDisposable
         // Serial reader and replay timer raise this on background threads; Apply hops
         // onto the dispatcher, the same contract the other Operate cards keep.
         _services.FrameAccepted += OnFrameAccepted;
+        _services.ProfileChanged += OnProfileChanged;
     }
 
     /// <summary>The trajectory scene's view model - the twin mirrors its live attitude.</summary>
@@ -130,11 +131,29 @@ public sealed partial class PayloadTwinViewModel : ObservableObject, IDisposable
         return modules;
     }
 
+    // ----- live profile swap ------------------------------------------------
+
+    /// <summary>
+    /// The mission profile was swapped live: the module list (one per payload block)
+    /// is rebuilt, and the twin card's host rebuilds its pod ring to match. Selection
+    /// resets - the highlighted module belonged to the previous topology.
+    /// </summary>
+    private void OnProfileChanged(object? sender, EventArgs e)
+    {
+        var modules = BuildModules(_services);
+
+        SelectedIndex = -1;
+        Modules.Clear();
+        foreach (var module in modules)
+            Modules.Add(module);
+    }
+
     public void Dispose()
     {
         _clock.Stop();
         _clock.Tick -= OnClockTick;
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.ProfileChanged -= OnProfileChanged;
         GC.SuppressFinalize(this);
     }
 }
