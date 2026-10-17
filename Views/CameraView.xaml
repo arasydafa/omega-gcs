@@ -14,7 +14,8 @@
     -->
     <UserControl.Resources>
 
-        <!-- Flat close button: no chrome, hover only softens the glyph. -->
+        <!-- Flat close button: no chrome, hover only softens the glyph. Radius
+             follows the theme's Radius.Sm token like every other control. -->
         <Style x:Key="Button.Close" TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
             <Setter Property="Cursor" Value="Hand" />
@@ -26,7 +27,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border Background="{TemplateBinding Background}"
-                                CornerRadius="4"
+                                CornerRadius="{StaticResource Radius.Sm}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
@@ -138,7 +139,9 @@
                             ToolTip="Hide the panel (the stream keeps running)"
                             VerticalAlignment="Center"
                             Margin="6,0,0,0">
-                        <TextBlock Text="✕" FontSize="12" FontWeight="SemiBold" />
+                        <ContentControl Style="{StaticResource Icon.Close}"
+                                        Width="14" Height="14"
+                                        VerticalAlignment="Center" />
                     </Button>
                 </Grid>
             </Border>
