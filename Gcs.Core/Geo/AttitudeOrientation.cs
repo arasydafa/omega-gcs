@@ -57,6 +57,16 @@ public static class AttitudeOrientation
     public static Quat Quaternion(double headingDeg, double pitchDeg, double rollDeg)
         => FromFrame(Axes(headingDeg, pitchDeg, rollDeg));
 
+    /// <summary>Hamilton product a ⊗ b: rotate by b first, then by a.</summary>
+    public static Quat Multiply(Quat a, Quat b) => new(
+        a.W * b.X + a.X * b.W + a.Y * b.Z - a.Z * b.Y,
+        a.W * b.Y - a.X * b.Z + a.Y * b.W + a.Z * b.X,
+        a.W * b.Z + a.X * b.Y - a.Y * b.X + a.Z * b.W,
+        a.W * b.W - a.X * b.X - a.Y * b.Y - a.Z * b.Z);
+
+    /// <summary>Inverse of a unit quaternion (its conjugate): undo a rotation.</summary>
+    public static Quat Conjugate(Quat q) => new(-q.X, -q.Y, -q.Z, q.W);
+
     /// <summary>
     /// Heading and climb angle of a velocity vector given in scene coordinates
     /// (east, up, north): what the GPS track alone proves about attitude. A zero vector

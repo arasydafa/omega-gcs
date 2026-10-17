@@ -183,6 +183,36 @@ public sealed class AttitudeTests
         Assert.Null(empty.Roll);
     }
 
+    [Fact]
+    public void Multiplying_With_The_Conjugate_Rotates_By_The_Identity()
+    {
+        var q = AttitudeOrientation.Quaternion(47.0, 21.0, -13.0);
+
+        var identity = AttitudeOrientation.Multiply(q, AttitudeOrientation.Conjugate(q));
+
+        var (x, y, z) = Rotate(identity, 1.0, 2.0, 3.0);
+        Assert.Equal(1.0, x, 9);
+        Assert.Equal(2.0, y, 9);
+        Assert.Equal(3.0, z, 9);
+    }
+
+    [Fact]
+    public void Multiply_Composes_Rotations_In_Application_Order()
+    {
+        // a * b means "rotate by b first, then by a" - the relative pod attitude is
+        // composed exactly this way (container frame, then mounting, then payload).
+        var first = AttitudeOrientation.Quaternion(30.0, 0.0, 0.0);
+        var second = AttitudeOrientation.Quaternion(0.0, 20.0, 0.0);
+
+        var (ix, iy, iz) = Rotate(first, 0.0, 0.0, 1.0);
+        var (sx, sy, sz) = Rotate(second, ix, iy, iz);
+        var (cx, cy, cz) = Rotate(AttitudeOrientation.Multiply(second, first), 0.0, 0.0, 1.0);
+
+        Assert.Equal(sx, cx, 9);
+        Assert.Equal(sy, cy, 9);
+        Assert.Equal(sz, cz, 9);
+    }
+
     // ----- helpers ----------------------------------------------------------
 
     /// <summary>v' = q·v·q* for a unit quaternion.</summary>
