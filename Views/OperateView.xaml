@@ -229,13 +229,12 @@
                             <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
                                 <Button Command="{Binding Logs.ToggleMqttCommand}"
                                         Style="{StaticResource Button.Secondary}"
-                                        ToolTip="MQTT publishing (needs every CSV switch)"
-                                        Padding="8">
-                                    <StackPanel>
-                                        <ContentControl Style="{StaticResource Icon.Broadcast}" Width="36" Height="36" />
-                                        <TextBlock HorizontalAlignment="Center" Margin="0,4,0,0">
+                                        ToolTip="MQTT publishing (needs every CSV switch)">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Style="{StaticResource Icon.Broadcast}" Width="20" Height="20" />
+                                        <TextBlock VerticalAlignment="Center" Margin="8,0,0,0">
                                             <TextBlock.Style>
-                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
                                                     <Setter Property="Text" Value="MQTT OFF" />
                                                     <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
                                                     <Style.Triggers>
@@ -427,8 +426,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Style="{StaticResource Button.Secondary}"
-                                FontSize="11" Padding="9,2" Margin="0,0,5,5"
+                        <Button Style="{StaticResource Button.Chip}"
                                 Content="{Binding Label}"
                                 ToolTip="{Binding Hint}"
                                 Command="{Binding DataContext.Cmd.UseCommandCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -450,8 +448,8 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                        <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Button.Secondary}"
-                                Command="{Binding Cmd.ClearCommand}" Padding="12,4" VerticalAlignment="Center" />
+                        <Button DockPanel.Dock="Right" Content="Clear" Style="{StaticResource Button.Toolbar}"
+                                Command="{Binding Cmd.ClearCommand}" VerticalAlignment="Center" />
                         <ContentControl DockPanel.Dock="Left" Style="{StaticResource Icon.Terminal}"
                                          Width="36" Height="36" Foreground="{StaticResource Brush.Navy}"
                                          VerticalAlignment="Center" />
@@ -487,8 +485,8 @@
                                 <KeyBinding Key="Return" Command="{Binding Cmd.SubmitCommand}" />
                             </TextBox.InputBindings>
                         </TextBox>
-                        <Button Grid.Column="1" Content="Send" Style="{StaticResource Button.Primary}"
-                                Command="{Binding Cmd.SubmitCommand}" Margin="8,0,0,0" Padding="14,6" />
+                        <Button Grid.Column="1" Content="Send" Style="{StaticResource Button.Cta}"
+                                Command="{Binding Cmd.SubmitCommand}" Margin="8,0,0,0" />
                     </Grid>
                 </Grid>
             </Border>
