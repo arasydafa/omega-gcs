@@ -188,11 +188,10 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Button Grid.Column="0"
-                                Style="{StaticResource Button.Secondary}"
+                                Style="{StaticResource Button.IconSecondary}"
                                 Command="{Binding Simulation.ImportCommand}"
-                                ToolTip="Import CSV File"
-                                Padding="8">
-                            <ContentControl Style="{StaticResource Icon.FileImport}" Width="26" Height="26" />
+                                ToolTip="Import CSV File">
+                            <ContentControl Style="{StaticResource Icon.FileImport}" Width="20" Height="20" />
                         </Button>
                         <Border Grid.Column="1" Style="{StaticResource Border.Chip}" Margin="8,0,0,0">
                             <TextBlock Text="{Binding Simulation.CsvPath}"
@@ -204,16 +203,13 @@
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Style="{StaticResource Button.Primary}"
+                        <Button Style="{StaticResource Button.Cta}"
                                 Command="{Binding Simulation.StartCommand}"
-                                Content="Send"
-                                MinWidth="92" />
-                        <Button Style="{StaticResource Button.Secondary}"
+                                Content="Send" />
+                        <Button Style="{StaticResource Button.CtaSecondary}"
                                 Command="{Binding Simulation.StopCommand}"
-                                Content="Stop"
-                                MinWidth="72"
-                                Margin="8,0,0,0" />
-                        <TextBlock VerticalAlignment="Center" Margin="12,0,0,0">
+                                Content="Stop" />
+                        <TextBlock VerticalAlignment="Center" Margin="0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                                     <Setter Property="Text" Value="{Binding Simulation.RowsLoaded, StringFormat={}{0} rows}" />
@@ -246,7 +242,7 @@
                     </TextBlock>
                 </StackPanel>
 
-                <Border Height="1" Background="{StaticResource Brush.Border}" Margin="12,12,12,6" />
+                <Border Height="1" Background="{StaticResource Brush.Border}" Margin="12,10,12,6" />
 
                 <!-- Camera: MJPEG stream URL + connect, and the panel toggle (the video
                      card docks at the bottom-right of the workspace, Views/CameraView). -->
@@ -262,19 +258,14 @@
                              Text="{Binding Camera.Url, UpdateSourceTrigger=PropertyChanged}" />
 
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Style="{StaticResource Button.Primary}"
+                        <Button Style="{StaticResource Button.Cta}"
                                 Command="{Binding Camera.ConnectCommand}"
-                                Content="Connect"
-                                MinWidth="92" />
-                        <Button Style="{StaticResource Button.Secondary}"
+                                Content="Connect" />
+                        <Button Style="{StaticResource Button.CtaSecondary}"
                                 Command="{Binding Camera.DisconnectCommand}"
-                                Content="Stop"
-                                MinWidth="72"
-                                Margin="8,0,0,0" />
-                        <Button Style="{StaticResource Button.Secondary}"
+                                Content="Stop" />
+                        <Button Style="{StaticResource Button.CtaSecondary}"
                                 Command="{Binding Camera.TogglePanelCommand}"
-                                MinWidth="112"
-                                Margin="8,0,0,0"
                                 ToolTip="Show or hide the video card in the bottom-right corner">
                             <TextBlock>
                                 <TextBlock.Style>
@@ -335,7 +326,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Border Height="1" Background="{StaticResource Brush.Border}" Margin="12,12,12,6" />
+                <Border Height="1" Background="{StaticResource Brush.Border}" Margin="12,10,12,6" />
 
                 <!-- Serial port -->
                 <StackPanel Margin="20,6,20,20">
@@ -363,21 +354,18 @@
                         </Grid.ColumnDefinitions>
 
                         <Button Grid.Column="0"
-                                Style="{StaticResource Button.Primary}"
+                                Style="{StaticResource Button.Icon}"
                                 Command="{Binding Serial.ConnectCommand}"
-                                ToolTip="Connect"
-                                Padding="14,10">
-                            <ContentControl Style="{StaticResource Icon.Link}" Width="34" Height="34"
+                                ToolTip="Connect">
+                            <ContentControl Style="{StaticResource Icon.Link}" Width="20" Height="20"
                                              Foreground="{StaticResource Brush.White}" />
                         </Button>
 
                         <Button Grid.Column="2"
-                                Style="{StaticResource Button.Danger}"
+                                Style="{StaticResource Button.IconDanger}"
                                 Command="{Binding Serial.DisconnectCommand}"
-                                ToolTip="Disconnect"
-                                Padding="10,10"
-                                Margin="8,0,0,0">
-                            <ContentControl Style="{StaticResource Icon.Unlink}" Width="26" Height="26"
+                                ToolTip="Disconnect">
+                            <ContentControl Style="{StaticResource Icon.Unlink}" Width="20" Height="20"
                                              Foreground="{StaticResource Brush.White}" />
                         </Button>
                     </Grid>
@@ -386,10 +374,9 @@
                             Command="{Binding Serial.RestartPortCommand}"
                             ToolTip="Restart: drop the link and re-scan both dropdowns"
                             HorizontalAlignment="Right"
-                            Padding="10,8"
                             Margin="0,8,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <ContentControl Style="{StaticResource Icon.Restart}" Width="22" Height="22" />
+                            <ContentControl Style="{StaticResource Icon.Restart}" Width="20" Height="20" />
                             <TextBlock Text="Restart" Style="{StaticResource Text.Label}" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
