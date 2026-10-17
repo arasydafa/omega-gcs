@@ -42,10 +42,9 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding RestartCommand}"
-                        ToolTip="Restart the station"
-                        Padding="10,8">
+                        ToolTip="Restart the station">
                     <StackPanel Orientation="Horizontal">
-                        <ContentControl Style="{StaticResource Icon.Restart}" Width="26" Height="26" />
+                        <ContentControl Style="{StaticResource Icon.Restart}" Width="20" Height="20" />
                         <TextBlock Text="Restart" Style="{StaticResource Text.Label}"
                                    VerticalAlignment="Center" Margin="8,0,0,0" />
                     </StackPanel>
@@ -54,10 +53,9 @@
                 <Button Style="{StaticResource Button.Danger}"
                         Command="{Binding PowerCommand}"
                         ToolTip="Exit the station"
-                        Padding="10,8"
                         Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
-                        <ContentControl Style="{StaticResource Icon.Power}" Width="26" Height="26"
+                        <ContentControl Style="{StaticResource Icon.Power}" Width="20" Height="20"
                                          Foreground="{StaticResource Brush.White}" />
                         <TextBlock Text="Power" Style="{StaticResource Text.Label}"
                                    Foreground="{StaticResource Brush.White}"
@@ -67,9 +65,9 @@
             </StackPanel>
 
             <!-- Workspace switcher: fills the middle and centers itself. Flat pill
-                 segments; the active one lights navy. The active state is decided
-                 inside each button's own template (a literal Workspace value per
-                 button), and hover only dims opacity, so no two triggers ever fight
+                 segments from the shared Button.Segment style (uniform font, padding
+                 and 6px gaps); each button only declares which Workspace lights it
+                 navy, and hover only dims opacity, so no two triggers ever fight
                  over the same property. -->
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Center"
@@ -83,38 +81,13 @@
                                 Command="{Binding ShowOperateCommand}"
                                 ToolTip="Live flight: map, telemetry, commands">
                             <Button.Style>
-                                <Style TargetType="Button">
-                                    <Setter Property="Padding" Value="22,9" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                    <Setter Property="FontSize" Value="13" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border x:Name="Segment"
-                                                        Background="{TemplateBinding Background}"
-                                                        CornerRadius="8"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="Center"
-                                                                      VerticalAlignment="Center" />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Opacity" Value="0.85" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsPressed" Value="True">
-                                                        <Setter Property="Opacity" Value="0.7" />
-                                                    </Trigger>
-                                                    <DataTrigger Binding="{Binding Workspace}" Value="Operate">
-                                                        <Setter TargetName="Segment" Property="Background"
-                                                                Value="{StaticResource Brush.Navy}" />
-                                                        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
-                                                    </DataTrigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
+                                <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Workspace}" Value="Operate">
+                                            <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </Button.Style>
                         </Button>
@@ -123,79 +96,29 @@
                                 Command="{Binding ShowAnalyzeCommand}"
                                 ToolTip="Graphs and CSV review">
                             <Button.Style>
-                                <Style TargetType="Button">
-                                    <Setter Property="Padding" Value="22,9" />
-                                    <Setter Property="Margin" Value="6,0,0,0" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                    <Setter Property="FontSize" Value="13" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border x:Name="Segment"
-                                                        Background="{TemplateBinding Background}"
-                                                        CornerRadius="8"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="Center"
-                                                                      VerticalAlignment="Center" />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Opacity" Value="0.85" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsPressed" Value="True">
-                                                        <Setter Property="Opacity" Value="0.7" />
-                                                    </Trigger>
-                                                    <DataTrigger Binding="{Binding Workspace}" Value="Analyze">
-                                                        <Setter TargetName="Segment" Property="Background"
-                                                                Value="{StaticResource Brush.Navy}" />
-                                                        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
-                                                    </DataTrigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
+                                <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Workspace}" Value="Analyze">
+                                            <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </Button.Style>
                         </Button>
 
                         <Button Content="CONFIG"
                                 Command="{Binding ShowConfigCommand}"
-                                ToolTip="Station settings: link, MQTT, mission profile">
+                                ToolTip="Station settings: link, MQTT, mission profile"
+                                Margin="0">
                             <Button.Style>
-                                <Style TargetType="Button">
-                                    <Setter Property="Padding" Value="22,9" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
-                                    <Setter Property="FontSize" Value="13" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border x:Name="Segment"
-                                                        Background="{TemplateBinding Background}"
-                                                        CornerRadius="8"
-                                                        Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="Center"
-                                                                      VerticalAlignment="Center" />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Opacity" Value="0.85" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsPressed" Value="True">
-                                                        <Setter Property="Opacity" Value="0.7" />
-                                                    </Trigger>
-                                                    <DataTrigger Binding="{Binding Workspace}" Value="Config">
-                                                        <Setter TargetName="Segment" Property="Background"
-                                                                Value="{StaticResource Brush.Navy}" />
-                                                        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
-                                                    </DataTrigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
+                                <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Workspace}" Value="Config">
+                                            <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </Button.Style>
                         </Button>
