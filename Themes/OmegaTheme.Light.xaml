@@ -267,6 +267,104 @@
     </Style>
 
     <!-- ============================================================
+         Action variants â€” every toolbar, CTA, icon-only and segment
+         control in the app derives from these, so button geometry
+         (padding, height, gaps, min-width, icon squares) never drifts
+         per view. Views add behaviour (commands, selection triggers),
+         never geometry.
+         ============================================================ -->
+
+    <!-- Toolbar text button: compact, 8px gap after (rows are simply a
+         horizontal StackPanel of these). -->
+    <Style x:Key="Button.Toolbar" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <!-- Primary call-to-action with a shared min width so rows of
+         Send / Stop / Connect / Save line up across every screen. -->
+    <Style x:Key="Button.Cta" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="MinWidth" Value="96" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <Style x:Key="Button.CtaSecondary" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="MinWidth" Value="96" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <!-- Icon-only buttons are fixed 36x36 squares (one glyph size, one
+         silhouette) instead of growing with their icon's intrinsic size. -->
+    <Style x:Key="Button.Icon" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <Style x:Key="Button.IconSecondary" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <Style x:Key="Button.IconDanger" TargetType="Button" BasedOn="{StaticResource Button.Danger}">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+
+    <!-- Compact inline chip button (command palette). Height stays at the
+         36px canon so it sits flush with the TextBoxes around it. -->
+    <Style x:Key="Button.Chip" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="FontSize" Value="{StaticResource Size.Xs}" />
+        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+
+    <!-- Flat segment for view/mode switchers (top bar, map stage). Chrome is
+         transparent and hover only dims opacity, so a view's selected-state
+         trigger and the hover state never fight over the same property; the
+         6px gap is built in and the trailing segment overrides Margin to 0. -->
+    <Style x:Key="Button.Segment" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Segment"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{StaticResource Radius.Sm}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Opacity" Value="0.85" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Opacity" Value="0.7" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- ============================================================
          TextBox â€” rounded, navy focus border
          ============================================================ -->
     <Style x:Key="TextBox.Base" TargetType="TextBox">

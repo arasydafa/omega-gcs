@@ -397,4 +397,22 @@
         </Setter>
     </Style>
 
+    <!-- Close: diagonal cross (card dismiss). -->
+    <Style x:Key="Icon.Close" TargetType="ContentControl" BasedOn="{StaticResource Icon.Base}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Viewbox Stretch="Uniform">
+                        <Path Fill="{x:Null}"
+                              Data="M6,6 L18,18 M18,6 L6,18"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"
+                              StrokeThickness="1.75"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round" />
+                    </Viewbox>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>
