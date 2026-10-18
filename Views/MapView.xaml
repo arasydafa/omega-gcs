@@ -398,22 +398,29 @@
                     </TextBlock>
                 </Border>
 
+                <!-- Label over value per coordinate: the single-line run was wider
+                     than this column allows, so the centred panel overflowed into
+                     the banner and the distance read-out at map widths. Two short
+                     columns fit with headroom instead. -->
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
-                    <TextBlock Text="GCS Latitude" Style="{StaticResource Text.MapCaption}" />
-                    <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MapValue}" />
-                    <TextBlock Text="GCS Longitude" Style="{StaticResource Text.MapCaption}" />
-                    <TextBlock Text="{Binding GcsLongitudeText}"
-                               Style="{StaticResource Text.MapValue}"
-                               Margin="0,0,0,0" />
+                    <StackPanel Orientation="Vertical" Margin="0,1,24,1">
+                        <TextBlock Text="GCS Latitude" Style="{StaticResource Text.MapCaption}" Margin="0" />
+                        <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MapValue}" Margin="0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Vertical" Margin="0,1,0,1">
+                        <TextBlock Text="GCS Longitude" Style="{StaticResource Text.MapCaption}" Margin="0" />
+                        <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MapValue}" Margin="0" />
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
                             HorizontalAlignment="Right"
-                            VerticalAlignment="Center">
+                            VerticalAlignment="Center"
+                            Margin="28,0,0,0">
                     <TextBlock Text="GCS Distance" Style="{StaticResource Text.MapCaption}" />
                     <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MapValue}" />
                     <TextBlock Text="{Binding DistanceUnit}"

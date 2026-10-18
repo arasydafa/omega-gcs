@@ -39,7 +39,7 @@ public readonly record struct TrailPoint(double Latitude, double Longitude, doub
 /// Legacy parity (Form1.cs):
 /// <list type="bullet">
 /// <item><c>watcher_StatusChanged</c> L734-751 - "Can't get GCS location" vs
-/// "GCS location founded" plus GCS Latitude <c>{0:00.0000}</c> / GCS Longitude
+/// "GCS location found" plus GCS Latitude <c>{0:00.0000}</c> / GCS Longitude
 /// <c>{0:000.0000}</c>;</item>
 /// <item><c>Map_Load</c> L753-851 - satellite provider, zoom 10 inside 0..18, two markers
 /// (red container, blue GCS), haversine distance <c>{0:0000}</c> metres, "Unknown"
@@ -342,7 +342,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             GcsLatitudeText = GeoDistance.FormatLatitude(point.Latitude);
             GcsLongitudeText = GeoDistance.FormatLongitude(point.Longitude);
             LocationOk = true;
-            LocationStatus = "GCS location founded";
+            LocationStatus = "GCS location found";
         }
         catch (Exception)
         {
