@@ -34,13 +34,30 @@
     <CornerRadius x:Key="Radius.Lg">16</CornerRadius>
     <CornerRadius x:Key="Radius.Xl">20</CornerRadius>
 
-    <!-- ===== Spacing (tokens.css lines 57-63) ===== -->
+    <!-- ===== Spacing (tokens.css lines 57-63) =====
+         Contract: every uniform inset in this theme and in the views references
+         this block instead of a literal. Named keys carry the values that are
+         off the unit scale (canon: card content 14, flush inset 3) or that are
+         shared by more than one style here (control 16,8 / input 10,7 /
+         compact 10,6). Directional glue such as Margin="0,0,8,0" stays local:
+         it is composition, not rhythm. -->
     <Thickness x:Key="Space.1">4</Thickness>
     <Thickness x:Key="Space.2">8</Thickness>
     <Thickness x:Key="Space.3">12</Thickness>
     <Thickness x:Key="Space.4">16</Thickness>
     <Thickness x:Key="Space.6">24</Thickness>
     <Thickness x:Key="Space.8">32</Thickness>
+
+    <!-- Canon insets, off the unit scale. Space.Card is the card content inset;
+         Space.Inset keeps a flush child off a rounded border (the map gutter
+         and the segment pill groups). -->
+    <Thickness x:Key="Space.Card">14</Thickness>
+    <Thickness x:Key="Space.Inset">3</Thickness>
+
+    <!-- Shared component chrome: one value used by several styles becomes a name. -->
+    <Thickness x:Key="Space.Control">16,8</Thickness>
+    <Thickness x:Key="Space.Input">10,7</Thickness>
+    <Thickness x:Key="Space.Compact">10,6</Thickness>
 
     <!-- ===== Colors ===== -->
     <!-- Brand -->
@@ -163,7 +180,7 @@
         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="Padding" Value="{StaticResource Space.Control}" />
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
@@ -326,7 +343,7 @@
          36px canon so it sits flush with the TextBoxes around it. -->
     <Style x:Key="Button.Chip" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
         <Setter Property="FontSize" Value="{StaticResource Size.Xs}" />
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Padding" Value="{StaticResource Space.Compact}" />
         <Setter Property="Margin" Value="0,0,6,6" />
     </Style>
 
@@ -337,7 +354,7 @@
     <Style x:Key="Button.Segment" TargetType="Button" BasedOn="{StaticResource Button.Base}">
         <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="Padding" Value="{StaticResource Space.Control}" />
         <Setter Property="Margin" Value="0,0,6,0" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
@@ -403,7 +420,7 @@
         <Setter Property="Background" Value="{StaticResource Brush.White}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Padding" Value="{StaticResource Space.Input}" />
         <Setter Property="CaretBrush" Value="{StaticResource Brush.Navy}" />
         <Setter Property="SelectionBrush" Value="{StaticResource Brush.NavyBg}" />
         <Setter Property="Template">
@@ -451,7 +468,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Padding" Value="{StaticResource Space.Compact}" />
     </Style>
 
     <!-- Card surface (radius-lg, border, soft shadow) -->
@@ -527,7 +544,7 @@
         <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
         <Setter Property="Background" Value="{StaticResource Brush.White}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
-        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Padding" Value="{StaticResource Space.Input}" />
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="Template">
             <Setter.Value>
@@ -584,7 +601,7 @@
                                     MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                     Effect="{StaticResource Effect.ShadowMd}">
-                                <ScrollViewer Margin="4" VerticalScrollBarVisibility="Auto">
+                                <ScrollViewer Margin="{StaticResource Space.1}" VerticalScrollBarVisibility="Auto">
                                     <ItemsPresenter />
                                 </ScrollViewer>
                             </Border>
@@ -605,7 +622,7 @@
                     <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
                     <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
                     <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
-                    <Setter Property="Padding" Value="10,6" />
+                    <Setter Property="Padding" Value="{StaticResource Space.Compact}" />
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ComboBoxItem">
@@ -663,7 +680,7 @@
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{StaticResource Radius.Md}"
-                                Margin="8,8,8,8">
+                                Margin="{StaticResource Space.2}">
                             <ContentPresenter ContentSource="SelectedContent" Margin="6" />
                         </Border>
                     </Grid>
@@ -790,7 +807,7 @@
     </Style>
 
     <Style x:Key="DataGrid.Cell" TargetType="DataGridCell">
-        <Setter Property="Padding" Value="10,6" />
+        <Setter Property="Padding" Value="{StaticResource Space.Compact}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
         <Setter Property="FontSize" Value="{StaticResource Size.Xs}" />
