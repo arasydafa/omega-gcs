@@ -441,29 +441,32 @@ public sealed class PayloadTwinHost : IDisposable
         double angle = placement.AngleRadians;
         double radial = BodyRadius * 0.9;
         double y = placement.HeightFraction * NoseShoulder;
+        var centre = new Point3D(radial * Math.Cos(angle), y, radial * Math.Sin(angle));
 
         var root = new Transform3DGroup();
-        root.Children.Add(new TranslateTransform3D(radial * Math.Cos(angle), y, radial * Math.Sin(angle)));
+        root.Children.Add(new TranslateTransform3D(centre.X, centre.Y, centre.Z));
 
         // Per-pod attitude slot, applied between the placement translate and the mount
         // yaw: the pod's own wire reports a world-frame attitude, and this rotation
         // expresses it inside the tilted container (see ApplyPodAttitude). Identity
         // until the payload reports one - a profile without payload attitude keeps
-        // the flush mount exactly as it always rendered.
+        // the flush mount exactly as it always rendered. Every rotation pivots at the
+        // pod centre: a RotateTransform3D without a centre spins about the world
+        // origin, which would throw a pod that reports an attitude off its ring slot.
         var relative = new QuaternionRotation3D(new Quaternion(1, 0, 0, 0));
-        root.Children.Add(new RotateTransform3D(relative));
+        root.Children.Add(new RotateTransform3D(relative, centre.X, centre.Y, centre.Z));
 
         // Local +Z must point along the face normal: a Y rotation by (90deg - angle)
         // maps (0,0,1) onto (cos a, 0, sin a).
         double mountDegrees = 90.0 - angle * 180.0 / Math.PI;
         root.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(
-            new Vector3D(0, 1, 0), mountDegrees)));
+            new Vector3D(0, 1, 0), mountDegrees), centre.X, centre.Y, centre.Z));
 
         var drift = new TranslateTransform3D();
         root.Children.Add(drift);
 
         var spin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
-        root.Children.Add(new RotateTransform3D(spin));
+        root.Children.Add(new RotateTransform3D(spin, centre.X, centre.Y, centre.Z));
 
         var visual = new ModelVisual3D { Content = pod, Transform = root };
         ApplyStatusFor(placement.Index, bodyBrush);
