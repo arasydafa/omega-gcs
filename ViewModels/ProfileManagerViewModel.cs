@@ -95,12 +95,62 @@ public sealed partial class FieldRow : ObservableObject
 }
 
 /// <summary>
+/// One editable dashboard limit row: the field to watch plus its floor, ceiling and
+/// severity. Blank bounds leave that side open (an open bound never colours), and all
+/// values fold with the invariant culture on build - the same discipline the field
+/// rows use. The scope is not edited here: it comes from the owning section at build
+/// time, so a limit follows its block through a rename and drops with a removed one.
+/// </summary>
+public sealed partial class LimitRow : ObservableObject
+{
+    [ObservableProperty]
+    private string field = string.Empty;
+
+    /// <summary>Floor reading (scaled units); blank = no floor.</summary>
+    [ObservableProperty]
+    private string min = string.Empty;
+
+    /// <summary>Ceiling reading (scaled units); blank = no ceiling.</summary>
+    [ObservableProperty]
+    private string max = string.Empty;
+
+    /// <summary>"warn" (amber tile) or "danger" (red tile); offered by the grid combo.</summary>
+    [ObservableProperty]
+    private string severity = "warn";
+
+    /// <summary>Severity tokens the profile validator accepts, offered in the grid.</summary>
+    public IReadOnlyList<string> SeverityChoices { get; } = new[] { "warn", "danger" };
+
+    public FieldLimit ToLimit(string scope) => new()
+    {
+        Scope = scope,
+        Field = Field.Trim(),
+        Min = double.TryParse(Min.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lo) ? lo : null,
+        Max = double.TryParse(Max.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double hi) ? hi : null,
+        // An empty token (hand-edited JSON reaching the combo) falls back to the
+        // record default; anything else passes through so the validator stays loud.
+        Severity = string.IsNullOrWhiteSpace(Severity) ? "warn" : Severity.Trim(),
+    };
+
+    public static LimitRow From(FieldLimit limit) => new()
+    {
+        Field = limit.Field,
+        Min = limit.Min?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+        Max = limit.Max?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+        Severity = limit.Severity ?? string.Empty,
+    };
+
+    /// <summary>Row copy for "Add payload", which clones the last block wholesale.</summary>
+    public LimitRow Copy() => new() { Field = Field, Min = Min, Max = Max, Severity = Severity };
+}
+
+/// <summary>
 /// Config workspace, left column: the mission profile picker + structured editor.
 ///
 /// The list is the <see cref="ProfileCatalog"/> (built-in legacy first, then every
 /// profile file in the Profiles folder); selecting one loads it into the editor
-/// (name, wire envelope, one section per payload block plus the container, and the
-/// field rows of the selected section). Apply validates the draft and swaps it in
+/// (name, wire envelope, one section per payload block plus the container, the field
+/// rows and the dashboard limits of the selected section). Apply validates the draft
 /// live through <see cref="GcsAppServices.ApplyProfile"/> - the parser, the CSV
 /// logger, the payload cards, twin pods, command chips, graphs and grids all follow.
 /// A built-in or new draft is materialized as a real file in the Profiles folder
@@ -115,6 +165,10 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     private readonly ObservableCollection<FieldRow> _containerRows = new();
     private readonly List<ObservableCollection<FieldRow>> _payloadRows = new();
 
+    // Per-section dashboard limits; Limits is a view over the selected section's rows.
+    private readonly ObservableCollection<LimitRow> _containerLimits = new();
+    private readonly List<ObservableCollection<LimitRow>> _payloadLimits = new();
+
     /// <summary>The profile the editor was loaded from (commands/limits/states ride along).</summary>
     private MissionProfile _original = LegacyMissionProfile.Create();
 
@@ -128,6 +182,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         Entries = new ObservableCollection<ProfileCatalogEntry>();
         Sections = new ObservableCollection<ProfileSectionItem>();
         Fields = new ObservableCollection<FieldRow>();
+        Limits = new ObservableCollection<LimitRow>();
 
         _services.ProfileChanged += OnProfileChanged;
 
@@ -182,6 +237,9 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
     /// <summary>Field rows of the selected section (container fields or one payload block).</summary>
     public ObservableCollection<FieldRow> Fields { get; }
+
+    /// <summary>Dashboard limit rows of the selected section (alarms for this scope).</summary>
+    public ObservableCollection<LimitRow> Limits { get; }
 
     partial void OnSelectedEntryChanged(ProfileCatalogEntry? value) => LoadEntry(value);
 
@@ -253,6 +311,16 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
         AttachRows(rows);
 
+        // The block is a clone, so its dashboard limits carry over unchanged.
+        var limits = new ObservableCollection<LimitRow>();
+        if (_payloadLimits.Count > 0)
+        {
+            foreach (LimitRow limit in _payloadLimits[^1])
+                limits.Add(limit.Copy());
+        }
+
+        AttachLimits(limits);
+
         var section = new ProfileSectionItem
         {
             IsContainer = false,
@@ -262,6 +330,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         section.PropertyChanged += OnSectionChanged;
 
         _payloadRows.Add(rows);
+        _payloadLimits.Add(limits);
         Sections.Add(section);
 
         RenumberSections();
@@ -287,6 +356,10 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
         DetachRows(_payloadRows[index]);
         _payloadRows.RemoveAt(index);
+
+        DetachLimits(_payloadLimits[index]);
+        _payloadLimits.RemoveAt(index);
+
         section.PropertyChanged -= OnSectionChanged;
         Sections.Remove(section);
 
@@ -325,6 +398,31 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         Fields.Remove(row);
 
         SetStatus("Field removed. Apply to make it live.", error: false);
+    }
+
+    [RelayCommand]
+    private void AddLimit()
+    {
+        var row = new LimitRow();
+        row.PropertyChanged += OnLimitChanged;
+        LimitsOfSelected().Add(row);
+        Limits.Add(row);
+
+        SetStatus("Limit added. Name the field and bound one or both sides (blank = open).", error: false);
+    }
+
+    [RelayCommand]
+    private void RemoveLimit(LimitRow? row)
+    {
+        row ??= Limits.LastOrDefault();
+
+        if (row is null || !Limits.Contains(row))
+            return;
+
+        LimitsOfSelected().Remove(row);
+        Limits.Remove(row);
+
+        SetStatus("Limit removed. Apply to make it live.", error: false);
     }
 
     [RelayCommand]
@@ -454,7 +552,32 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             },
             Container = _containerRows.Select(r => r.ToBinding()).ToArray(),
             Payloads = payloads,
+            Limits = BuildLimits(),
         };
+    }
+
+    /// <summary>
+    /// The dashboard limits of every section: the scope comes from the section itself
+    /// ("container" for the container, the current wire name for a payload), so limits
+    /// follow a renamed block and drop with a removed one - they always target a scope
+    /// the draft itself declares, which is exactly what the validator requires.
+    /// </summary>
+    private FieldLimit[] BuildLimits()
+    {
+        var limits = new List<FieldLimit>();
+
+        foreach (LimitRow row in _containerLimits)
+            limits.Add(row.ToLimit("container"));
+
+        for (int i = 0; i < _payloadLimits.Count; i++)
+        {
+            string scope = Sections[i + 1].Name.Trim();
+
+            foreach (LimitRow row in _payloadLimits[i])
+                limits.Add(row.ToLimit(scope));
+        }
+
+        return limits.ToArray();
     }
 
     private void LoadEntry(ProfileCatalogEntry? entry)
@@ -488,7 +611,17 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         foreach (FieldBinding binding in profile.Container)
             _containerRows.Add(FieldRow.From(binding));
 
+        _containerLimits.Clear();
+        foreach (FieldLimit limit in profile.Limits)
+        {
+            if (string.Equals(limit.Scope, "container", StringComparison.OrdinalIgnoreCase))
+                _containerLimits.Add(LimitRow.From(limit));
+        }
+
+        AttachLimits(_containerLimits);
+
         _payloadRows.Clear();
+        _payloadLimits.Clear();
         Sections.Clear();
 
         var containerSection = new ProfileSectionItem
@@ -511,6 +644,16 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             foreach (FieldBinding binding in payload.Fields)
                 rows.Add(FieldRow.From(binding));
             _payloadRows.Add(rows);
+
+            var limits = new ObservableCollection<LimitRow>();
+            foreach (FieldLimit limit in profile.Limits)
+            {
+                if (string.Equals(limit.Scope, payload.Name, StringComparison.OrdinalIgnoreCase))
+                    limits.Add(LimitRow.From(limit));
+            }
+
+            AttachLimits(limits);
+            _payloadLimits.Add(limits);
 
             var section = new ProfileSectionItem
             {
@@ -545,6 +688,11 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
         foreach (FieldRow row in RowsOf(section))
             Fields.Add(row);
+
+        Limits.Clear();
+
+        foreach (LimitRow row in LimitsOf(section))
+            Limits.Add(row);
     }
 
     private ObservableCollection<FieldRow> RowsOf(ProfileSectionItem section)
@@ -552,6 +700,12 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
     private ObservableCollection<FieldRow> RowsOfSelected()
         => SelectedSection is null ? _containerRows : RowsOf(SelectedSection);
+
+    private ObservableCollection<LimitRow> LimitsOf(ProfileSectionItem section)
+        => section.IsContainer ? _containerLimits : _payloadLimits[section.PayloadIndex];
+
+    private ObservableCollection<LimitRow> LimitsOfSelected()
+        => SelectedSection is null ? _containerLimits : LimitsOf(SelectedSection);
 
     /// <summary>Re-numbers the payload section titles after add/remove.</summary>
     private void RenumberSections()
@@ -629,6 +783,27 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         {
             MarkDirty();
         }
+    }
+
+    private void OnLimitChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(LimitRow.Field) or nameof(LimitRow.Min)
+            or nameof(LimitRow.Max) or nameof(LimitRow.Severity))
+        {
+            MarkDirty();
+        }
+    }
+
+    private void AttachLimits(ObservableCollection<LimitRow> limits)
+    {
+        foreach (LimitRow row in limits)
+            row.PropertyChanged += OnLimitChanged;
+    }
+
+    private void DetachLimits(ObservableCollection<LimitRow> limits)
+    {
+        foreach (LimitRow row in limits)
+            row.PropertyChanged -= OnLimitChanged;
     }
 
     private void MarkDirty()

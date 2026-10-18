@@ -381,6 +381,14 @@ public partial class App : Application
                     }
                 }
 
+                // TEMP DIAGNOSTIC: the limits editor lives at the end of the profile
+                // card's scroll region - pull it into view so the proof capture shows it.
+                if (tab == 5 && Environment.GetEnvironmentVariable("OMEGA_SELFTEST_LIMITS") == "1"
+                    && FindElement<Views.ProfileManagerView>(window) is { } editorTarget)
+                {
+                    ScrollHostToEnd(editorTarget);
+                }
+
                 var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
                     width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
                 bitmap.Render(window);
@@ -420,6 +428,15 @@ public partial class App : Application
                          $"active='{services.Profile.Name}' payloads={services.Profile.Payloads.Count} " +
                          $"path='{services.Settings.ProfilePath ?? "default"}' " +
                          $"error={services.ProfileError ?? "-"}");
+
+                // TEMP DIAGNOSTIC: editor limit rows in view plus the profile's declared
+                // total, so the text twin proves the per-section split without a click.
+                if (mainVm is { } limitsVm)
+                {
+                    text.Add($"[limits] view={limitsVm.ProfileManager.Limits.Count} " +
+                             $"profile={services.Profile.Limits.Count} " +
+                             $"rows='{string.Join("; ", limitsVm.ProfileManager.Limits.Select(r => $"{r.Field} {r.Min}..{r.Max} {r.Severity}"))}'");
+                }
 
                 File.WriteAllLines(textPath, text);
 
@@ -568,6 +585,23 @@ public partial class App : Application
         }
 
         return null;
+    }
+
+    /// <summary>Scrolls the nearest ScrollViewer hosting <paramref name="target"/> to its end.</summary>
+    private static void ScrollHostToEnd(DependencyObject target)
+    {
+        DependencyObject? node = target;
+        while (node is not null)
+        {
+            if (node is System.Windows.Controls.ScrollViewer scroller)
+            {
+                scroller.ScrollToEnd();
+                scroller.UpdateLayout();
+                return;
+            }
+
+            node = System.Windows.Media.VisualTreeHelper.GetParent(node);
+        }
     }
 
     /// <summary>
