@@ -5,12 +5,11 @@
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <!-- OmegaOS light tokens (colors, fonts, radii, shadows) + control styles -->
-                <ResourceDictionary Source="Themes/OmegaTheme.Light.xaml" />
-                <!-- Vector icon set (must come after the theme: Icon.Base defaults Foreground to a theme brush) -->
-                <ResourceDictionary Source="Themes/OmegaIcons.xaml" />
-            </ResourceDictionary.MergedDictionaries>
+            <!-- The palette (light or dark) and the icon set are merged in
+                 App.ApplyTheme as startup begins: the Appearance setting picks the
+                 theme file, and the icon dictionary must follow the theme because
+                 Icon.Base defaults its Foreground to a theme brush. -->
+            <ResourceDictionary.MergedDictionaries />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

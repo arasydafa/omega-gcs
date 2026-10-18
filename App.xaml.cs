@@ -54,6 +54,7 @@ public partial class App : Application
             SeedOrResetSelfTestProfile();
 
             _services = new GcsAppServices();
+            ApplyTheme(_services.Settings.Theme);
 
             var dialogs = new WpfAppDialogs();
             var viewModel = new MainViewModel(_services, dialogs);
@@ -113,6 +114,32 @@ public partial class App : Application
                 MessageBoxImage.Error);
             Shutdown(-1);
         }
+    }
+
+    /// <summary>
+    /// Merges the selected palette (settings &gt; Appearance, applies on start) followed by
+    /// the icon set, which must come after the theme because Icon.Base defaults its
+    /// Foreground to a theme brush. Swapping whole dictionaries at start keeps every
+    /// StaticResource resolved exactly once, so no control has to re-resolve on a change.
+    /// </summary>
+    private void ApplyTheme(string theme)
+    {
+        // TEMP DIAGNOSTIC: OMEGA_SELFTEST_THEME="dark" screenshots the dark palette
+        // without touching the persisted settings file (removed with the selftest).
+        var dark = Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1"
+            ? Environment.GetEnvironmentVariable("OMEGA_SELFTEST_THEME") == "dark"
+            : string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase);
+
+        Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri(
+                dark ? "Themes/OmegaTheme.Dark.xaml" : "Themes/OmegaTheme.Light.xaml",
+                UriKind.Relative),
+        });
+        Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("Themes/OmegaIcons.xaml", UriKind.Relative),
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)

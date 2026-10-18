@@ -137,6 +137,22 @@
                 </StackPanel>
             </Grid>
 
+            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
+
+            <TextBlock Text="Appearance" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
+
+            <TextBlock Text="Theme" Style="{StaticResource Text.Label}" />
+            <ComboBox SelectedValuePath="Tag"
+                      SelectedValue="{Binding Theme, UpdateSourceTrigger=PropertyChanged}"
+                      ToolTip="Station palette: light (default) or dark">
+                <ComboBoxItem Content="Light" Tag="light" />
+                <ComboBoxItem Content="Dark" Tag="dark" />
+            </ComboBox>
+            <TextBlock Text="Applied the next time the station starts."
+                       Style="{StaticResource Text.Muted}"
+                       Margin="0,4,0,0" />
+
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,16,0,0">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">

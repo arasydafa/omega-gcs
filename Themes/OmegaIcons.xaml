@@ -10,8 +10,9 @@
 
         Usage:  <ContentControl Style="{StaticResource Icon.Rocket}"
                                 Width="72" Height="72"
-                                Foreground="{StaticResource Brush.Accent}" />
-        Sizes come from Width/Height; the Viewbox scales the glyph to fit.
+                                Foreground="{StaticResource Brush.Navy}" />
+        Sizes come from Width/Height; the Viewbox scales the glyph to fit, and the
+        active palette (picked at startup) tints every glyph through Foreground.
     -->
     <Style x:Key="Icon.Base" TargetType="ContentControl">
         <Setter Property="Focusable" Value="False" />

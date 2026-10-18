@@ -118,6 +118,20 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Theme_Round_Trips_And_Unknown_Values_Fall_Back_To_Light()
+    {
+        var store = new AppSettingsStore(Temp("appsettings.json"));
+
+        Assert.True(store.Save(new AppSettings { Theme = "dark" }), store.LastError);
+        Assert.Equal("dark", new AppSettingsStore(Temp("appsettings.json")).Load().Theme);
+
+        // A hand-edited or older file can hold anything; only light and dark exist.
+        Assert.Equal("light", new AppSettings().Normalized().Theme);
+        Assert.Equal("light", new AppSettings { Theme = "solarized" }.Normalized().Theme);
+        Assert.Equal("dark", new AppSettings { Theme = " DARK " }.Normalized().Theme);
+    }
+
+    [Fact]
     public void Save_Reports_Failure_Instead_Of_Throwing()
     {
         // A plain file used as the parent directory makes every write fail.

@@ -24,6 +24,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var current = _services.Settings;
         TeamId = current.TeamId;
         TeamName = current.TeamName;
+        Theme = current.Theme;
         MqttEnabled = current.Mqtt.Enabled;
         Host = current.Mqtt.Host;
         Port = current.Mqtt.Port;
@@ -49,6 +50,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string teamName = string.Empty;
+
+    /// <summary>Palette for the next start: "light" or "dark" (see <see cref="AppSettings.Theme"/>).</summary>
+    [ObservableProperty]
+    private string theme = "light";
 
     [ObservableProperty]
     private bool mqttEnabled;
@@ -153,6 +158,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             TeamId = TeamId,
             TeamName = TeamName?.Trim() ?? string.Empty,
+            Theme = Theme == "dark" ? "dark" : "light",
             Link = new LinkOptions
             {
                 Kind = LinkKind,
@@ -174,13 +180,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         };
 
         var linkChanged = _services.Settings.Link != updated.Link;
+        var themeChanged = _services.Settings.Theme != updated.Theme;
         var saved = _services.Save(updated);
 
+        var themeNote = themeChanged ? " Restart the station to apply the new appearance." : string.Empty;
         HasError = !saved;
         Status = saved
             ? linkChanged
-                ? $"Saved. Topic {updated.MqttTopic}. Reconnect the telemetry link to apply it."
-                : $"Saved. Topic {updated.MqttTopic}."
+                ? $"Saved. Topic {updated.MqttTopic}. Reconnect the telemetry link to apply it.{themeNote}"
+                : $"Saved. Topic {updated.MqttTopic}.{themeNote}"
             : $"Applied, but the file could not be written: {_services.SettingsStore.LastError}";
     }
 }

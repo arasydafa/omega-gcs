@@ -38,6 +38,13 @@ public sealed record AppSettings
     public string? ProfilePath { get; init; }
 
     /// <summary>
+    /// UI palette picked up on the next start: "light" (default) or "dark". A string
+    /// rather than a flag so a hand-edited or older file falls back to light instead
+    /// of failing; <see cref="Normalized"/> enforces the two accepted values.
+    /// </summary>
+    public string Theme { get; init; } = "light";
+
+    /// <summary>
     /// Single source of truth for the team id: forces <see cref="MqttOptions.TeamId"/> to
     /// match <see cref="TeamId"/> so the topic can never drift from the rest of the app.
     /// </summary>
@@ -66,11 +73,16 @@ public sealed record AppSettings
                 : 115200,
             PortName = Serial.PortName.Trim(),
         };
+        var theme = Theme is not null
+            && string.Equals(Theme.Trim(), "dark", StringComparison.OrdinalIgnoreCase)
+                ? "dark"
+                : "light";
         return this with
         {
             TeamId = teamId,
             TeamName = TeamName.Trim(),
             ProfilePath = string.IsNullOrWhiteSpace(ProfilePath) ? null : ProfilePath.Trim(),
+            Theme = theme,
             Mqtt = mqtt,
             Serial = serial,
             Link = Link.Normalized(),
