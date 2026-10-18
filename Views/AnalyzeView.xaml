@@ -13,9 +13,9 @@
     -->
     <TabControl Style="{StaticResource Tabs.Root}"
                 ItemContainerStyle="{StaticResource Tabs.Item}"
-                Padding="16"
+                Padding="{StaticResource Space.4}"
                 Background="Transparent"
-                Margin="4">
+                Margin="{StaticResource Space.1}">
         <TabItem Header="Graph">
             <views:GraphView DataContext="{Binding Graph}" />
         </TabItem>

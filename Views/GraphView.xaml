@@ -14,7 +14,7 @@
          LiveCharts2 CartesianChart filling the remaining space (star sizing).
          DataContext must be a GraphViewModel. -->
 
-    <Grid Margin="4">
+    <Grid Margin="{StaticResource Space.1}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="*" />
@@ -28,7 +28,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ================= top-left: ALTITUDE ================= -->
-        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Border.Card}" Padding="14" Margin="0,0,8,8">
+        <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Border.Card}" Padding="{StaticResource Space.Card}" Margin="0,0,8,8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -74,7 +74,7 @@
         </Border>
 
         <!-- ================= top-right: TEMPERATURE ================= -->
-        <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Border.Card}" Padding="14" Margin="0,0,8,8">
+        <Border Grid.Row="0" Grid.Column="1" Style="{StaticResource Border.Card}" Padding="{StaticResource Space.Card}" Margin="0,0,8,8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -120,7 +120,7 @@
         </Border>
 
         <!-- ================= bottom-left: VOLTAGE ================= -->
-        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Border.Card}" Padding="14" Margin="0,0,8,8">
+        <Border Grid.Row="1" Grid.Column="0" Style="{StaticResource Border.Card}" Padding="{StaticResource Space.Card}" Margin="0,0,8,8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -166,7 +166,7 @@
         </Border>
 
         <!-- ================= bottom-right: ROTATION RATE ================= -->
-        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Border.Card}" Padding="14" Margin="0,0,8,8">
+        <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Border.Card}" Padding="{StaticResource Space.Card}" Margin="0,0,8,8">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -215,7 +215,7 @@
              One series per numeric custom field of the mission profile; collapsed when
              the profile declares none, so the legacy 2x2 layout stays untouched. -->
         <Border Grid.Row="2" Grid.ColumnSpan="2" Height="300" Margin="0,0,8,8"
-                Padding="14">
+                Padding="{StaticResource Space.Card}">
             <Border.Style>
                 <Style TargetType="Border" BasedOn="{StaticResource Border.Card}">
                     <Setter Property="Visibility" Value="Visible" />

@@ -65,7 +65,7 @@
         </Style>
     </UserControl.Resources>
 
-    <StackPanel Margin="24" MaxWidth="760">
+    <StackPanel Margin="{StaticResource Space.6}" MaxWidth="760">
 
         <TextBlock Text="Mission profile" Style="{StaticResource Text.Heading}"
                    Foreground="{StaticResource Brush.Navy}" />

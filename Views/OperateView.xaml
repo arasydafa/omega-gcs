@@ -17,7 +17,7 @@
         Later phases turn the right column into the drag-and-drop widget grid; the
         camera card already docks under the telemetry cards, bottom-right.
     -->
-    <Grid Margin="4">
+    <Grid Margin="{StaticResource Space.1}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="460" />
@@ -63,7 +63,7 @@
                     </Grid.RowDefinitions>
 
                     <!-- Altitude hero -->
-                    <Border Grid.Row="0" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="14">
+                    <Border Grid.Row="0" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="{StaticResource Space.Card}">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -112,7 +112,7 @@
                         <Border Grid.Column="0"
                                 Style="{StaticResource Border.Card}"
                                 Margin="0,0,4,0"
-                                Padding="14">
+                                Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Bolt}"
                                                  Width="34" Height="34"
@@ -130,7 +130,7 @@
                         <Border Grid.Column="1"
                                 Style="{StaticResource Border.Card}"
                                 Margin="4,0,4,0"
-                                Padding="14">
+                                Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Thermometer}"
                                                  Width="34" Height="34"
@@ -148,7 +148,7 @@
                         <Border Grid.Column="2"
                                 Style="{StaticResource Border.Card}"
                                 Margin="4,0,0,0"
-                                Padding="14">
+                                Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Box}"
                                                  Width="34" Height="34"
@@ -162,7 +162,7 @@
                     </Grid>
 
                     <!-- GPS -->
-                    <Border Grid.Row="2" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="14">
+                    <Border Grid.Row="2" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="{StaticResource Space.Card}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -222,7 +222,7 @@
 
                     <!-- Log switches + MQTT: the container switch is always here, the
                          payload switches are generated from the mission profile. -->
-                    <Border Grid.Row="3" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="14">
+                    <Border Grid.Row="3" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="{StaticResource Space.Card}">
                         <DockPanel>
 
                             <!-- MQTT (always at the right edge) -->
@@ -319,7 +319,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="14">
+                                <Border Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="{StaticResource Space.Card}">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -423,7 +423,7 @@
             <Border Grid.Row="1" Grid.Column="0"
                     Style="{StaticResource Border.Card}"
                     Margin="0,0,4,0"
-                    Padding="14">
+                    Padding="{StaticResource Space.Card}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -479,7 +479,7 @@
             <Border Grid.Row="1" Grid.Column="1"
                     Style="{StaticResource Border.Card}"
                     Margin="4,0,0,0"
-                    Padding="14">
+                    Padding="{StaticResource Space.Card}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

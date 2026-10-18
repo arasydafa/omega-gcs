@@ -87,7 +87,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid Margin="16">
+    <Grid Margin="{StaticResource Space.4}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
@@ -101,7 +101,7 @@
              lights it navy). -->
         <StackPanel Grid.Column="0" Margin="0,0,16,0">
             <Border Style="{StaticResource Border.Chip}"
-                    Padding="3"
+                    Padding="{StaticResource Space.Inset}"
                     Margin="0,0,0,12"
                     HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
@@ -170,7 +170,7 @@
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Satellite"
                         Command="{Binding SelectSatelliteCommand}"
-                        Padding="8" Margin="0,0,0,12" Width="104" Height="104">
+                        Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
                     <ContentControl Style="{StaticResource Icon.Satellite}" Width="76" Height="76"
                                      Foreground="{StaticResource Brush.Navy}" />
                 </Button>
@@ -178,7 +178,7 @@
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Default map"
                         Command="{Binding SelectDefaultCommand}"
-                        Padding="8" Margin="0,0,0,12" Width="104" Height="104">
+                        Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
                     <ContentControl Style="{StaticResource Icon.Map}" Width="76" Height="76"
                                      Foreground="{StaticResource Brush.Navy}" />
                 </Button>
@@ -186,7 +186,7 @@
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Terrain"
                         Command="{Binding SelectTerrainCommand}"
-                        Padding="8" Margin="0,0,0,12" Width="104" Height="104">
+                        Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
                     <ContentControl Style="{StaticResource Icon.Terrain}" Width="76" Height="76"
                                      Foreground="{StaticResource Brush.Navy}" />
                 </Button>
@@ -231,7 +231,7 @@
                  two stages cover both: same card, same trail, second skin. -->
             <Border Grid.Row="0"
                     Style="{StaticResource Border.Card}"
-                    Padding="3"
+                    Padding="{StaticResource Space.Inset}"
                     MinHeight="240">
                 <Grid ClipToBounds="True">
                     <!-- No Background here on purpose: GMapControl draws its tiles in the

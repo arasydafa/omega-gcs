@@ -7,7 +7,7 @@
              d:DesignHeight="880" d:DesignWidth="1490">
     <!-- CSV Data tab (legacy CSVDataTab, dataGridView1): the imported file rendered by
          BindData. The import button mirrors the legacy Import button (ImportButton_Click). -->
-    <Grid Margin="4">
+    <Grid Margin="{StaticResource Space.1}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -54,7 +54,7 @@
         </Border>
 
         <!-- ============ grid (columns = row 0 of the file) / placeholder ============ -->
-        <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="8">
+        <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="{StaticResource Space.2}">
             <Grid>
                 <!-- AutoGenerateColumns: legacy dataGridView1.DataSource = dt generated the
                      columns from the file header (BindData, Form1.cs L615-628). -->

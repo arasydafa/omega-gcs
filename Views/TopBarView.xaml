@@ -74,7 +74,7 @@
                         VerticalAlignment="Center">
                 <Border Background="{StaticResource Brush.Surface2}"
                         CornerRadius="{StaticResource Radius.Md}"
-                        Padding="3">
+                        Padding="{StaticResource Space.Inset}">
                     <StackPanel Orientation="Horizontal">
 
                         <Button Content="OPERATE"

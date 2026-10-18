@@ -11,7 +11,7 @@
          tabs merged into one tab, each stream keeping its own header, its own rows and
          its own log gate. Rows stack evenly (one per payload); a container-only
          profile renders the placeholder instead. -->
-    <Grid Margin="4">
+    <Grid Margin="{StaticResource Space.1}">
 
         <!-- Container-only profiles: no payload grids exist. -->
         <TextBlock Text="This mission profile declares no payloads — the container log lives in the CSV Container tab."
@@ -110,7 +110,7 @@
                             </Grid>
                         </Border>
 
-                        <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="8">
+                        <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="{StaticResource Space.2}">
                             <DataGrid Style="{StaticResource DataGrid.Omega}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"

@@ -9,7 +9,7 @@
     <!-- CSV Container tab (legacy Container CSV tab, dataGridView2): the rows being
          appended to FLIGHT_team_C.csv while the container log switch in the
          Operate workspace is ON. -->
-    <Grid Margin="4">
+    <Grid Margin="{StaticResource Space.1}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -81,7 +81,7 @@
         </Border>
 
         <!-- ============ rows (columns = TelemetryCsvLogger.ContainerHeader) ============ -->
-        <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="8">
+        <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="{StaticResource Space.2}">
             <DataGrid Style="{StaticResource DataGrid.Omega}"
                       AutoGenerateColumns="False"
                       IsReadOnly="True"

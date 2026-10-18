@@ -14,7 +14,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24" MaxWidth="760">
+        <StackPanel Margin="{StaticResource Space.6}" MaxWidth="760">
 
             <TextBlock Text="Station" Style="{StaticResource Text.Heading}"
                        Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
