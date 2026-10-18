@@ -301,12 +301,16 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     [RelayCommand]
     private void AddField()
     {
-        var row = new FieldRow();
+        // Most editor-added fields are extra numeric firmware columns (attitude,
+        // temperatures, rates); an undeclared type resolves as text by name, which
+        // silently kept those out of every numeric surface. Canonical names still
+        // validate their declared type, so a mismatch is loud, not silent.
+        var row = new FieldRow { Type = "double" };
         row.PropertyChanged += OnRowChanged;
         RowsOfSelected().Add(row);
         Fields.Add(row);
 
-        SetStatus("Field added. Fill in its wire name and index.", error: false);
+        SetStatus("Field added. Fill in its wire name and index; switch the type to text for verbatim fields.", error: false);
     }
 
     [RelayCommand]
