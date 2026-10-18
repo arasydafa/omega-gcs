@@ -358,10 +358,19 @@ public partial class App : Application
 
                     if (hostScroller is not null)
                     {
-                        Point top = scrollTarget.TranslatePoint(new Point(0, 0), hostScroller);
-                        double needed = top.Y + scrollTarget.ActualHeight - hostScroller.ViewportHeight + 16;
-                        if (needed > 0)
-                            hostScroller.ScrollToVerticalOffset(hostScroller.VerticalOffset + needed);
+                        // TEMP DIAGNOSTIC: the limits proof needs the payload cards that
+                        // live at the very end of the rail, past the twin.
+                        if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_LIMITS") == "1")
+                        {
+                            hostScroller.ScrollToEnd();
+                        }
+                        else
+                        {
+                            Point top = scrollTarget.TranslatePoint(new Point(0, 0), hostScroller);
+                            double needed = top.Y + scrollTarget.ActualHeight - hostScroller.ViewportHeight + 16;
+                            if (needed > 0)
+                                hostScroller.ScrollToVerticalOffset(hostScroller.VerticalOffset + needed);
+                        }
 
                         hostScroller.UpdateLayout();
                     }
@@ -637,9 +646,11 @@ public partial class App : Application
 
     /// <summary>
     /// TEMP DIAGNOSTIC: OMEGA_SELFTEST_PROFILE3=1 seeds a 3-payload demo profile file
-    /// into the Profiles folder; OMEGA_SELFTEST_PROFILE_RESET=1 deletes that file and
-    /// restores the default profile selection. Runs before the services are built, so
-    /// the picker catalog and the startup resolution both see the intended state.
+    /// into the Profiles folder; OMEGA_SELFTEST_LIMITS=1 seeds and selects a limits
+    /// profile the demo frames breach; OMEGA_SELFTEST_PROFILE_RESET=1 deletes those
+    /// files and restores the default profile selection. Runs before the services are
+    /// built, so the picker catalog and the startup resolution both see the intended
+    /// state.
     /// </summary>
     private static void SeedOrResetSelfTestProfile()
     {
@@ -653,6 +664,10 @@ public partial class App : Application
                 if (File.Exists(demoPath))
                     File.Delete(demoPath);
 
+                string limitsPath = Path.Combine(folder, "demo-limits.json");
+                if (File.Exists(limitsPath))
+                    File.Delete(limitsPath);
+
                 string fixtureFolder = Path.Combine(folder, "models");
                 if (Directory.Exists(fixtureFolder))
                     Directory.Delete(fixtureFolder, recursive: true);
@@ -664,6 +679,35 @@ public partial class App : Application
 
                 Trace("P reset: demo profile removed, default selection restored");
                 return;
+            }
+
+            // TEMP DIAGNOSTIC: OMEGA_SELFTEST_LIMITS=1 selects a standard-wire profile
+            // whose dashboard limits the demo frames deliberately breach (voltage warn,
+            // temperature danger, both payload rotations, plus an in-range satellite
+            // floor), so the Operate screenshot proves the alarm colouring end to end.
+            if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_LIMITS") == "1")
+            {
+                var limited = LegacyMissionProfile.Create() with
+                {
+                    Name = "Demo limits",
+                    Limits =
+                    [
+                        new FieldLimit { Scope = "container", Field = "voltage", Min = 30, Severity = "warn" },
+                        new FieldLimit { Scope = "container", Field = "temperature", Max = 29, Severity = "danger" },
+                        new FieldLimit { Scope = "container", Field = "gpsSatellites", Min = 4, Severity = "danger" },
+                        new FieldLimit { Scope = "sp1", Field = "rotationRate", Max = 36, Severity = "danger" },
+                        new FieldLimit { Scope = "sp2", Field = "rotationRate", Max = 33, Severity = "warn" },
+                    ],
+                };
+
+                var limitsSaved = new ProfileCatalog(folder).Save(limited, "demo-limits");
+                if (limitsSaved.Error is null)
+                {
+                    var limitsStore = new Gcs.Transport.Settings.AppSettingsStore();
+                    limitsStore.Save(limitsStore.Load() with { ProfilePath = limitsSaved.FilePath });
+                }
+
+                Trace($"L seeded: {limitsSaved.FilePath} error={limitsSaved.Error ?? "-"}");
             }
 
             if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_PROFILE3") != "1")
