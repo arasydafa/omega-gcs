@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
+using Gcs.Core.Profile;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -73,6 +74,36 @@ public sealed partial class FlightDataViewModel : ObservableObject
     [ObservableProperty]
     private string gpsSatellites = "00";
 
+    // ----- limit alarms --------------------------------------------------
+    // Profile limits (FieldLimit) colour a readout when its latest reading leaves
+    // the declared min..max band: "ok" (default, keeps the normal foreground),
+    // "warn" or "danger". The Max. Altitude tile is deliberately exempt — it is a
+    // historical high-water mark, not a live reading.
+
+    [ObservableProperty]
+    private string altitudeSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string voltageSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string temperatureSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string containerPacketCountSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string gpsLatitudeSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string gpsLongitudeSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string gpsAltitudeSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string gpsSatellitesSeverity = FieldLimits.OkSeverity;
+
     // ----- updates --------------------------------------------------------
 
     /// <summary>
@@ -96,7 +127,9 @@ public sealed partial class FlightDataViewModel : ObservableObject
             };
 
             cards.Add(new PayloadCardViewModel(
-                services.Profile.Payloads[i].DisplayLabel(i), hasReleaseFlag));
+                services.Profile.Payloads[i].Name,
+                services.Profile.Payloads[i].DisplayLabel(i),
+                hasReleaseFlag));
         }
 
         return cards;
@@ -114,6 +147,10 @@ public sealed partial class FlightDataViewModel : ObservableObject
         Payloads.Clear();
         foreach (var card in cards)
             Payloads.Add(card);
+
+        // The new limits apply from the next frame; stale colours would otherwise
+        // linger on a station that is not currently receiving telemetry.
+        ResetSeverities();
     }
 
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
@@ -160,6 +197,58 @@ public sealed partial class FlightDataViewModel : ObservableObject
             card.Temperature = F(payload.Temperature, "00.0");
             card.RotationRate = F(Math.Abs(payload.RotationRate), "0000");
         }
+
+        ApplyLimits(packet);
+    }
+
+    /// <summary>
+    /// Colours every readout whose field carries a breached profile limit. Each surface
+    /// is one linear lookup over the (few) alarms of this frame, and an untouched
+    /// surface keeps its previous severity until the next frame or a profile change.
+    /// </summary>
+    private void ApplyLimits(TelemetryPacket packet)
+    {
+        IReadOnlyList<LimitAlarm> alarms =
+            FieldLimits.Evaluate(_services.Profile.Limits, packet);
+
+        AltitudeSeverity = SeverityOf(alarms, "container", "altitude");
+        VoltageSeverity = SeverityOf(alarms, "container", "voltage");
+        TemperatureSeverity = SeverityOf(alarms, "container", "temperature");
+        ContainerPacketCountSeverity = SeverityOf(alarms, "container", "packetCount");
+        GpsLatitudeSeverity = SeverityOf(alarms, "container", "latitude");
+        GpsLongitudeSeverity = SeverityOf(alarms, "container", "longitude");
+        GpsAltitudeSeverity = SeverityOf(alarms, "container", "gpsAltitude");
+        GpsSatellitesSeverity = SeverityOf(alarms, "container", "gpsSatellites");
+
+        foreach (PayloadCardViewModel card in Payloads)
+            card.ApplyLimits(alarms);
+    }
+
+    /// <summary>Severity of the scope+field pair, or "ok" when nothing was breached.</summary>
+    internal static string SeverityOf(IReadOnlyList<LimitAlarm> alarms, string scope, string field)
+    {
+        foreach (LimitAlarm alarm in alarms)
+        {
+            if (string.Equals(alarm.Scope, scope, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(alarm.Field, field, StringComparison.OrdinalIgnoreCase))
+            {
+                return alarm.Severity;
+            }
+        }
+
+        return FieldLimits.OkSeverity;
+    }
+
+    private void ResetSeverities()
+    {
+        AltitudeSeverity = FieldLimits.OkSeverity;
+        VoltageSeverity = FieldLimits.OkSeverity;
+        TemperatureSeverity = FieldLimits.OkSeverity;
+        ContainerPacketCountSeverity = FieldLimits.OkSeverity;
+        GpsLatitudeSeverity = FieldLimits.OkSeverity;
+        GpsLongitudeSeverity = FieldLimits.OkSeverity;
+        GpsAltitudeSeverity = FieldLimits.OkSeverity;
+        GpsSatellitesSeverity = FieldLimits.OkSeverity;
     }
 
     /// <summary>Keeps one card's release chip in sync with the container's R/N flag.</summary>
@@ -190,12 +279,16 @@ public sealed partial class FlightDataViewModel : ObservableObject
 /// </summary>
 public sealed partial class PayloadCardViewModel : ObservableObject
 {
-    public PayloadCardViewModel(string label, bool hasReleaseFlag)
+    public PayloadCardViewModel(string block, string label, bool hasReleaseFlag)
     {
+        Block = block;
         Label = label;
         HasReleaseFlag = hasReleaseFlag;
         Released = hasReleaseFlag ? "N" : string.Empty;
     }
+
+    /// <summary>Profile block name this card reads; a profile limit scopes to it.</summary>
+    public string Block { get; }
 
     /// <summary>Display name from the profile ("Payload 1" or a custom label).</summary>
     public string Label { get; }
@@ -221,4 +314,27 @@ public sealed partial class PayloadCardViewModel : ObservableObject
     /// <summary>True → green "R" chip, false → red "N" chip.</summary>
     [ObservableProperty]
     private bool isReleased;
+
+    // ----- limit alarms (see FlightDataViewModel; "ok" keeps the foreground) -----
+
+    [ObservableProperty]
+    private string packetCountSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string altitudeSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string temperatureSeverity = FieldLimits.OkSeverity;
+
+    [ObservableProperty]
+    private string rotationRateSeverity = FieldLimits.OkSeverity;
+
+    /// <summary>Colours this card's readings whose limits the latest frame breached.</summary>
+    public void ApplyLimits(IReadOnlyList<LimitAlarm> alarms)
+    {
+        PacketCountSeverity = FlightDataViewModel.SeverityOf(alarms, Block, "packetCount");
+        AltitudeSeverity = FlightDataViewModel.SeverityOf(alarms, Block, "altitude");
+        TemperatureSeverity = FlightDataViewModel.SeverityOf(alarms, Block, "temperature");
+        RotationRateSeverity = FlightDataViewModel.SeverityOf(alarms, Block, "rotationRate");
+    }
 }

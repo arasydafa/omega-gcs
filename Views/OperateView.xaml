@@ -92,8 +92,24 @@
                                                 VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Altitude" Style="{StaticResource Text.Label}" Foreground="{StaticResource Brush.Muted}" />
+                                    <!-- Profile limits colour a readout whose latest
+                                         reading leaves its min..max band; "ok" keeps
+                                         the plain foreground. -->
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.AltitudeValue}" Style="{StaticResource Text.MonoValue}" FontSize="{StaticResource Size.Display}" />
+                                        <TextBlock Text="{Binding FlightData.AltitudeValue}" FontSize="{StaticResource Size.Display}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding FlightData.AltitudeSeverity}" Value="warn">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FlightData.AltitudeSeverity}" Value="danger">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <TextBlock Text="m" Style="{StaticResource Text.Muted}" FontSize="16" VerticalAlignment="Bottom" Margin="8,0,0,7" />
                                     </StackPanel>
                                 </StackPanel>
@@ -120,7 +136,20 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.VoltageValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" />
+                                        <TextBlock Text="{Binding FlightData.VoltageValue}" FontSize="24">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding FlightData.VoltageSeverity}" Value="warn">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FlightData.VoltageSeverity}" Value="danger">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <TextBlock Text="V" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
                                     </StackPanel>
                                 </StackPanel>
@@ -138,7 +167,20 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.TemperatureValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" />
+                                        <TextBlock Text="{Binding FlightData.TemperatureValue}" FontSize="24">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding FlightData.TemperatureSeverity}" Value="warn">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FlightData.TemperatureSeverity}" Value="danger">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
                                     </StackPanel>
                                 </StackPanel>
@@ -155,7 +197,20 @@
                                                  Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" />
-                                    <TextBlock Text="{Binding FlightData.ContainerPacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="24" />
+                                    <TextBlock Text="{Binding FlightData.ContainerPacketCount}" FontSize="24">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding FlightData.ContainerPacketCountSeverity}" Value="warn">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding FlightData.ContainerPacketCountSeverity}" Value="danger">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
@@ -186,11 +241,37 @@
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0">
                                     <TextBlock Text="Latitude" Style="{StaticResource Text.Muted}" />
-                                    <TextBlock Text="{Binding FlightData.GpsLatitude}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
+                                    <TextBlock Text="{Binding FlightData.GpsLatitude}" FontSize="20">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding FlightData.GpsLatitudeSeverity}" Value="warn">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding FlightData.GpsLatitudeSeverity}" Value="danger">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Margin="0,4,0,0">
                                     <TextBlock Text="Longitude" Style="{StaticResource Text.Muted}" />
-                                    <TextBlock Text="{Binding FlightData.GpsLongitude}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
+                                    <TextBlock Text="{Binding FlightData.GpsLongitude}" FontSize="20">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding FlightData.GpsLongitudeSeverity}" Value="warn">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding FlightData.GpsLongitudeSeverity}" Value="danger">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                                 <StackPanel Grid.Row="2" Margin="0,4,0,0">
                                     <TextBlock Text="Time" Style="{StaticResource Text.Muted}" />
@@ -208,13 +289,39 @@
                                 <StackPanel Grid.Row="0">
                                     <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.GpsAltitude}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
+                                        <TextBlock Text="{Binding FlightData.GpsAltitude}" FontSize="20">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding FlightData.GpsAltitudeSeverity}" Value="warn">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FlightData.GpsAltitudeSeverity}" Value="danger">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,4" />
                                     </StackPanel>
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Margin="0,4,0,0">
                                     <TextBlock Text="Sats" Style="{StaticResource Text.Muted}" />
-                                    <TextBlock Text="{Binding FlightData.GpsSatellites}" Style="{StaticResource Text.MonoValue}" FontSize="20" />
+                                    <TextBlock Text="{Binding FlightData.GpsSatellites}" FontSize="20">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding FlightData.GpsSatellitesSeverity}" Value="warn">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding FlightData.GpsSatellitesSeverity}" Value="danger">
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Grid>
                         </Grid>
@@ -336,7 +443,20 @@
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
                                             <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" />
-                                            <TextBlock Text="{Binding PacketCount}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
+                                            <TextBlock Text="{Binding PacketCount}" FontSize="18">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding PacketCountSeverity}" Value="warn">
+                                                                <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding PacketCountSeverity}" Value="danger">
+                                                                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                             <!-- Release chip: only the first two payloads
                                                  have an R/N flag on the canonical wire;
                                                  beyond that the chip stays hidden. -->
@@ -351,12 +471,38 @@
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="6,0">
                                             <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" />
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Altitude}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
+                                                <TextBlock Text="{Binding Altitude}" FontSize="18">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding AltitudeSeverity}" Value="warn">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding AltitudeSeverity}" Value="danger">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
                                             <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" />
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Temperature}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
+                                                <TextBlock Text="{Binding Temperature}" FontSize="18">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding TemperatureSeverity}" Value="warn">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding TemperatureSeverity}" Value="danger">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
                                         </StackPanel>
@@ -364,7 +510,20 @@
                                         <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0">
                                             <TextBlock Text="Rotation" Style="{StaticResource Text.Muted}" />
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding RotationRate}" Style="{StaticResource Text.MonoValue}" FontSize="18" />
+                                                <TextBlock Text="{Binding RotationRate}" FontSize="18">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding RotationRateSeverity}" Value="warn">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding RotationRateSeverity}" Value="danger">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <TextBlock Text="rpm" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
                                         </StackPanel>
