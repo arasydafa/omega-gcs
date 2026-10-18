@@ -646,7 +646,7 @@ public partial class App : Application
 
             // sp3 clones the sp1 block's field layout, rebased past every index in use
             // (19..25 + 14 = 33..39), so the demo profile is schema-valid and the
-            // 49-field replay frames decode into three payloads.
+            // 52-field replay frames decode into three payloads.
             PayloadBinding sp3 = new()
             {
                 Name = "sp3",
@@ -667,21 +667,30 @@ public partial class App : Application
 
             // Per-payload attitude: Yaw / Pitch / Roll custom fields past the frame's
             // canonical positions (sp1 40..42, sp2 43..45, sp3 46..48); each pod then
-            // orients from its own wire in the twin.
+            // orients from its own wire in the twin. The container gets the same at
+            // 49..51 - a fixed east-facing pose, so the shell axis is stable and the
+            // orbit-proof camera can look straight down it at the whole pod ring.
+            // Type must be declared: an undeclared custom field resolves as text, and
+            // a text-typed field never becomes an angle (AttitudeSample rejects it).
             PayloadBinding WithAttitude(PayloadBinding payload, int baseIndex) => payload with
             {
                 Fields = payload.Fields
-                    .Append(new FieldBinding { Field = "Yaw", Index = baseIndex, Scale = 1.0 })
-                    .Append(new FieldBinding { Field = "Pitch", Index = baseIndex + 1, Scale = 1.0 })
-                    .Append(new FieldBinding { Field = "Roll", Index = baseIndex + 2, Scale = 1.0 })
+                    .Append(new FieldBinding { Field = "Yaw", Index = baseIndex, Scale = 1.0, Type = "double" })
+                    .Append(new FieldBinding { Field = "Pitch", Index = baseIndex + 1, Scale = 1.0, Type = "double" })
+                    .Append(new FieldBinding { Field = "Roll", Index = baseIndex + 2, Scale = 1.0, Type = "double" })
                     .ToArray(),
             };
 
             var demo = legacy with
             {
                 Name = "Demo 3 payloads",
-                Wire = legacy.Wire with { RequireFieldCount = 49 },
+                Wire = legacy.Wire with { RequireFieldCount = 52 },
                 ContainerModel = "models/demo-shell.obj",
+                Container = legacy.Container
+                    .Append(new FieldBinding { Field = "Yaw", Index = 49, Scale = 1.0, Type = "double" })
+                    .Append(new FieldBinding { Field = "Pitch", Index = 50, Scale = 1.0, Type = "double" })
+                    .Append(new FieldBinding { Field = "Roll", Index = 51, Scale = 1.0, Type = "double" })
+                    .ToArray(),
                 Payloads = new[]
                 {
                     WithAttitude(legacy.Payloads[0], 40) with { Model = "models/demo-pod1.obj" },
@@ -704,19 +713,19 @@ public partial class App : Application
     // octahedron), obviously not the built-in tube-and-box. Hardening removes
     // these with the rest of the self-test block.
     private const string DemoShellObj = """
-        # Omega self-test fixture: hexagonal prism (TEMP)
-        v 0.5 0 0
-        v 0.25 0 0.433
-        v -0.25 0 0.433
-        v -0.5 0 0
-        v -0.25 0 -0.433
-        v 0.25 0 -0.433
-        v 0.5 3 0
-        v 0.25 3 0.433
-        v -0.25 3 0.433
-        v -0.5 3 0
-        v -0.25 3 -0.433
-        v 0.25 3 -0.433
+        # Omega self-test fixture: slim hexagonal prism (TEMP)
+        v 0.35 0 0
+        v 0.175 0 0.303
+        v -0.175 0 0.303
+        v -0.35 0 0
+        v -0.175 0 -0.303
+        v 0.175 0 -0.303
+        v 0.35 3 0
+        v 0.175 3 0.303
+        v -0.175 3 0.303
+        v -0.35 3 0
+        v -0.175 3 -0.303
+        v 0.175 3 -0.303
         v 0 0 0
         v 0 3 0
         f 1 2 8 7
@@ -857,7 +866,8 @@ public partial class App : Application
             // TEMP DIAGNOSTIC: sp3 block (fields 33..39) for the live-swap proof; the
             // 33-field parser rejects these frames until the demo profile is applied.
             // Fields 40..48 then carry per-payload Yaw / Pitch / Roll - each pod of the
-            // twin orients from its own stream, and the slow sweeps prove it live.
+            // twin orients from its own stream - and 49..51 lock the container to a
+            // level east-facing pose for the orbit-proof screenshot camera.
             if (threePayloads)
             {
                 fields.AddRange(new[]
@@ -872,6 +882,7 @@ public partial class App : Application
                     $"{40 + i}", "20", "0",
                     "200", $"{35 + (i / 2)}", "15",
                     "300", "-10", $"{-25 + (i / 3)}",
+                    "90", "0", "0",
                 });
             }
 

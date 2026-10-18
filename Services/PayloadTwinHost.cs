@@ -88,6 +88,9 @@ public sealed class PayloadTwinHost : IDisposable
     private double _pitch = 16.0;
     private double _distance = 24.0;
 
+    /// <summary>TEMP DIAGNOSTIC: self-test orbit look-at override; null in normal operation.</summary>
+    private Point3D? _orbitTarget;
+
     private bool _disposed;
 
     public PayloadTwinHost(Viewport3D viewport, PayloadTwinViewModel viewModel)
@@ -96,6 +99,19 @@ public sealed class PayloadTwinHost : IDisposable
         _viewModel = viewModel;
         _services = viewModel.Services;
         _map = viewModel.Map;
+
+        // TEMP DIAGNOSTIC: OMEGA_SELFTEST_TWIN_ORBIT=1 parks the camera low and 3/4 to
+        // the demo pod ring (twin-diag.txt: locked container puts the ring at x=+1.72,
+        // y=5). From here the top pod clears above the shell, the bottom pod hangs
+        // below it and the front pod sits on the near face - all three at once, each in
+        // its own patch of screen. Hardening removes this with the rest of the block.
+        if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TWIN_ORBIT") == "1")
+        {
+            _yaw = 45.0;
+            _pitch = -10.0;
+            _distance = 13.5;
+            _orbitTarget = new Point3D(1.72, 5.0, 0);
+        }
 
         var lights = new ModelVisual3D();
         var lightGroup = new Model3DGroup();
@@ -348,6 +364,10 @@ public sealed class PayloadTwinHost : IDisposable
         _containerQuat = attitude;
         for (int i = 0; i < _rigs.Length && i < _viewModel.Modules.Count; i++)
             ApplyPodAttitude(_rigs[i], _viewModel.Modules[i]);
+
+        // TEMP DIAGNOSTIC: dump real geometry every frame so the orbit-proof camera can
+        // be aimed from facts; hardening removes this with the rest of the self-test block.
+        DumpTwinDiag();
     }
 
     /// <summary>
@@ -561,11 +581,43 @@ public sealed class PayloadTwinHost : IDisposable
             Math.Sin(pitch),
             Math.Cos(pitch) * Math.Cos(yaw));
 
-        var target = new Point3D(0, NoseShoulder * 0.55, 0);
+        // TEMP DIAGNOSTIC: the self-test orbit overrides the look-at point; normal
+        // operation always aims at the tube centre.
+        var target = _orbitTarget ?? new Point3D(0, NoseShoulder * 0.55, 0);
         Point3D position = target + (_distance * offset);
         _camera.Position = position;
         _camera.LookDirection = target - position;
         _camera.UpDirection = new Vector3D(0, 1, 0);
+    }
+
+    /// <summary>TEMP DIAGNOSTIC: world positions of the shell ends and every pod slot.</summary>
+    private void DumpTwinDiag()
+    {
+        if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TWIN_DIAG") != "1")
+            return;
+
+        var lines = new List<string>
+        {
+            $"attitude yaw={_map.AttitudeYaw} pitch={_map.AttitudePitch} roll={_map.AttitudeRoll}",
+            $"camera pos={_camera.Position} look={_camera.LookDirection}",
+            $"shell tail={_tilt.Transform.Transform(new Point3D(0, 0, 0))} " +
+            $"nose={_tilt.Transform.Transform(new Point3D(0, BodyHeight, 0))}",
+        };
+
+        // The pod centre is the rig chain's transform on its own origin; +Z through the
+        // chain gives the face normal the mesh actually presents to the camera.
+        for (int i = 0; i < _rigs.Length; i++)
+        {
+            Point3D centre = _rigs[i].Visual.Transform.Transform(new Point3D(0, 0, 0));
+            Point3D tip = _rigs[i].Visual.Transform.Transform(new Point3D(0, 0, 1));
+            lines.Add(
+                $"pod{i} centre={_tilt.Transform.Transform(centre)} " +
+                $"face={_tilt.Transform.Transform(tip) - _tilt.Transform.Transform(centre)}");
+        }
+
+        string dir = Path.Combine(Path.GetTempPath(), "opencode");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "twin-diag.txt"), string.Join(Environment.NewLine, lines));
     }
 
     // ----- mesh builders ----------------------------------------------------
