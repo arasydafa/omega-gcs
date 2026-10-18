@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gcs.Core.Geo;
 using Gcs.Core.Models;
 using Omega_Ground_Control_Station.Services;
 
@@ -211,6 +212,21 @@ public sealed partial class PayloadTwinModuleViewModel : ObservableObject
     [ObservableProperty]
     private double _spinDegreesPerSecond;
 
+    /// <summary>Attitude axes this payload's own stream reports (profile-bound Yaw / Pitch /
+    /// Roll custom fields); null on an axis the wire does not carry.</summary>
+    [ObservableProperty]
+    private double? _yaw;
+
+    [ObservableProperty]
+    private double? _pitch;
+
+    [ObservableProperty]
+    private double? _roll;
+
+    /// <summary>True → the pod renders at this payload's own attitude; false → flush mount.</summary>
+    [ObservableProperty]
+    private bool _hasAttitude;
+
     [ObservableProperty]
     private string _released = "N";
 
@@ -232,6 +248,15 @@ public sealed partial class PayloadTwinModuleViewModel : ObservableObject
         Temperature = F(payload.Temperature, "00.0");
         RotationRate = F(Math.Abs(payload.RotationRate), "000");
         SpinDegreesPerSecond = Math.Abs(payload.RotationRate);
+
+        // The pod orients from its OWN stream: the profile-bound Yaw / Pitch / Roll
+        // custom fields, the same convention the container attitude reads.
+        AttitudeSample attitude = AttitudeSample.FromCustomFields(payload.CustomFields);
+        Yaw = attitude.Heading;
+        Pitch = attitude.Pitch;
+        Roll = attitude.Roll;
+        HasAttitude = attitude.Heading is not null || attitude.Pitch is not null || attitude.Roll is not null;
+
         Status = TwinModuleStatus.Fresh;
     }
 

@@ -66,6 +66,9 @@ public sealed class PayloadTwinHost : IDisposable
     private double _previousAltitude;
     private Vector3D _trackDirection = new(0, 1, 0);
 
+    /// <summary>Container tilt of the last frame; pods cancel it out of their own attitude.</summary>
+    private AttitudeOrientation.Quat _containerQuat = new(0, 0, 0, 1);
+
     /// <summary>30 Hz pod animation; runs only while a pod is moving or spinning.</summary>
     private readonly DispatcherTimer _animation;
 
@@ -246,6 +249,11 @@ public sealed class PayloadTwinHost : IDisposable
                 rig.SpinRate = module.SpinDegreesPerSecond;
                 EnsureAnimating();
             });
+        else if (e.PropertyName is nameof(PayloadTwinModuleViewModel.Yaw)
+            or nameof(PayloadTwinModuleViewModel.Pitch)
+            or nameof(PayloadTwinModuleViewModel.Roll)
+            or nameof(PayloadTwinModuleViewModel.HasAttitude))
+            OnUi(() => ApplyPodAttitude(rig, module));
     }
 
     /// <summary>GMap objects are dependency objects: always touch them on their own thread.</summary>
@@ -304,6 +312,39 @@ public sealed class PayloadTwinHost : IDisposable
 
         // The WPF Quaternion takes the scalar first: (w, x, y, z).
         _tiltRotation.Quaternion = new Quaternion(attitude.W, attitude.X, attitude.Y, attitude.Z);
+
+        // Pods that report their own attitude express it inside this new tilt.
+        _containerQuat = attitude;
+        for (int i = 0; i < _rigs.Length && i < _viewModel.Modules.Count; i++)
+            ApplyPodAttitude(_rigs[i], _viewModel.Modules[i]);
+    }
+
+    /// <summary>
+    /// One pod's own attitude, expressed inside the tilted container. The payload's wire
+    /// reports a world-frame attitude in the same compass convention the container uses,
+    /// so the rotation between the mount yaw and the tilt cancels both out -
+    /// inverse(container) * pod * inverse(mount) - and the pod renders at exactly its
+    /// own orientation. A payload that reports no attitude keeps the identity: the flush
+    /// mount the layout placed, byte for byte the behaviour before this existed.
+    /// </summary>
+    private void ApplyPodAttitude(ModuleRig rig, PayloadTwinModuleViewModel module)
+    {
+        if (!module.HasAttitude)
+        {
+            rig.Relative.Quaternion = new Quaternion(1, 0, 0, 0);
+            return;
+        }
+
+        // Unbound axes read level / north: deterministic, and the normal profile
+        // binds all three anyway.
+        AttitudeOrientation.Quat pod = AttitudeOrientation.Quaternion(
+            module.Yaw ?? 0.0, module.Pitch ?? 0.0, module.Roll ?? 0.0);
+
+        AttitudeOrientation.Quat relative = AttitudeOrientation.Multiply(
+            AttitudeOrientation.Multiply(AttitudeOrientation.Conjugate(_containerQuat), pod),
+            AttitudeOrientation.Conjugate(rig.MountQuat));
+
+        rig.Relative.Quaternion = new Quaternion(relative.W, relative.X, relative.Y, relative.Z);
     }
 
     // ----- scene construction ----------------------------------------------
@@ -351,10 +392,19 @@ public sealed class PayloadTwinHost : IDisposable
         var root = new Transform3DGroup();
         root.Children.Add(new TranslateTransform3D(radial * Math.Cos(angle), y, radial * Math.Sin(angle)));
 
+        // Per-pod attitude slot, applied between the placement translate and the mount
+        // yaw: the pod's own wire reports a world-frame attitude, and this rotation
+        // expresses it inside the tilted container (see ApplyPodAttitude). Identity
+        // until the payload reports one - a profile without payload attitude keeps
+        // the flush mount exactly as it always rendered.
+        var relative = new QuaternionRotation3D(new Quaternion(1, 0, 0, 0));
+        root.Children.Add(new RotateTransform3D(relative));
+
         // Local +Z must point along the face normal: a Y rotation by (90deg - angle)
         // maps (0,0,1) onto (cos a, 0, sin a).
+        double mountDegrees = 90.0 - angle * 180.0 / Math.PI;
         root.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(
-            new Vector3D(0, 1, 0), 90.0 - angle * 180.0 / Math.PI)));
+            new Vector3D(0, 1, 0), mountDegrees)));
 
         var drift = new TranslateTransform3D();
         root.Children.Add(drift);
@@ -365,11 +415,17 @@ public sealed class PayloadTwinHost : IDisposable
         var visual = new ModelVisual3D { Content = pod, Transform = root };
         ApplyStatusFor(placement.Index, bodyBrush);
 
+        // The same yaw as a quaternion (axis +Y, angle mountDegrees, scalar last).
+        double half = mountDegrees * Math.PI / 360.0;
+        var mountQuat = new AttitudeOrientation.Quat(0, Math.Sin(half), 0, Math.Cos(half));
+
         return new ModuleRig
         {
             Visual = visual,
             Drift = drift,
             Spin = spin,
+            Relative = relative,
+            MountQuat = mountQuat,
             BodyBrush = bodyBrush,
             GlowBrush = glowBrush,
             Angle = angle,
@@ -586,6 +642,13 @@ public sealed class PayloadTwinHost : IDisposable
         public required ModelVisual3D Visual { get; init; }
         public required TranslateTransform3D Drift { get; init; }
         public required AxisAngleRotation3D Spin { get; init; }
+
+        /// <summary>Per-pod attitude slot between the placement translate and the mount yaw.</summary>
+        public required QuaternionRotation3D Relative { get; init; }
+
+        /// <summary>Mount yaw as a quaternion, so the pod can cancel it out of its own attitude.</summary>
+        public required AttitudeOrientation.Quat MountQuat { get; init; }
+
         public required SolidColorBrush BodyBrush { get; init; }
         public required SolidColorBrush GlowBrush { get; init; }
         public required double Angle { get; init; }
