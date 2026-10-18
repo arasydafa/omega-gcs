@@ -165,7 +165,8 @@
                                                  Width="34" Height="34"
                                                  Margin="0,0,10,0" />
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" />
+                                    <TextBlock Text="Temp" Style="{StaticResource Text.Muted}"
+                                               ToolTip="Container temperature" />
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding FlightData.TemperatureValue}" FontSize="24">
                                             <TextBlock.Style>
