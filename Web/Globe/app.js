@@ -17,6 +17,46 @@
   const TRAIL_COLOR = Cesium.Color.fromCssColorString("#FF9933");
   const NAVY = "#1E3A5F";
 
+  // The station boots the page with ?theme=dark when the dark palette is applied
+  // (Services/GlobeHost.cs); the appearance setting changes only on restart, so the
+  // page classifies itself once and keeps every rendering decision for itself.
+  const dark = new URLSearchParams(location.search).get("theme") === "dark";
+
+  // Palette per theme: shell colour, marker fills and label outlines follow the
+  // station brushes, and the imagery is dimmed for night reading instead of being
+  // swapped - the vendored offline set takes the same treatment through styleLayer.
+  const SKIN = dark
+    ? {
+        base: "#0b0f14",
+        arrowFill: "#6EA8FF",
+        gcsPoint: "#4C8DFF",
+        gcsOutline: "#0B0F14",
+        labelFill: "#E7EDF5",
+        labelOutline: "#0B0F14",
+        brightness: 0.45,
+        saturation: 0.65,
+        contrast: 1.05,
+      }
+    : {
+        base: "#f1f5f9",
+        arrowFill: NAVY,
+        gcsPoint: "#2563EB",
+        gcsOutline: "#FFFFFF",
+        labelFill: "#0F2440",
+        labelOutline: "#FFFFFF",
+        brightness: 1.0,
+        saturation: 1.0,
+        contrast: 1.0,
+      };
+
+  /** The active palette's treatment for one imagery layer (identity in light). */
+  function styleLayer(layer) {
+    layer.brightness = SKIN.brightness;
+    layer.saturation = SKIN.saturation;
+    layer.contrast = SKIN.contrast;
+    return layer;
+  }
+
   const bridge = window.chrome && window.chrome.webview;
 
   // Token-free world imagery; swapping provider = this one line. When tiles stop
@@ -39,11 +79,11 @@
     fullscreenButton: false,
     infoBox: false,
     selectionIndicator: false,
-    baseLayer: new Cesium.ImageryLayer(imageryProvider),
+    baseLayer: styleLayer(new Cesium.ImageryLayer(imageryProvider)),
     terrainProvider: new Cesium.EllipsoidTerrainProvider(),
   });
   viewer.scene.globe.depthTestAgainstTerrain = false;
-  viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#f1f5f9");
+  viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString(SKIN.base);
 
   // TEMP diagnostics: tile pipeline state for the selftest meta file.
   window.__omega = { pending: -1, errors: 0, viewer, first: null, imagery: "online", order: [] };
@@ -98,7 +138,7 @@
           return;
         }
         viewer.imageryLayers.removeAll();
-        viewer.imageryLayers.addImageryProvider(provider);
+        viewer.imageryLayers.addImageryLayer(styleLayer(new Cesium.ImageryLayer(provider)));
       })
       .catch(function () {
         window.__omega.order.push("tms-err");
@@ -117,7 +157,7 @@
     offlineImagery = false;
     window.__omega.imagery = "online";
     viewer.imageryLayers.removeAll();
-    viewer.imageryLayers.addImageryLayer(new Cesium.ImageryLayer(imageryProvider));
+    viewer.imageryLayers.addImageryLayer(styleLayer(new Cesium.ImageryLayer(imageryProvider)));
     if (bridge) {
       bridge.postMessage({ type: "imagery", mode: "online" });
     }
@@ -175,7 +215,7 @@
     ctx.lineTo(0, 6);
     ctx.lineTo(-17, 14);
     ctx.closePath();
-    ctx.fillStyle = NAVY;
+    ctx.fillStyle = SKIN.arrowFill;
     ctx.fill();
     ctx.lineWidth = 4;
     ctx.strokeStyle = "rgba(255,255,255,0.95)";
@@ -206,16 +246,16 @@
     ),
     point: {
       pixelSize: 11,
-      color: Cesium.Color.fromCssColorString("#2563EB"),
-      outlineColor: Cesium.Color.WHITE,
+      color: Cesium.Color.fromCssColorString(SKIN.gcsPoint),
+      outlineColor: Cesium.Color.fromCssColorString(SKIN.gcsOutline),
       outlineWidth: 2,
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     },
     label: {
       text: "GCS",
       font: "600 13px system-ui, sans-serif",
-      fillColor: Cesium.Color.fromCssColorString("#0F2440"),
-      outlineColor: Cesium.Color.WHITE,
+      fillColor: Cesium.Color.fromCssColorString(SKIN.labelFill),
+      outlineColor: Cesium.Color.fromCssColorString(SKIN.labelOutline),
       outlineWidth: 3,
       style: Cesium.LabelStyle.FILL_AND_OUTLINE,
       pixelOffset: new Cesium.Cartesian2(0, -22),

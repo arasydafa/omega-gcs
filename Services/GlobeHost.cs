@@ -158,12 +158,23 @@ public sealed class GlobeHost : IDisposable
 
             _core = core;
             Report("Loading the 3D map...", false);
-            core.Navigate(PageUrl);
+            core.Navigate(ThemePageUrl());
         }
         catch (Exception ex)
         {
             Report($"3D map unavailable - {FirstLine(ex.Message)}", false);
         }
+    }
+
+    /// <summary>
+    /// The page boots into the palette the station applied at start: the appearance
+    /// setting changes only on restart, so one query parameter at navigation is the
+    /// whole handshake - no runtime restyle has to cross the bridge.
+    /// </summary>
+    private static string ThemePageUrl()
+    {
+        string theme = Application.Current is App app ? app.AppliedTheme : "light";
+        return theme == "dark" ? PageUrl + "?theme=dark" : PageUrl;
     }
 
     private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)

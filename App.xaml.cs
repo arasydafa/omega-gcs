@@ -116,6 +116,9 @@ public partial class App : Application
         }
     }
 
+    /// <summary>The palette merged at start ("light" or "dark"); the globe page boots into it.</summary>
+    public string AppliedTheme { get; private set; } = "light";
+
     /// <summary>
     /// Merges the selected palette (settings &gt; Appearance, applies on start) followed by
     /// the icon set, which must come after the theme because Icon.Base defaults its
@@ -129,6 +132,8 @@ public partial class App : Application
         var dark = Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1"
             ? Environment.GetEnvironmentVariable("OMEGA_SELFTEST_THEME") == "dark"
             : string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase);
+
+        AppliedTheme = dark ? "dark" : "light";
 
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
