@@ -626,6 +626,10 @@ public partial class App : Application
                 if (File.Exists(demoPath))
                     File.Delete(demoPath);
 
+                string fixtureFolder = Path.Combine(folder, "models");
+                if (Directory.Exists(fixtureFolder))
+                    Directory.Delete(fixtureFolder, recursive: true);
+
                 var store = new Gcs.Transport.Settings.AppSettingsStore();
                 var settings = store.Load();
                 if (settings.ProfilePath is not null)
@@ -642,7 +646,7 @@ public partial class App : Application
 
             // sp3 clones the sp1 block's field layout, rebased past every index in use
             // (19..25 + 14 = 33..39), so the demo profile is schema-valid and the
-            // 40-field replay frames decode into three payloads.
+            // 49-field replay frames decode into three payloads.
             PayloadBinding sp3 = new()
             {
                 Name = "sp3",
@@ -651,11 +655,39 @@ public partial class App : Application
                     .ToArray(),
             };
 
+            // TEMP DIAGNOSTIC: fixture OBJ shapes next to the profile file (the twin
+            // resolves relative model paths against the profile folder first), so the
+            // screenshot proves shell + pod models render instead of the built-ins.
+            string models = Path.Combine(folder, "models");
+            Directory.CreateDirectory(models);
+            File.WriteAllText(Path.Combine(models, "demo-shell.obj"), DemoShellObj);
+            File.WriteAllText(Path.Combine(models, "demo-pod1.obj"), DemoPyramidObj);
+            File.WriteAllText(Path.Combine(models, "demo-pod2.obj"), DemoTetraObj);
+            File.WriteAllText(Path.Combine(models, "demo-pod3.obj"), DemoOctaObj);
+
+            // Per-payload attitude: Yaw / Pitch / Roll custom fields past the frame's
+            // canonical positions (sp1 40..42, sp2 43..45, sp3 46..48); each pod then
+            // orients from its own wire in the twin.
+            PayloadBinding WithAttitude(PayloadBinding payload, int baseIndex) => payload with
+            {
+                Fields = payload.Fields
+                    .Append(new FieldBinding { Field = "Yaw", Index = baseIndex, Scale = 1.0 })
+                    .Append(new FieldBinding { Field = "Pitch", Index = baseIndex + 1, Scale = 1.0 })
+                    .Append(new FieldBinding { Field = "Roll", Index = baseIndex + 2, Scale = 1.0 })
+                    .ToArray(),
+            };
+
             var demo = legacy with
             {
                 Name = "Demo 3 payloads",
-                Wire = legacy.Wire with { RequireFieldCount = 40 },
-                Payloads = legacy.Payloads.Append(sp3).ToArray(),
+                Wire = legacy.Wire with { RequireFieldCount = 49 },
+                ContainerModel = "models/demo-shell.obj",
+                Payloads = new[]
+                {
+                    WithAttitude(legacy.Payloads[0], 40) with { Model = "models/demo-pod1.obj" },
+                    WithAttitude(legacy.Payloads[1], 43) with { Model = "models/demo-pod2.obj" },
+                    WithAttitude(sp3, 46) with { Model = "models/demo-pod3.obj" },
+                },
             };
 
             var saved = new ProfileCatalog(folder).Save(demo, "demo-3payloads");
@@ -666,6 +698,90 @@ public partial class App : Application
             Trace("P seed-fail " + ex.Message);
         }
     }
+
+    // TEMP DIAGNOSTIC: fixture OBJ shapes for the self-test 3D model proof - a
+    // hexagonal prism shell and three distinct pod solids (pyramid, tetrahedron,
+    // octahedron), obviously not the built-in tube-and-box. Hardening removes
+    // these with the rest of the self-test block.
+    private const string DemoShellObj = """
+        # Omega self-test fixture: hexagonal prism (TEMP)
+        v 0.5 0 0
+        v 0.25 0 0.433
+        v -0.25 0 0.433
+        v -0.5 0 0
+        v -0.25 0 -0.433
+        v 0.25 0 -0.433
+        v 0.5 3 0
+        v 0.25 3 0.433
+        v -0.25 3 0.433
+        v -0.5 3 0
+        v -0.25 3 -0.433
+        v 0.25 3 -0.433
+        v 0 0 0
+        v 0 3 0
+        f 1 2 8 7
+        f 2 3 9 8
+        f 3 4 10 9
+        f 4 5 11 10
+        f 5 6 12 11
+        f 6 1 7 12
+        f 13 2 1
+        f 13 3 2
+        f 13 4 3
+        f 13 5 4
+        f 13 6 5
+        f 13 1 6
+        f 14 7 8
+        f 14 8 9
+        f 14 9 10
+        f 14 10 11
+        f 14 11 12
+        f 14 12 7
+        """;
+
+    private const string DemoPyramidObj = """
+        # Omega self-test fixture: square pyramid (TEMP)
+        v -0.5 -0.4 -0.5
+        v 0.5 -0.4 -0.5
+        v 0.5 -0.4 0.5
+        v -0.5 -0.4 0.5
+        v 0 0.6 0
+        f 1 2 5
+        f 2 3 5
+        f 3 4 5
+        f 4 1 5
+        f 1 4 3 2
+        """;
+
+    private const string DemoTetraObj = """
+        # Omega self-test fixture: tetrahedron (TEMP)
+        v 0 0.6 0
+        v 0.55 -0.4 0.32
+        v -0.55 -0.4 0.32
+        v 0 -0.4 -0.64
+        f 1 2 3
+        f 1 3 4
+        f 1 4 2
+        f 2 4 3
+        """;
+
+    private const string DemoOctaObj = """
+        # Omega self-test fixture: octahedron (TEMP)
+        v 0 0.7 0
+        v 0.5 0 0
+        v 0 0 0.5
+        v -0.5 0 0
+        v 0 0 -0.5
+        v 0 -0.7 0
+        f 1 2 3
+        f 1 3 4
+        f 1 4 5
+        f 1 5 2
+        f 6 3 2
+        f 6 4 3
+        f 6 5 4
+        f 6 2 5
+        """;
 
     /// <summary>
     /// 60 telemetry frames in the Data_Dummy_GUI_Bamantara.ino shape (33 fields) with
@@ -740,6 +856,8 @@ public partial class App : Application
 
             // TEMP DIAGNOSTIC: sp3 block (fields 33..39) for the live-swap proof; the
             // 33-field parser rejects these frames until the demo profile is applied.
+            // Fields 40..48 then carry per-payload Yaw / Pitch / Roll - each pod of the
+            // twin orients from its own stream, and the slow sweeps prove it live.
             if (threePayloads)
             {
                 fields.AddRange(new[]
@@ -751,6 +869,9 @@ public partial class App : Application
                     (420 - (i * 2)).ToString(),
                     "29.9",
                     "36",
+                    $"{40 + i}", "20", "0",
+                    "200", $"{35 + (i / 2)}", "15",
+                    "300", "-10", $"{-25 + (i / 3)}",
                 });
             }
 
