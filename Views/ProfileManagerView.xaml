@@ -18,7 +18,7 @@
 
         <!-- Entries list: thin card with hover / selection, no OS chrome. -->
         <Style x:Key="ProfileList" TargetType="ListBox">
-            <Setter Property="Background" Value="White" />
+            <Setter Property="Background" Value="{StaticResource Brush.Panel}" />
             <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="0" />
@@ -52,10 +52,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="#F5F7FA" />
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource Brush.Surface}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Row" Property="Background" Value="#EEF2F7" />
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource Brush.NavyBg}" />
                                 <Setter TargetName="Accent" Property="Visibility" Value="Visible" />
                             </Trigger>
                         </ControlTemplate.Triggers>

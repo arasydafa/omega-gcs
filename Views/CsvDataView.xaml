@@ -30,7 +30,7 @@
                         ToolTip="Import a CSV file (legacy Import button)">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl Style="{StaticResource Icon.FileImport}" Width="20" Height="20"
-                                         Foreground="{StaticResource Brush.White}"
+                                         Foreground="{StaticResource Brush.OnAccent}"
                                          VerticalAlignment="Center" Margin="0,0,8,0" />
                         <TextBlock Text="Import CSV" Style="{StaticResource Text.Label}"
                                    VerticalAlignment="Center" />

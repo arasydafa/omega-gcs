@@ -113,7 +113,7 @@
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Stage}" Value="Map">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
-                                        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -128,7 +128,7 @@
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
-                                        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -144,7 +144,7 @@
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Stage}" Value="Globe">
                                         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
-                                        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>

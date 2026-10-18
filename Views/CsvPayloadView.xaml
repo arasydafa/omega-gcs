@@ -97,7 +97,7 @@
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
                                                 <Setter Property="Text" Value="IDLE" />
-                                                <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding LogOn}" Value="True">
                                                         <Setter Property="Text" Value="RECORDING" />

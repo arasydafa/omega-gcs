@@ -516,7 +516,7 @@
                             </Style>
                         </Border.Style>
                         <TextBlock Text="{Binding Serial.PortStatusText}"
-                                   Foreground="{StaticResource Brush.White}"
+                                   Foreground="{StaticResource Brush.OnAccent}"
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
                     </Border>

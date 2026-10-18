@@ -71,9 +71,17 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     private static readonly string[] PayloadColors =
         ["#EA4335", "#4285F4", "#9C27B0", "#00ACC1", "#F9AB00", "#E91E63"];
 
-    // ----- Omega light theme (Brush.Border #e2e5ea grid, Brush.Muted #5b6470 text) -----
-    private static readonly SKColor GridColor = SKColor.Parse("#E2E5EA");
-    private static readonly SKColor AxisTextColor = SKColor.Parse("#5B6470");
+    // ----- Theme contract: grid and axis text follow the active palette -----
+    // Resolved from the theme dictionary merged at startup; the fallbacks are the
+    // light values, so a chart built without an Application still renders.
+    private static SKColor GridColor => ThemeColor("Brush.Border", "#E2E5EA");
+
+    private static SKColor AxisTextColor => ThemeColor("Brush.Muted", "#5B6470");
+
+    private static SKColor ThemeColor(string key, string fallback)
+        => Application.Current?.TryFindResource(key) is System.Windows.Media.SolidColorBrush brush
+            ? new SKColor(brush.Color.R, brush.Color.G, brush.Color.B, brush.Color.A)
+            : SKColor.Parse(fallback);
 
     private readonly GcsAppServices _services;
     private readonly Stopwatch _clock = new();

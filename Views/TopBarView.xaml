@@ -7,7 +7,7 @@
              d:DesignHeight="101" d:DesignWidth="1920">
     <!-- Top bar: Omega wordmark + station identity, workspace switcher (center),
          Restart/Power (right). -->
-    <Border Background="{StaticResource Brush.White}"
+    <Border Background="{StaticResource Brush.Panel}"
             BorderBrush="{StaticResource Brush.Border}"
             BorderThickness="0,0,0,1"
             Padding="24,10">
@@ -22,7 +22,7 @@
                         VerticalAlignment="Center">
                     <TextBlock Text="&#x3A9;"
                                FontSize="44"
-                               Foreground="{StaticResource Brush.White}"
+                               Foreground="{StaticResource Brush.OnAccent}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                 </Border>
@@ -56,9 +56,9 @@
                         Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl Style="{StaticResource Icon.Power}" Width="20" Height="20"
-                                         Foreground="{StaticResource Brush.White}" />
+                                         Foreground="{StaticResource Brush.OnAccent}" />
                         <TextBlock Text="Power" Style="{StaticResource Text.Label}"
-                                   Foreground="{StaticResource Brush.White}"
+                                   Foreground="{StaticResource Brush.OnAccent}"
                                    VerticalAlignment="Center" Margin="8,0,0,0" />
                     </StackPanel>
                 </Button>
@@ -85,7 +85,7 @@
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Workspace}" Value="Operate">
                                             <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
-                                            <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -100,7 +100,7 @@
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Workspace}" Value="Analyze">
                                             <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
-                                            <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -116,7 +116,7 @@
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Workspace}" Value="Config">
                                             <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
-                                            <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

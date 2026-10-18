@@ -86,6 +86,13 @@
     <Color x:Key="Color.Text">#0b0d10</Color>
     <Color x:Key="Color.Muted">#5b6470</Color>
     <Color x:Key="Color.White">#ffffff</Color>
+    <!-- Two roles the light palette serves with one white. Panel is the raised
+         neutral surface (cards, inputs, popups, rows); OnAccent is content that
+         sits on a filled accent (button labels, ticks, selected segments). Light
+         keeps both #ffffff; the dark palette revalues them independently, and
+         Brush.White keeps meaning literal white (knobs, strokes over the map). -->
+    <Color x:Key="Color.Panel">#ffffff</Color>
+    <Color x:Key="Color.OnAccent">#ffffff</Color>
 
     <!-- ===== Brushes ===== -->
     <SolidColorBrush x:Key="Brush.Navy" Color="{StaticResource Color.Navy}" />
@@ -111,6 +118,8 @@
     <SolidColorBrush x:Key="Brush.Text" Color="{StaticResource Color.Text}" />
     <SolidColorBrush x:Key="Brush.Muted" Color="{StaticResource Color.Muted}" />
     <SolidColorBrush x:Key="Brush.White" Color="{StaticResource Color.White}" />
+    <SolidColorBrush x:Key="Brush.Panel" Color="{StaticResource Color.Panel}" />
+    <SolidColorBrush x:Key="Brush.OnAccent" Color="{StaticResource Color.OnAccent}" />
 
     <!-- Focus ring: rgb(30 58 95 / 0.2) -->
     <SolidColorBrush x:Key="Brush.FocusRing" Color="#331e3a5f" />
@@ -176,7 +185,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
         <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
         <Setter Property="Background" Value="{StaticResource Brush.Navy}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -404,7 +413,7 @@
     </Style>
 
     <Style x:Key="Text.ReleaseChip" TargetType="TextBlock" BasedOn="{StaticResource Text.Default}">
-        <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
@@ -417,7 +426,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
         <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
         <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
-        <Setter Property="Background" Value="{StaticResource Brush.White}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Panel}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="{StaticResource Space.Input}" />
@@ -473,7 +482,7 @@
 
     <!-- Card surface (radius-lg, border, soft shadow) -->
     <Style x:Key="Border.Card" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource Brush.White}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Panel}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
@@ -494,14 +503,14 @@
                     <StackPanel Orientation="Horizontal" Background="Transparent">
                         <Border x:Name="Bullet"
                                 Width="20" Height="20"
-                                Background="{StaticResource Brush.White}"
+                                Background="{StaticResource Brush.Panel}"
                                 BorderBrush="{StaticResource Brush.Border}"
                                 BorderThickness="1.5"
                                 CornerRadius="6"
                                 VerticalAlignment="Center">
                             <Path x:Name="Tick"
                                   Data="M 3.5 7 L 6 9.5 L 11.5 4"
-                                  Stroke="{StaticResource Brush.White}"
+                                  Stroke="{StaticResource Brush.OnAccent}"
                                   StrokeThickness="2"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -542,7 +551,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
         <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
         <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
-        <Setter Property="Background" Value="{StaticResource Brush.White}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Panel}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="Padding" Value="{StaticResource Space.Input}" />
         <Setter Property="MinHeight" Value="36" />
@@ -593,7 +602,7 @@
                                AllowsTransparency="True"
                                IsOpen="{TemplateBinding IsDropDownOpen}"
                                PopupAnimation="Fade">
-                            <Border Background="{StaticResource Brush.White}"
+                            <Border Background="{StaticResource Brush.Panel}"
                                     BorderBrush="{StaticResource Brush.Border}"
                                     BorderThickness="1"
                                     CornerRadius="{StaticResource Radius.Sm}"
@@ -833,7 +842,7 @@
     </Style>
 
     <Style x:Key="DataGrid.Row" TargetType="DataGridRow">
-        <Setter Property="Background" Value="{StaticResource Brush.White}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Panel}" />
         <Style.Triggers>
             <Trigger Property="AlternationIndex" Value="1">
                 <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
@@ -842,11 +851,11 @@
     </Style>
 
     <Style x:Key="DataGrid.Omega" TargetType="DataGrid">
-        <Setter Property="Background" Value="{StaticResource Brush.White}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Panel}" />
         <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="RowBackground" Value="{StaticResource Brush.White}" />
+        <Setter Property="RowBackground" Value="{StaticResource Brush.Panel}" />
         <Setter Property="AlternatingRowBackground" Value="{StaticResource Brush.Surface}" />
         <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource Brush.Border}" />
         <Setter Property="VerticalGridLinesBrush" Value="{StaticResource Brush.Border}" />
