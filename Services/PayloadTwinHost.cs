@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -32,6 +33,10 @@ public sealed class PayloadTwinHost : IDisposable
     private const double BodyRadius = 1.6;
     private const double NoseShoulder = 7.8;
 
+    /// <summary>Operator models are normalized to the procedural meshes' visual weight.</summary>
+    private const double ShellTargetSize = BodyHeight;
+    private const double PodTargetSize = 1.9;
+
     private const double MinPitch = 5.0;
     private const double MaxPitch = 85.0;
     private const double MinDistance = 9.0;
@@ -45,11 +50,18 @@ public sealed class PayloadTwinHost : IDisposable
 
     private readonly Viewport3D _viewport;
     private readonly PayloadTwinViewModel _viewModel;
+    private readonly GcsAppServices _services;
     private readonly MapViewModel _map;
     private readonly PerspectiveCamera _camera = new() { FieldOfView = 38 };
 
     private readonly ModelVisual3D _tilt = new();
     private readonly QuaternionRotation3D _tiltRotation = new(new Quaternion(1, 0, 0, 0));
+
+    /// <summary>The container body visual; its content is rebuilt on a live profile swap.</summary>
+    private readonly ModelVisual3D _shell = new();
+
+    /// <summary>Operator-supplied model meshes; rebuilt per profile swap to re-try the disk.</summary>
+    private TwinModelFactory _models = new();
 
     private ModuleRig[] _rigs = Array.Empty<ModuleRig>();
 
@@ -82,6 +94,7 @@ public sealed class PayloadTwinHost : IDisposable
     {
         _viewport = viewport;
         _viewModel = viewModel;
+        _services = viewModel.Services;
         _map = viewModel.Map;
 
         var lights = new ModelVisual3D();
@@ -91,7 +104,8 @@ public sealed class PayloadTwinHost : IDisposable
         lights.Content = lightGroup;
 
         _tilt.Transform = new RotateTransform3D(_tiltRotation, 0, BodyHeight / 2.0, 0);
-        _tilt.Children.Add(new ModelVisual3D { Content = BuildShell() });
+        _shell.Content = BuildShell();
+        _tilt.Children.Add(_shell);
 
         IReadOnlyList<PayloadTwinLayout.ModulePlacement> placements =
             PayloadTwinLayout.Place(viewModel.Modules.Count);
@@ -122,6 +136,7 @@ public sealed class PayloadTwinHost : IDisposable
         viewModel.Modules.CollectionChanged += OnModulesChanged;
 
         _map.ContainerFixChanged += OnContainerFixChanged;
+        _services.ProfileChanged += OnProfileChanged;
         ApplyAttitude();
     }
 
@@ -225,6 +240,22 @@ public sealed class PayloadTwinHost : IDisposable
 
     private void OnContainerFixChanged(object? sender, EventArgs e)
         => OnUi(ApplyAttitude);
+
+    /// <summary>
+    /// The mission profile was swapped live: the model slots may point at different
+    /// files now, so the container shell is re-resolved and the mesh cache starts
+    /// fresh. The pod ring follows through the module rebuild this host already
+    /// listens to - both land on the dispatcher after the swap.
+    /// </summary>
+    private void OnProfileChanged(object? sender, EventArgs e)
+        => OnUi(() =>
+        {
+            if (_disposed)
+                return;
+
+            _models = new TwinModelFactory();
+            _shell.Content = BuildShell();
+        });
 
     private void OnModulePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -349,10 +380,26 @@ public sealed class PayloadTwinHost : IDisposable
 
     // ----- scene construction ----------------------------------------------
 
-    /// <summary>The container body: capped navy tube plus the orange nose cone.</summary>
+    /// <summary>
+    /// The container body: the operator's model when the profile names one, else the
+    /// capped navy tube plus the orange nose cone. A custom model is normalized to the
+    /// procedural shell's height and lifted to its span (0..10), so the camera framing
+    /// and the pod ring stay exactly where they were.
+    /// </summary>
     private Model3D BuildShell()
     {
         var bodyMaterial = new DiffuseMaterial(Frozen(KeyColor("Brush.Navy", Color.FromRgb(0x1E, 0x3A, 0x5F))));
+
+        MeshGeometry3D? custom = _models.Load(
+            _services.Profile.ContainerModel, ProfileDirectory(), ShellTargetSize);
+
+        if (custom is not null)
+        {
+            var model = new GeometryModel3D(custom, bodyMaterial) { BackMaterial = bodyMaterial };
+            model.Transform = FrozenTranslate(0.0, BodyHeight / 2.0, 0.0);
+            return model;
+        }
+
         var noseMaterial = new DiffuseMaterial(Frozen(Accent));
 
         var body = new GeometryModel3D(BuildTube(BodyRadius, NoseShoulder), bodyMaterial)
@@ -383,7 +430,13 @@ public sealed class PayloadTwinHost : IDisposable
         material.Children.Add(new DiffuseMaterial(bodyBrush));
         material.Children.Add(new EmissiveMaterial(glowBrush));
 
-        var pod = new GeometryModel3D(BuildPodBox(), material) { BackMaterial = material };
+        // The payload's own model when the profile names one; the box otherwise.
+        var payloads = _services.Profile.Payloads;
+        MeshGeometry3D? custom = placement.Index < payloads.Count
+            ? _models.Load(payloads[placement.Index].Model, ProfileDirectory(), PodTargetSize)
+            : null;
+
+        var pod = new GeometryModel3D(custom ?? BuildPodBox(), material) { BackMaterial = material };
 
         double angle = placement.AngleRadians;
         double radial = BodyRadius * 0.9;
@@ -618,6 +671,20 @@ public sealed class PayloadTwinHost : IDisposable
         return brush;
     }
 
+    private static TranslateTransform3D FrozenTranslate(double x, double y, double z)
+    {
+        var transform = new TranslateTransform3D(x, y, z);
+        transform.Freeze();
+        return transform;
+    }
+
+    /// <summary>Directory of the active profile file; null while the built-in default is in use.</summary>
+    private string? ProfileDirectory()
+    {
+        string? path = _services.Settings.ProfilePath;
+        return string.IsNullOrEmpty(path) ? null : Path.GetDirectoryName(path);
+    }
+
     private static Color KeyColor(string key, Color fallback)
         => Application.Current?.TryFindResource(key) is SolidColorBrush brush ? brush.Color : fallback;
 
@@ -630,6 +697,7 @@ public sealed class PayloadTwinHost : IDisposable
         _animation.Stop();
         _animation.Tick -= OnAnimationTick;
         _map.ContainerFixChanged -= OnContainerFixChanged;
+        _services.ProfileChanged -= OnProfileChanged;
         _viewModel.Modules.CollectionChanged -= OnModulesChanged;
         UnsubscribeModules();
 

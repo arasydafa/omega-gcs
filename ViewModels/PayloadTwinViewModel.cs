@@ -46,6 +46,9 @@ public sealed partial class PayloadTwinViewModel : ObservableObject, IDisposable
     /// <summary>The trajectory scene's view model - the twin mirrors its live attitude.</summary>
     public MapViewModel Map { get; }
 
+    /// <summary>App services (profile, settings, events) for the 3D host that renders this card.</summary>
+    internal GcsAppServices Services => _services;
+
     /// <summary>One module per payload block, in profile order.</summary>
     public ObservableCollection<PayloadTwinModuleViewModel> Modules { get; }
 
