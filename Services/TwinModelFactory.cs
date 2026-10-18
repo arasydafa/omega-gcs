@@ -41,8 +41,9 @@ public sealed class TwinModelFactory
         return mesh;
     }
 
-    /// <summary>Absolute paths stand; relative paths prefer the profile folder, then the exe folder.</summary>
-    private static string Resolve(string model, string? profileDirectory)
+    /// <summary>Absolute paths stand; relative paths prefer the profile folder, then the exe folder.
+    /// Public so the profile editor can show the same resolution the twin uses.</summary>
+    public static string Resolve(string model, string? profileDirectory)
     {
         if (Path.IsPathRooted(model))
             return model;

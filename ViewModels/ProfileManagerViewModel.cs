@@ -34,6 +34,15 @@ public sealed partial class ProfileSectionItem : ObservableObject
     [ObservableProperty]
     private string label = string.Empty;
 
+    /// <summary>Optional 3D model file for this section's twin shape (glb, gltf, obj, stl);
+    /// empty falls back to the built-in procedural shape.</summary>
+    [ObservableProperty]
+    private string model = string.Empty;
+
+    /// <summary>True when Model names a file that does not resolve on disk (hint only).</summary>
+    [ObservableProperty]
+    private bool modelMissing;
+
     /// <summary>True for payload blocks; the container's identity is fixed.</summary>
     public bool CanEditName => !IsContainer;
 }
@@ -420,6 +429,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             {
                 Name = section.Name.Trim(),
                 Label = section.Label.Trim(),
+                Model = NullIfEmpty(section.Model),
                 Fields = _payloadRows[i].Select(r => r.ToBinding()).ToArray(),
             };
         }
@@ -427,6 +437,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         return _original with
         {
             Name = ProfileName.Trim(),
+            ContainerModel = NullIfEmpty(Sections[0].Model),
             Wire = _original.Wire with
             {
                 Header = WireHeader,
@@ -476,7 +487,14 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         _payloadRows.Clear();
         Sections.Clear();
 
-        var containerSection = new ProfileSectionItem { IsContainer = true, PayloadIndex = -1, Title = "Container" };
+        var containerSection = new ProfileSectionItem
+        {
+            IsContainer = true,
+            PayloadIndex = -1,
+            Title = "Container",
+            Model = profile.ContainerModel ?? string.Empty,
+        };
+        containerSection.ModelMissing = ModelFileExists(containerSection.Model);
         containerSection.PropertyChanged += OnSectionChanged;
         Sections.Add(containerSection);
 
@@ -497,7 +515,9 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
                 Title = $"Payload {i + 1}",
                 Name = payload.Name,
                 Label = payload.Label,
+                Model = payload.Model ?? string.Empty,
             };
+            section.ModelMissing = ModelFileExists(section.Model);
             section.PropertyChanged += OnSectionChanged;
             Sections.Add(section);
         }
@@ -541,9 +561,34 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
     private void OnSectionChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ProfileSectionItem.Name) or nameof(ProfileSectionItem.Label))
+        if (e.PropertyName is nameof(ProfileSectionItem.Name) or nameof(ProfileSectionItem.Label)
+            or nameof(ProfileSectionItem.Model))
             MarkDirty();
+
+        if (e.PropertyName is nameof(ProfileSectionItem.Model) && sender is ProfileSectionItem section)
+            section.ModelMissing = ModelFileExists(section.Model);
     }
+
+    /// <summary>
+    /// Whether the section's model file resolves on disk - the same resolution the twin
+    /// uses (profile folder, then program folder). Drives the hint under the editor box;
+    /// a miss is never an error, the twin renders its built-in shape.
+    /// </summary>
+    private bool ModelFileExists(string model)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+            return false;
+
+        string? profileDirectory = string.IsNullOrEmpty(_services.Settings.ProfilePath)
+            ? null
+            : Path.GetDirectoryName(_services.Settings.ProfilePath);
+
+        return File.Exists(TwinModelFactory.Resolve(model.Trim(), profileDirectory));
+    }
+
+    /// <summary>Empty editor strings become null slots in the profile record.</summary>
+    private static string? NullIfEmpty(string value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Highest wire index in use across container and payload fields (-1 when none).</summary>
     private int HighestIndex()
