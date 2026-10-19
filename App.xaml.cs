@@ -438,6 +438,28 @@ public partial class App : Application
                              $"rows='{string.Join("; ", limitsVm.ProfileManager.Limits.Select(r => $"{r.Field} {r.Min}..{r.Max} {r.Severity}"))}'");
                 }
 
+                // TEMP DIAGNOSTIC: the header width policy as numbers - every grid
+                // column's rendered width against its header's measured need, so a
+                // font, palette or layout change that ever narrows a header flags
+                // CLIP in the text twin before a screenshot has to catch it.
+                var grids = new List<System.Windows.Controls.DataGrid>();
+                Collect(window, grids);
+                foreach (System.Windows.Controls.DataGrid probeGrid in grids)
+                {
+                    foreach (System.Windows.Controls.DataGridColumn column in probeGrid.Columns)
+                    {
+                        if (column.Header is not string header || header.Length == 0
+                            || column.ActualWidth <= 0)
+                        {
+                            continue;
+                        }
+
+                        double need = HeaderNeed(header);
+                        text.Add($"[col] '{header}' w={(int)column.ActualWidth} need={(int)need}" +
+                                 (column.ActualWidth + 0.5 < need ? " CLIP" : ""));
+                    }
+                }
+
                 File.WriteAllLines(textPath, text);
 
                 // TEMP DIAGNOSTIC: the payload twin card gets its own close-up - a crop
@@ -602,6 +624,40 @@ public partial class App : Application
 
             node = System.Windows.Media.VisualTreeHelper.GetParent(node);
         }
+    }
+
+    /// <summary>Depth-first visual-tree collection of every element of a type.</summary>
+    private static void Collect<T>(DependencyObject root, List<T> hits) where T : DependencyObject
+    {
+        if (root is T match)
+            hits.Add(match);
+
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+            Collect<T>(System.Windows.Media.VisualTreeHelper.GetChild(root, i), hits);
+    }
+
+    /// <summary>
+    /// Rendered need of one grid header: its text at the header style's exact metrics
+    /// (Plus Jakarta Sans SemiBold at Size.Xs, DataGrid.Header padding 10,8) - the same
+    /// measure the column floors in the CSV views were sized against.
+    /// </summary>
+    private static double HeaderNeed(string text)
+    {
+        var formatted = new System.Windows.Media.FormattedText(
+            text,
+            System.Globalization.CultureInfo.CurrentCulture,
+            System.Windows.FlowDirection.LeftToRight,
+            new System.Windows.Media.Typeface(
+                OmegaFonts.Ui,
+                System.Windows.FontStyles.Normal,
+                System.Windows.FontWeights.SemiBold,
+                System.Windows.FontStretches.Normal),
+            12.0,
+            System.Windows.Media.Brushes.Black,
+            1.0);
+
+        return Math.Ceiling(formatted.Width) + 20;
     }
 
     /// <summary>

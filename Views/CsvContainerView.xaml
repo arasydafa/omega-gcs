@@ -89,26 +89,32 @@
                       ItemsSource="{Binding Rows}"
                       vm:CsvGridScroll.Version="{Binding RowVersion}"
                       vm:CsvGridColumns.Columns="{Binding CustomColumns}">
+                <!-- Width policy: star shares the viewport, each floor = that header's
+                     rendered need (Plus Jakarta Sans SemiBold at Size.Xs plus the
+                     DataGrid.Header 10,8 padding) with an 8px safety margin - the
+                     tightest pair (SP2 Packet Count need 124) sits on 132, everything
+                     else at 116. The header tooltip in the theme stays the last-resort
+                     fallback, e.g. a column the user drags narrow. -->
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Team ID"          Binding="{Binding TeamId}"          Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Mission Time"     Binding="{Binding MissionTime}"     Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Packet Count"     Binding="{Binding PacketCount}"     Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Packet Type"      Binding="{Binding PacketType}"      Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Mode"             Binding="{Binding Mode}"             Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="SP1 Released"     Binding="{Binding Sp1Released}"     Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="SP2 Released"     Binding="{Binding Sp2Released}"     Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Altitude"         Binding="{Binding Altitude}"         Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Temperature"      Binding="{Binding Temperature}"      Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Voltage"          Binding="{Binding Voltage}"          Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="GPS Time"         Binding="{Binding GpsTime}"         Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="GPS Latitude"     Binding="{Binding Latitude}"        Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="GPS Longitude"    Binding="{Binding Longitude}"       Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="GPS Altitude"     Binding="{Binding GpsAltitude}"     Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="GPS Satellites"   Binding="{Binding GpsSatellites}"   Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="Software State"   Binding="{Binding SoftwareState}"   Width="*" MinWidth="108" />
-                    <DataGridTextColumn Header="SP1 Packet Count" Binding="{Binding Sp1PacketCount}" Width="*" MinWidth="124" />
-                    <DataGridTextColumn Header="SP2 Packet Count" Binding="{Binding Sp2PacketCount}" Width="*" MinWidth="124" />
-                    <DataGridTextColumn Header="CMD Echo"         Binding="{Binding CmdEcho}"         Width="*" MinWidth="108" />
+                    <DataGridTextColumn Header="Team ID"          Binding="{Binding TeamId}"          Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Mission Time"     Binding="{Binding MissionTime}"     Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Packet Count"     Binding="{Binding PacketCount}"     Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Packet Type"      Binding="{Binding PacketType}"      Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Mode"             Binding="{Binding Mode}"             Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="SP1 Released"     Binding="{Binding Sp1Released}"     Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="SP2 Released"     Binding="{Binding Sp2Released}"     Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Altitude"         Binding="{Binding Altitude}"         Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Temperature"      Binding="{Binding Temperature}"      Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Voltage"          Binding="{Binding Voltage}"          Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="GPS Time"         Binding="{Binding GpsTime}"         Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="GPS Latitude"     Binding="{Binding Latitude}"        Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="GPS Longitude"    Binding="{Binding Longitude}"       Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="GPS Altitude"     Binding="{Binding GpsAltitude}"     Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="GPS Satellites"   Binding="{Binding GpsSatellites}"   Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="Software State"   Binding="{Binding SoftwareState}"   Width="*" MinWidth="116" />
+                    <DataGridTextColumn Header="SP1 Packet Count" Binding="{Binding Sp1PacketCount}" Width="*" MinWidth="132" />
+                    <DataGridTextColumn Header="SP2 Packet Count" Binding="{Binding Sp2PacketCount}" Width="*" MinWidth="132" />
+                    <DataGridTextColumn Header="CMD Echo"         Binding="{Binding CmdEcho}"         Width="*" MinWidth="116" />
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

@@ -118,6 +118,9 @@
                                       ItemsSource="{Binding Rows}"
                                       vm:CsvGridScroll.Version="{Binding Version}"
                                       vm:CsvGridColumns.Columns="{Binding CustomColumns}">
+                                <!-- Width policy (same rule as the container grid): each
+                                     floor = the header's rendered need + 8px - SP Rotation
+                                     Rate 116 sits on 132, SP Temperature 112 on 120. -->
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Team ID"        Binding="{Binding TeamId}"        Width="*" MinWidth="120" />
                                     <DataGridTextColumn Header="Mission Time"   Binding="{Binding MissionTime}"   Width="*" MinWidth="120" />
