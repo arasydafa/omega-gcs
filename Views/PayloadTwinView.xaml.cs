@@ -71,6 +71,15 @@ public partial class PayloadTwinView : UserControl
         if (!_orbiting || sender is not Viewport3D scene)
             return;
 
+        // A capture can be lost without a mouse-up on this viewport (alt-tab, popup):
+        // stop orbiting instead of following the bare hover afterwards.
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            _orbiting = false;
+            scene.ReleaseMouseCapture();
+            return;
+        }
+
         Point current = e.GetPosition(scene);
 
         // One shared angle: every pane host re-applies its camera on this step.

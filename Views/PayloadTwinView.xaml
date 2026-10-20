@@ -203,7 +203,8 @@
                                                 MouseLeftButtonUp="OnPaneMouseUp"
                                                 MouseWheel="OnPaneWheel" />
 
-                                    <!-- The axes the model above orients from. -->
+                                    <!-- The axes this section's wire reports; the container
+                                         model falls back to its GPS track when unbound. -->
                                     <TextBlock Grid.Row="2"
                                                Text="{Binding AttitudeText, Mode=OneWay}"
                                                Style="{StaticResource Text.Mono}"

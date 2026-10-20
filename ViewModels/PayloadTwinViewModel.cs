@@ -13,8 +13,8 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// PAYLOAD TWIN card: one 3D pane per section the mission profile declares - the
 /// container first, then one pane per payload block (the same topology as the payload
 /// cards). Every pane carries its section's display label, a freshness state driven by
-/// the frame clock, the attitude readout the model orients from, and the R/N release
-/// flag the container wire carries for the first two payloads. Pure state:
+/// the frame clock, the Y/P/R readout its wire reports, and the R/N release flag the
+/// container wire carries for the first two payloads. Pure state:
 /// Services/PayloadTwinHost renders one pane per viewport.
 ///
 /// Topology stays agnostic: names, count and fields all come from the profile, so a
@@ -176,7 +176,13 @@ public sealed partial class PayloadTwinViewModel : ObservableObject, IDisposable
     {
         var modules = BuildModules(_services);
 
+        // The container pane object survives the swap, so the state that belonged to the
+        // previous topology is cleared explicitly: no stale selection outline, no readout
+        // from fields the new profile may not bind.
         SelectedIndex = -1;
+        ContainerPane.IsSelected = false;
+        ContainerPane.SetAttitude(null, null, null);
+
         Modules.Clear();
         foreach (var module in modules)
             Modules.Add(module);
@@ -221,8 +227,8 @@ public enum TwinModuleStatus
 }
 
 /// <summary>
-/// One pane on the twin: display label, attitude readout (the axes the model orients
-/// from), the release chip and the freshness state the host colours the model with.
+/// One pane on the twin: display label, the Y/P/R readout of the axes its wire reports,
+/// the release chip and the freshness state the host colours the model with.
 /// The container is pane zero - same shape, no release flag, attitude pushed from the
 /// container wire; payload panes fill their readings from their own stream. Raw axis
 /// values stay here for the host - a released payload spins its model with the rate
@@ -315,10 +321,15 @@ public sealed partial class PayloadTwinModuleViewModel : ObservableObject
         Status = TwinModuleStatus.Fresh;
     }
 
-    /// <summary>The container wire arrived without payload slots: the clock counts it fresh.</summary>
-    internal void MarkFrame() => LastFrame = DateTime.UtcNow;
+    /// <summary>The container wire arrived without payload slots: the pane counts it fresh at once.</summary>
+    internal void MarkFrame()
+    {
+        LastFrame = DateTime.UtcNow;
+        Status = TwinModuleStatus.Fresh;
+    }
 
-    /// <summary>Publishes the axes this pane's model orients from and the readout beside it.</summary>
+    /// <summary>Publishes the axes this section's wire reports and the readout beside it; the
+    /// host resolves an unbound axis from the GPS track (container) or the identity (payload).</summary>
     internal void SetAttitude(double? yaw, double? pitch, double? roll)
     {
         Yaw = yaw;

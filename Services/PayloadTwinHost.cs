@@ -409,7 +409,10 @@ public sealed class PayloadTwinHost : IDisposable
         if (_animation is null)
             return;
 
-        if (_released && (_spinRate > 0.0 || Math.Abs(_driftProgress - 1.0) > 1e-3))
+        // Two kinds of work keep the timer alive: a released pod that still spins, and a
+        // drift that has not reached its target - which includes the seat-back after N.
+        double target = _released ? 1.0 : 0.0;
+        if ((_released && _spinRate > 0.0) || Math.Abs(_driftProgress - target) > 1e-3)
         {
             if (!_animation.IsEnabled)
                 _animation.Start();
