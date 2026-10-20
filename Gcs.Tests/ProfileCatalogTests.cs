@@ -163,6 +163,7 @@ public class ProfileCatalogTests : IDisposable
 
         Assert.Null(saved.Error);
         Assert.Equal("my-wire-v2.json", Path.GetFileName(saved.FilePath));
+        Assert.Equal(saved.FilePath, Catalog().PathFor("  My / Wire: v2  "));
     }
 
     [Fact]

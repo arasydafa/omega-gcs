@@ -34,7 +34,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // A live profile swap re-maps raw software state codes through the new profile.
         services.ProfileChanged += (_, _) => State.UseProfile(services.Profile);
         Telemetry = new TelemetryHealthViewModel(services);
-        Serial = new SerialViewModel(services);
+        Serial = new SerialViewModel(services, dialogs);
         FlightData = new FlightDataViewModel(services, State);
         Cmd = new CmdViewModel(services, State, dialogs);
         Logs = new LogViewModel(services);
@@ -44,7 +44,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Graph = new GraphViewModel(services);
         Camera = new CameraViewModel(services);
         Settings = new SettingsViewModel(services);
-        ProfileManager = new ProfileManagerViewModel(services);
+        ProfileManager = new ProfileManagerViewModel(services, dialogs);
         CsvContainer = new CsvContainerViewModel(services);
         CsvPayload = new CsvPayloadViewModel(services);
         CsvData = new CsvDataViewModel(services);

@@ -160,6 +160,15 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 {
     private readonly GcsAppServices _services;
     private readonly ProfileCatalog _catalog;
+    private readonly IAppDialogs _dialogs;
+
+    // The catalog entry whose file the editor was loaded from. Null means the draft
+    // is new (New from active, or the live profile has no loadable file): Save must
+    // create a file instead of overwriting the entry currently highlighted in the list.
+    private ProfileCatalogEntry? _loadedEntry;
+
+    private bool _restoringSelection;
+    private bool _skipDirtyGuard;
 
     // Per-section field rows; Fields is a view over the selected section's rows.
     private readonly ObservableCollection<FieldRow> _containerRows = new();
@@ -174,9 +183,10 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
     private bool _loading;
 
-    public ProfileManagerViewModel(GcsAppServices services)
+    public ProfileManagerViewModel(GcsAppServices services, IAppDialogs dialogs)
     {
         _services = services;
+        _dialogs = dialogs;
         _catalog = new ProfileCatalog();
 
         Entries = new ObservableCollection<ProfileCatalogEntry>();
@@ -188,7 +198,15 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
         RefreshEntries(selectActive: true);
         UpdateActiveSummary();
-        LoadProfile(_services.Profile);
+
+        // The live profile may be a custom file. Treat it as the editor's file only
+        // when the catalog actually loaded it; a broken live profile must not become
+        // the overwrite target for the fallback profile.
+        ProfileCatalogEntry? activeEntry = _services.Settings.ProfilePath is { } activePath
+            ? Entries.FirstOrDefault(e => string.Equals(e.FilePath, activePath, StringComparison.OrdinalIgnoreCase))
+            : Entries.FirstOrDefault(e => e.IsBuiltIn);
+
+        LoadProfile(_services.Profile, activeEntry?.Profile is null ? null : activeEntry);
     }
 
     // ----- picker list -------------------------------------------------------
@@ -210,6 +228,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     private bool hasError;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveDraftCommand))]
     private bool isDirty;
 
     // ----- editor ------------------------------------------------------------
@@ -241,7 +260,51 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     /// <summary>Dashboard limit rows of the selected section (alarms for this scope).</summary>
     public ObservableCollection<LimitRow> Limits { get; }
 
-    partial void OnSelectedEntryChanged(ProfileCatalogEntry? value) => LoadEntry(value);
+    partial void OnSelectedEntryChanged(ProfileCatalogEntry? value)
+    {
+        if (_loading || _restoringSelection || value is null)
+            return;
+
+        // A broken entry has no model to edit. Loading it would leave the previous
+        // profile in the editor while Save pointed at the broken file; keep the
+        // selection on the profile the editor actually holds.
+        if (value.Profile is null)
+        {
+            SetStatus(
+                $"Cannot edit '{value.DisplayName}': {value.Error ?? "the profile could not be loaded"}.",
+                error: true);
+            RestoreSelection();
+            return;
+        }
+
+        if (!_skipDirtyGuard && !ConfirmDiscard())
+        {
+            RestoreSelection();
+            return;
+        }
+
+        LoadEntry(value);
+    }
+
+    /// <summary>True when there is nothing to lose or the operator agreed to discard.</summary>
+    private bool ConfirmDiscard()
+        => !IsDirty || _dialogs.Confirm(
+            $"Discard unsaved changes to '{ProfileName}'?",
+            "Unsaved profile changes");
+
+    /// <summary>Puts the picker back on the entry the editor still holds.</summary>
+    private void RestoreSelection()
+    {
+        _restoringSelection = true;
+        try
+        {
+            SelectedEntry = _loadedEntry;
+        }
+        finally
+        {
+            _restoringSelection = false;
+        }
+    }
 
     partial void OnSelectedSectionChanged(ProfileSectionItem? value) => SwitchSection(value);
 
@@ -260,17 +323,35 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     [RelayCommand]
     private void Refresh()
     {
-        RefreshEntries(selectActive: false);
-        LoadEntry(SelectedEntry);
+        if (!ConfirmDiscard())
+            return;
+
+        _skipDirtyGuard = true;
+        try
+        {
+            RefreshEntries(selectActive: false);
+        }
+        finally
+        {
+            _skipDirtyGuard = false;
+        }
+
         SetStatus($"Profiles folder rescanned: {Entries.Count} entries.", error: false);
     }
 
     [RelayCommand]
     private void NewFromActive()
     {
+        if (!ConfirmDiscard())
+            return;
+
         // A fresh draft starting from the live profile: edit, then Apply materializes
-        // it as a new file in the Profiles folder.
+        // it as a new file in the Profiles folder. Clearing the selection makes the
+        // new-draft state visible and keeps Save from overwriting the old entry; the
+        // "copy" name keeps a first Save from colliding with the live profile's file.
         LoadProfile(_services.Profile);
+        SelectedEntry = null;
+        ProfileName = UniqueDraftName(_services.Profile.Name);
         SetStatus("Editing a new profile based on the active one.", error: false);
     }
 
@@ -352,6 +433,14 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         if (SelectedSection is not { IsContainer: false } section)
             return;
 
+        if (!_dialogs.Confirm(
+                $"Remove {section.Title} from the draft?\n\nIts fields and limits are removed. " +
+                "The profile file changes only when you Save or Apply.",
+                "Remove payload"))
+        {
+            return;
+        }
+
         int index = section.PayloadIndex;
 
         DetachRows(_payloadRows[index]);
@@ -389,8 +478,8 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     [RelayCommand]
     private void RemoveField(FieldRow? row)
     {
-        row ??= Fields.LastOrDefault();
-
+        // No "last row" fallback: a command invoked without the row the operator
+        // selected must do nothing, never delete a different field.
         if (row is null || !Fields.Contains(row))
             return;
 
@@ -414,8 +503,6 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     [RelayCommand]
     private void RemoveLimit(LimitRow? row)
     {
-        row ??= Limits.LastOrDefault();
-
         if (row is null || !Limits.Contains(row))
             return;
 
@@ -436,13 +523,27 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             SetStatus(string.Join("  ", errors.Take(4)), error: true);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSaveDraft))]
     private void SaveDraft() => WriteDraft(activate: false);
+
+    private bool CanSaveDraft() => IsDirty;
 
     [RelayCommand]
     private void ApplyDraft() => WriteDraft(activate: true);
 
     // ----- implementation ----------------------------------------------------
+
+    /// <summary>A "name copy" draft name that does not target an existing profile file.</summary>
+    private string UniqueDraftName(string baseName)
+    {
+        string stem = string.IsNullOrWhiteSpace(baseName) ? "profile" : baseName.Trim();
+        string candidate = $"{stem} copy";
+
+        for (int suffix = 2; File.Exists(_catalog.PathFor(candidate)); suffix++)
+            candidate = $"{stem} copy {suffix}";
+
+        return candidate;
+    }
 
     /// <summary>
     /// Validates the draft and writes it into the Profiles folder (a new file for a
@@ -461,13 +562,29 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             return;
         }
 
-        string? path = SelectedEntry?.FilePath;
+        // Overwrite the file this draft was loaded from, not whatever the picker
+        // highlights - a new draft based on the active profile must save as a new file.
+        string? path = _loadedEntry?.FilePath;
         string? writeError;
 
         try
         {
             if (path is null)
             {
+                string proposed = _catalog.PathFor(ProfileName);
+                if (File.Exists(proposed)
+                    && !_dialogs.Confirm(
+                        $"A profile file named '{Path.GetFileName(proposed)}' already exists.\n\n" +
+                        "Overwrite it with this draft?",
+                        "Overwrite profile"))
+                {
+                    SetStatus(
+                        $"Profile not written - '{Path.GetFileName(proposed)}' already exists. " +
+                        "Choose a different name.",
+                        error: false);
+                    return;
+                }
+
                 var saved = _catalog.Save(draft, ProfileName);
 
                 if (saved.Error is not null)
@@ -496,8 +613,10 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             return;
         }
 
-        RefreshEntries(selectActive: false, selectPath: path);
+        // Clear the dirty flag first: the refresh below selects the saved file, and
+        // the selection guard must load it without asking to discard the saved draft.
         IsDirty = false;
+        RefreshEntries(selectActive: false, selectPath: path);
 
         if (!activate)
         {
@@ -585,7 +704,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         if (_loading || entry?.Profile is not { } profile)
             return;
 
-        LoadProfile(profile);
+        LoadProfile(profile, entry);
 
         SetStatus(
             entry.Error is not null
@@ -595,9 +714,12 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     }
 
     /// <summary>Loads a profile into the editor: wire fields, sections, field rows.</summary>
-    private void LoadProfile(MissionProfile profile)
+    /// <param name="profile">The profile shown and edited.</param>
+    /// <param name="source">File-backed catalog entry, or null for a new draft.</param>
+    private void LoadProfile(MissionProfile profile, ProfileCatalogEntry? source = null)
     {
         _loading = true;
+        _loadedEntry = source;
         _original = profile;
 
         ProfileName = profile.Name;
@@ -812,7 +934,8 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             IsDirty = true;
     }
 
-    private void RefreshEntries(bool selectActive, string? selectPath = null)    {
+    private void RefreshEntries(bool selectActive, string? selectPath = null)
+    {
         string? activePath = _services.Settings.ProfilePath;
 
         Entries.Clear();

@@ -20,10 +20,12 @@ namespace Omega_Ground_Control_Station.ViewModels;
 public sealed partial class SerialViewModel : ObservableObject
 {
     private readonly GcsAppServices _services;
+    private readonly IAppDialogs _dialogs;
 
-    public SerialViewModel(GcsAppServices services)
+    public SerialViewModel(GcsAppServices services, IAppDialogs dialogs)
     {
         _services = services;
+        _dialogs = dialogs;
 
         foreach (var rate in SerialPortOptions.StandardBaudRates)
             BaudRates.Add(rate.ToString());
@@ -130,6 +132,17 @@ public sealed partial class SerialViewModel : ObservableObject
     [RelayCommand]
     private void Disconnect()
     {
+        // Dropping the link is not a vehicle command, but it blinds the station. Make
+        // the operator confirm while a link is actually up; a no-op click stays silent.
+        if (_services.LinkConnected
+            && !_dialogs.Confirm(
+                "Disconnect the telemetry link?\n\nTelemetry stops arriving. " +
+                "The vehicle keeps its current mode and continues its mission.",
+                "Disconnect telemetry"))
+        {
+            return;
+        }
+
         _services.DisconnectLink();
         SetStatus(disconnected: true);
     }
@@ -138,6 +151,15 @@ public sealed partial class SerialViewModel : ObservableObject
     [RelayCommand]
     private void RestartPort()
     {
+        if (_services.LinkConnected
+            && !_dialogs.Confirm(
+                "Restart the telemetry link?\n\nThe port closes and both dropdowns are " +
+                "rescanned. Telemetry stops until you connect again.",
+                "Restart telemetry"))
+        {
+            return;
+        }
+
         _services.DisconnectLink();
         SetStatus(disconnected: true);
         RefreshPorts(null);

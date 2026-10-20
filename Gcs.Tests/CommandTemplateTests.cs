@@ -136,6 +136,25 @@ public class CommandTemplateTests
 
         Assert.All(commands.Where(c => c.Id != "setTime"), c => Assert.Equal(5, c.SendCount));
         Assert.Equal(1, commands.Single(c => c.Id == "setTime").SendCount);
-        Assert.All(commands, c => Assert.False(c.Confirm));
+    }
+
+    [Fact]
+    public void Flight_Release_And_Reset_Commands_Require_Confirmation()
+    {
+        var commands = LegacyMissionProfile.Commands();
+
+        string[] guarded =
+        [
+            "flightOn", "flightOff",
+            "sp1xOn", "sp1xOff",
+            "sp2xOn", "sp2xOff",
+            "reset",
+        ];
+
+        Assert.All(commands.Where(c => guarded.Contains(c.Id)), c =>
+            Assert.True(c.Confirm, $"{c.Id} changes flight or release state and must confirm."));
+
+        Assert.All(commands.Where(c => !guarded.Contains(c.Id)), c =>
+            Assert.False(c.Confirm, $"{c.Id} is a routine command and should not interrupt the operator."));
     }
 }

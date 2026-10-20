@@ -73,13 +73,23 @@
         <TextBlock Text="{Binding ActiveSummary}" Style="{StaticResource Text.Muted}"
                    TextWrapping="Wrap" Margin="0,4,0,0" />
 
+        <Border Background="{StaticResource Brush.WarningBg}"
+                CornerRadius="{StaticResource Radius.Sm}"
+                Padding="10,6" Margin="0,10,0,0"
+                Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="UNSAVED CHANGES — Save or Apply to keep them."
+                       Foreground="{StaticResource Brush.Warning}"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap" />
+        </Border>
+
         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
             <Button Content="Refresh" Style="{StaticResource Button.Toolbar}"
                     Command="{Binding RefreshCommand}"
-                    ToolTip="Rescan the Profiles folder for changed or new files" />
+                    ToolTip="Rescan the Profiles folder; asks before discarding unsaved changes" />
             <Button Content="New from active" Style="{StaticResource Button.Toolbar}"
                     Command="{Binding NewFromActiveCommand}"
-                    ToolTip="Start a new profile draft from the one currently live" />
+                    ToolTip="Start a new profile draft from the live one; asks before discarding unsaved changes" />
             <Button Content="Open folder" Style="{StaticResource Button.Toolbar}"
                     Command="{Binding OpenFolderCommand}"
                     ToolTip="Open the Profiles folder in the file explorer" />
@@ -249,7 +259,7 @@
                     ToolTip="Adds a payload block cloned from the last one, rebased past every index in use" />
             <Button Content="Remove payload" Style="{StaticResource Button.Toolbar}"
                     Command="{Binding RemoveSelectedPayloadCommand}"
-                    ToolTip="Removes the selected payload block" />
+                    ToolTip="Removes the selected payload block from the draft after confirmation" />
         </StackPanel>
 
         <TextBlock Text="Fields of the selected section" Style="{StaticResource Text.Label}"
@@ -342,7 +352,7 @@
                     ToolTip="Checks the draft against the profile schema without touching the live state" />
             <Button Content="Save" Style="{StaticResource Button.Toolbar}"
                     Command="{Binding SaveDraftCommand}"
-                    ToolTip="Writes the draft into the Profiles folder" />
+                    ToolTip="Writes the draft into the Profiles folder; replaces the file it was loaded from" />
             <Button Content="Apply" Style="{StaticResource Button.Cta}"
                     Command="{Binding ApplyDraftCommand}"
                     ToolTip="Writes the draft and swaps it in live: parser, CSV logs, cards, twin, chips and charts follow" />

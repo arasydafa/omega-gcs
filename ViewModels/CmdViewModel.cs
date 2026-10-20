@@ -146,7 +146,17 @@ public sealed partial class CmdViewModel : ObservableObject
         if (TryMatchCommand(typed, out var command, out var arguments))
         {
             CmdConsoleText = Append(CmdConsoleText, typed);
-            Execute(command!, arguments!);
+
+            // A required slot left blank would put an invalid command on the wire.
+            // Keep the typed line in the input so the operator can fill it in.
+            if (!command!.ArgumentsValid(arguments!))
+            {
+                CommandInput = typed;
+                Echo($"Command not sent - {command.Label} requires: {RequiredParameters(command)}.");
+                return;
+            }
+
+            Execute(command, arguments!, typed);
             return;
         }
 
@@ -210,15 +220,29 @@ public sealed partial class CmdViewModel : ObservableObject
     }
 
     /// <summary>Runs a matched profile command: wire send(s), banner and chip updates.</summary>
-    private void Execute(CommandDefinition command, Dictionary<string, string> arguments)
+    private void Execute(CommandDefinition command, Dictionary<string, string> arguments, string typed)
     {
-        // The profile's confirm flag (legacy set: all false) makes the operator OK the
-        // exact wire line first — mission-defined commands can arm pyro channels.
-        if (command.Confirm
-            && !_dialogs.Confirm($"Send \"{command.Label}\" now?\n\n{Preview(command, arguments)}", command.Label))
+        // ST stamps the station's current UTC, not whatever the operator typed; resolve
+        // it before the confirmation so the preview is the exact line that will go out.
+        if (command.Id == "setTime")
+            arguments["time"] = DateTime.UtcNow.ToString("HH:mm:ss");
+
+        // Flight, release and reset always confirm, even in an older profile file that
+        // still says "confirm": false; mission-defined commands opt in via the profile.
+        // The operator OKs the exact wire line; a cancel restores it for editing.
+        if (CommandSafety.RequiresConfirmation(command))
         {
-            Echo("Cancelled - command not sent.");
-            return;
+            string label = string.IsNullOrWhiteSpace(command.Label) ? command.Id : command.Label;
+            string writes = command.SendCount == 1 ? "once" : $"{command.SendCount} times";
+            if (!_dialogs.Confirm(
+                    $"Send \"{label}\" now?\n\n{Preview(command, arguments)}\n\n" +
+                    $"This writes the line {writes}.",
+                    label))
+            {
+                CommandInput = typed;
+                Echo("Cancelled - command not sent.");
+                return;
+            }
         }
 
         switch (command.Id)
@@ -275,10 +299,9 @@ public sealed partial class CmdViewModel : ObservableObject
 
             case "setTime":
             {
-                // L2198-2205: the typed value is only a trigger; the station stamps the
-                // current UTC and writes it once (legacy writes ST 1x).
-                var utc = DateTime.UtcNow.ToString("HH:mm:ss");
-                arguments["time"] = utc;
+                // L2198-2205: the typed value is only a trigger; the station stamped the
+                // current UTC before the confirmation and writes it once (legacy ST 1x).
+                string utc = arguments["time"];
                 Send(command, arguments);
                 Echo($"-------------------TIME SET TO {utc}--------------------");
                 break;
@@ -312,6 +335,12 @@ public sealed partial class CmdViewModel : ObservableObject
                 break;
         }
     }
+
+    /// <summary>Labels of the command's mandatory slots, for the "not sent" notice.</summary>
+    private static string RequiredParameters(CommandDefinition command)
+        => string.Join(", ", command.Parameters
+            .Where(p => p.Required)
+            .Select(p => string.IsNullOrWhiteSpace(p.Label) ? p.Name : p.Label));
 
     /// <summary>The framed wire payload of a command (profile envelope included).</summary>
     private string Preview(CommandDefinition command, IReadOnlyDictionary<string, string> arguments)

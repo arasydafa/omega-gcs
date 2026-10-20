@@ -56,6 +56,12 @@ public sealed class ProfileCatalog
     public string Folder { get; }
 
     /// <summary>
+    /// The file <see cref="Save"/> would write for this profile name. Lets callers
+    /// warn before replacing an existing profile instead of discovering it afterwards.
+    /// </summary>
+    public string PathFor(string name) => Path.Combine(Folder, SanitizeFileName(name) + ".json");
+
+    /// <summary>
     /// Lists the built-in legacy entry followed by every *.json file in the folder
     /// (sorted by name). Never throws: a missing folder simply has no file entries.
     /// </summary>
@@ -126,8 +132,8 @@ public sealed class ProfileCatalog
     /// </summary>
     public ProfileCatalogEntry Save(MissionProfile profile, string name)
     {
-        string fileName = SanitizeFileName(name) + ".json";
-        string path = Path.Combine(Folder, fileName);
+        string path = PathFor(name);
+        string fileName = Path.GetFileName(path);
 
         try
         {

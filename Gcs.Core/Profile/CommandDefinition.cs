@@ -37,7 +37,10 @@ public sealed record CommandDefinition
     /// <summary>How many times the framed payload is written to the link (legacy: 5, ST: 1).</summary>
     public int SendCount { get; init; } = 5;
 
-    /// <summary>When true the operator must confirm before this command is sent.</summary>
+    /// <summary>
+    /// Ask the operator before sending. Safety-critical ids (flight, release, reset)
+    /// always confirm even when this is false; see <see cref="CommandSafety"/>.
+    /// </summary>
     public bool Confirm { get; init; }
 
     public IReadOnlyList<CommandParameter> Parameters { get; init; } = Array.Empty<CommandParameter>();

@@ -683,7 +683,9 @@
                             <Style TargetType="Border">
                                 <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Serial.PortStatusText}" Value="Connected To Serial Port">
+                                    <!-- TCP/UDP links report a different status string; the
+                                         connected flag is the one source of truth. -->
+                                    <DataTrigger Binding="{Binding Serial.IsConnected}" Value="True">
                                         <Setter Property="Background" Value="{StaticResource Brush.Success}" />
                                     </DataTrigger>
                                 </Style.Triggers>

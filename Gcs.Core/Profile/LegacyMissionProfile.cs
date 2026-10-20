@@ -82,12 +82,12 @@ public static class LegacyMissionProfile
     /// </summary>
     public static IReadOnlyList<CommandDefinition> Commands() =>
     [
-        new CommandDefinition { Id = "flightOn", Label = "Flight ON", Template = "CMD,{team},CX,ON", SendCount = 5 },
-        new CommandDefinition { Id = "flightOff", Label = "Flight OFF", Template = "CMD,{team},CX,OFF", SendCount = 5 },
-        new CommandDefinition { Id = "sp1xOn", Label = "SP1 Release ON", Template = "CMD,{team},SP1X,ON", SendCount = 5 },
-        new CommandDefinition { Id = "sp1xOff", Label = "SP1 Release OFF", Template = "CMD,{team},SP1X,OFF", SendCount = 5 },
-        new CommandDefinition { Id = "sp2xOn", Label = "SP2 Release ON", Template = "CMD,{team},SP2X,ON", SendCount = 5 },
-        new CommandDefinition { Id = "sp2xOff", Label = "SP2 Release OFF", Template = "CMD,{team},SP2X,OFF", SendCount = 5 },
+        new CommandDefinition { Id = "flightOn", Label = "Flight ON", Template = "CMD,{team},CX,ON", SendCount = 5, Confirm = true },
+        new CommandDefinition { Id = "flightOff", Label = "Flight OFF", Template = "CMD,{team},CX,OFF", SendCount = 5, Confirm = true },
+        new CommandDefinition { Id = "sp1xOn", Label = "SP1 Release ON", Template = "CMD,{team},SP1X,ON", SendCount = 5, Confirm = true },
+        new CommandDefinition { Id = "sp1xOff", Label = "SP1 Release OFF", Template = "CMD,{team},SP1X,OFF", SendCount = 5, Confirm = true },
+        new CommandDefinition { Id = "sp2xOn", Label = "SP2 Release ON", Template = "CMD,{team},SP2X,ON", SendCount = 5, Confirm = true },
+        new CommandDefinition { Id = "sp2xOff", Label = "SP2 Release OFF", Template = "CMD,{team},SP2X,OFF", SendCount = 5, Confirm = true },
         new CommandDefinition { Id = "simEnable", Label = "SIM ENABLE", Template = "CMD,{team},SIM,ENABLE", SendCount = 5 },
         new CommandDefinition { Id = "simActivate", Label = "SIM ACTIVATE", Template = "CMD,{team},SIM,ACTIVATE", SendCount = 5 },
         new CommandDefinition { Id = "simDisable", Label = "SIM DISABLE", Template = "CMD,{team},SIM,DISABLE", SendCount = 5 },
@@ -99,7 +99,7 @@ public static class LegacyMissionProfile
             SendCount = 1,
             Parameters = [new CommandParameter { Name = "time", Label = "UTC time (HH:mm:ss)" }],
         },
-        new CommandDefinition { Id = "reset", Label = "Reset counters", Template = "CMD,{team},CR,RESET", SendCount = 5 },
+        new CommandDefinition { Id = "reset", Label = "Reset counters", Template = "CMD,{team},CR,RESET", SendCount = 5, Confirm = true },
         new CommandDefinition { Id = "testOn", Label = "Test ON", Template = "CMD,{team},TES,ON", SendCount = 5 },
         new CommandDefinition { Id = "testOff", Label = "Test OFF", Template = "CMD,{team},TES,OFF", SendCount = 5 },
     ];

@@ -291,10 +291,17 @@ public partial class App : Application
                             UdpRemotePort = 47999,
                         },
                     });
-                    services.ConnectLink();
+                    // Go through the view model so its status text and connected flag
+                    // follow the link, exactly like the operator's Connect button.
+                    main.Serial.ConnectCommand.Execute(null);
                     main.Cmd.CommandInput = typedCommand;
                     main.Cmd.SubmitCommand.Execute(null);
                 }
+
+                // TEMP DIAGNOSTIC: OMEGA_SELFTEST_DIRTY=1 makes one editor change so
+                // the unsaved-changes badge and the Save enablement can be screenshotted.
+                if (tab == 5 && Environment.GetEnvironmentVariable("OMEGA_SELFTEST_DIRTY") == "1")
+                    main.ProfileManager.ProfileName += " (draft)";
 
                 // TEMP DIAGNOSTIC: OMEGA_SELFTEST_PROFILE3=1 picks the seeded demo
                 // profile in the picker and applies it live - the in-place swap
