@@ -422,6 +422,10 @@
             <DataTrigger Binding="{Binding HasReleaseFlag}" Value="False">
                 <Setter Property="Visibility" Value="Collapsed" />
             </DataTrigger>
+            <!-- Before the first frame with an R/N flag the state is unknown, not "N". -->
+            <DataTrigger Binding="{Binding ReleaseKnown}" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
         </Style.Triggers>
     </Style>
 

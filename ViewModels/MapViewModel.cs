@@ -121,10 +121,10 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     private string _locationStatus = "Can't get GCS location";
 
     [ObservableProperty]
-    private string _gcsLatitudeText = "00.0000";
+    private string _gcsLatitudeText = "—";
 
     [ObservableProperty]
-    private string _gcsLongitudeText = "000.0000";
+    private string _gcsLongitudeText = "—";
 
     /// <summary>Legacy "{0:0000}" metres, or "Unknown" (L825) while a fix is missing.</summary>
     [ObservableProperty]
@@ -349,8 +349,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             // Legacy swallowed watcher failures too and kept the red default text.
             GcsLatitude = 0;
             GcsLongitude = 0;
-            GcsLatitudeText = GeoDistance.FormatLatitude(0);
-            GcsLongitudeText = GeoDistance.FormatLongitude(0);
+            // No fix: an em dash, never a plausible 00.0000 that reads as a position.
+            GcsLatitudeText = "—";
+            GcsLongitudeText = "—";
             LocationOk = false;
             LocationStatus = "Can't get GCS location";
         }

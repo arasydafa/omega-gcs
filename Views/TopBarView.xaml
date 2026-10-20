@@ -40,6 +40,41 @@
 
             <!-- Actions -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Station-wide telemetry health: always visible, even on Analyze/Config. -->
+                <Border VerticalAlignment="Center" Margin="0,0,14,0"
+                        ToolTip="{Binding Telemetry.DetailText}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
+                            <Setter Property="Padding" Value="10,6" />
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="9" Height="9" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource Brush.Muted}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Telemetry.PillSeverity}" Value="success">
+                                            <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Telemetry.PillSeverity}" Value="warn">
+                                            <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Telemetry.PillSeverity}" Value="danger">
+                                            <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding Telemetry.PillText}"
+                                   Style="{StaticResource Text.Label}"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Margin="7,0,0,0" />
+                    </StackPanel>
+                </Border>
+
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding RestartCommand}"
                         ToolTip="Restart the station">

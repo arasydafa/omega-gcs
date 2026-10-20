@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Gcs.Core.Geo;
 using Gcs.Core.Models;
 using Gcs.Core.Profile;
 using Omega_Ground_Control_Station.Services;
@@ -43,36 +44,36 @@ public sealed partial class FlightDataViewModel : ObservableObject
     // ----- container ------------------------------------------------------
 
     [ObservableProperty]
-    private string voltageValue = "0.00";
+    private string voltageValue = "—";
 
     [ObservableProperty]
-    private string containerPacketCount = "0000";
+    private string containerPacketCount = "—";
 
     [ObservableProperty]
-    private string temperatureValue = "00.0";
+    private string temperatureValue = "—";
 
     [ObservableProperty]
-    private string altitudeValue = "000.0";
+    private string altitudeValue = "—";
 
     [ObservableProperty]
-    private string altitudeMaxValue = "000.0";
+    private string altitudeMaxValue = "—";
 
     // ----- GPS ------------------------------------------------------------
 
     [ObservableProperty]
-    private string gpsLatitude = "0.0000";
+    private string gpsLatitude = "—";
 
     [ObservableProperty]
-    private string gpsLongitude = "000.0000";
+    private string gpsLongitude = "—";
 
     [ObservableProperty]
-    private string gpsTime = "00:00:00";
+    private string gpsTime = "—";
 
     [ObservableProperty]
-    private string gpsAltitude = "000.0";
+    private string gpsAltitude = "—";
 
     [ObservableProperty]
-    private string gpsSatellites = "00";
+    private string gpsSatellites = "—";
 
     // ----- limit alarms --------------------------------------------------
     // Profile limits (FieldLimit) colour a readout when its latest reading leaves
@@ -174,8 +175,9 @@ public sealed partial class FlightDataViewModel : ObservableObject
                 AltitudeMaxValue = F(_maxAltitude, "000.0");
             }
 
-            GpsLatitude = F(container.Latitude, "0.0000");
-            GpsLongitude = F(container.Longitude, "000.0000");
+            bool hasFix = GeoDistance.HasFix(container.Latitude, container.Longitude);
+            GpsLatitude = hasFix ? F(container.Latitude, "0.0000") : "—";
+            GpsLongitude = hasFix ? F(container.Longitude, "000.0000") : "—";
             GpsTime = container.GpsTime;
             GpsAltitude = F(container.GpsAltitude, "000.0");
             GpsSatellites = F(container.GpsSatellites, "00");
@@ -264,7 +266,10 @@ public sealed partial class FlightDataViewModel : ObservableObject
 
         // Legacy rule: only overwrite on a non-empty flag (keep last known state).
         if (!string.IsNullOrEmpty(flag))
+        {
             card.Released = flag;
+            card.ReleaseKnown = true;
+        }
 
         card.IsReleased = card.Released == "R";
     }
@@ -285,6 +290,7 @@ public sealed partial class PayloadCardViewModel : ObservableObject
         Label = label;
         HasReleaseFlag = hasReleaseFlag;
         Released = hasReleaseFlag ? "N" : string.Empty;
+        ReleaseKnown = false;
     }
 
     /// <summary>Profile block name this card reads; a profile limit scopes to it.</summary>
@@ -297,19 +303,23 @@ public sealed partial class PayloadCardViewModel : ObservableObject
     public bool HasReleaseFlag { get; }
 
     [ObservableProperty]
-    private string packetCount = "0000";
+    private string packetCount = "—";
 
     [ObservableProperty]
-    private string altitude = "000.0";
+    private string altitude = "—";
 
     [ObservableProperty]
-    private string temperature = "00.0";
+    private string temperature = "—";
 
     [ObservableProperty]
-    private string rotationRate = "0000";
+    private string rotationRate = "—";
 
     [ObservableProperty]
     private string released = "N";
+
+    /// <summary>False until the first frame carries an R/N flag; the chip stays hidden.</summary>
+    [ObservableProperty]
+    private bool releaseKnown;
 
     /// <summary>True → green "R" chip, false → red "N" chip.</summary>
     [ObservableProperty]

@@ -116,11 +116,24 @@
                     <Border Grid.Column="1" CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
                         <Border.Style>
                             <Style TargetType="Border">
-                                <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding State.FlightIsOn}" Value="True">
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.FlightIsOn}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
                                         <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
-                                    </DataTrigger>
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.FlightIsOn}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
@@ -128,11 +141,24 @@
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
                                     <Setter Property="Text" Value="{Binding State.FlightText}" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding State.FlightIsOn}" Value="True">
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                                <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                                <Condition Binding="{Binding State.FlightIsOn}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
                                             <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
-                                        </DataTrigger>
+                                        </MultiDataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                                <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                                <Condition Binding="{Binding State.FlightIsOn}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                        </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
@@ -150,11 +176,24 @@
                     <Border Grid.Column="1" CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
                         <Border.Style>
                             <Style TargetType="Border">
-                                <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding State.SimulationIsActive}" Value="True">
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.SimulationIsActive}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
                                         <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
-                                    </DataTrigger>
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.SimulationIsActive}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
@@ -162,11 +201,24 @@
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
                                     <Setter Property="Text" Value="{Binding State.SimulationText}" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding State.SimulationIsActive}" Value="True">
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                                <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                                <Condition Binding="{Binding State.SimulationIsActive}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
                                             <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
-                                        </DataTrigger>
+                                        </MultiDataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                                <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                                <Condition Binding="{Binding State.SimulationIsActive}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                        </MultiDataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>

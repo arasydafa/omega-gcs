@@ -33,7 +33,11 @@ public sealed partial class FlightState : ObservableObject
 
     /// <summary>Mission clock from the container frame, e.g. "15:00:10".</summary>
     [ObservableProperty]
-    private string missionTime = "00:00:00";
+    private string missionTime = "—";
+
+    /// <summary>False until the first container frame: the flight/simulation chips are unknown.</summary>
+    [ObservableProperty]
+    private bool hasTelemetry;
 
     /// <summary>Raw state token exactly as it arrived on the wire (or the boot default).</summary>
     [ObservableProperty]
@@ -52,14 +56,14 @@ public sealed partial class FlightState : ObservableObject
     private string cmdEcho = "CMD Echo";
 
     [ObservableProperty]
-    private string flightText = "ON";
+    private string flightText = "—";
 
     /// <summary>True → green chip (Flight ON), false → red chip (Flight OFF).</summary>
     [ObservableProperty]
-    private bool flightIsOn = true;
+    private bool flightIsOn;
 
     [ObservableProperty]
-    private string simulationText = "DISABLE";
+    private string simulationText = "—";
 
     /// <summary>True → green chip (ENABLE / ACTIVE), false → red chip (DISABLE).</summary>
     [ObservableProperty]
@@ -76,6 +80,25 @@ public sealed partial class FlightState : ObservableObject
         ApplySoftwareState(container.SoftwareState);
         CmdEcho = container.CmdEcho;
         TeamId = container.TeamId;
+        HasTelemetry = true;
+
+        // The container's mode is the authority for the two chips; the CMD echo below
+        // only refines the simulation transition. This prevents a plain flight frame
+        // from leaving the chips at their pre-telemetry "—" value.
+        if (container.Mode == "F")
+        {
+            FlightText = "ON";
+            FlightIsOn = true;
+            SimulationText = "DISABLE";
+            SimulationIsActive = false;
+        }
+        else if (container.Mode == "S")
+        {
+            FlightText = "OFF";
+            FlightIsOn = false;
+            SimulationText = "ACTIVE";
+            SimulationIsActive = true;
+        }
 
         switch (container.CmdEcho)
         {
@@ -146,9 +169,11 @@ public sealed partial class FlightState : ObservableObject
     public void ResetToBoot()
     {
         ApplySoftwareState("BOOT");
-        FlightText = "ON";
-        FlightIsOn = true;
-        SimulationText = "DISABLE";
+        HasTelemetry = false;
+        MissionTime = "—";
+        FlightText = "—";
+        FlightIsOn = false;
+        SimulationText = "—";
         SimulationIsActive = false;
         CmdEcho = "CMD Echo";
     }

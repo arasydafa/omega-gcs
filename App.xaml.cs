@@ -335,6 +335,14 @@ public partial class App : Application
             // CesiumJS and its first tiles plus a camera fly-to - give it the time.
             await Task.Delay(tab == 7 ? 9500 : 1600);
 
+            // TEMP DIAGNOSTIC: age the last frame before the capture so the stale banner
+            // and the dimmed readouts can be screenshotted without touching the replay.
+            if (int.TryParse(Environment.GetEnvironmentVariable("OMEGA_SELFTEST_DELAY_MS"), out var extraDelay)
+                && extraDelay > 0)
+            {
+                await Task.Delay(extraDelay);
+            }
+
             // Double await on purpose: awaiting the DispatcherOperation only waits for
             // the dispatch, not for the async delegate - the second await is what keeps
             // the globe capture from being cut off by the shutdown below.
