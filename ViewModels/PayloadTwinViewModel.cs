@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Geo;
 using Gcs.Core.Models;
+using Gcs.Core.Profile;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -95,7 +96,18 @@ public sealed partial class PayloadTwinViewModel : ObservableObject, IDisposable
     // ----- frames -----------------------------------------------------------
 
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
-        => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Apply(packet));
+    {
+        // Read the profile on the frame thread: a live swap rebuilds both the parser and
+        // the pane list, so a frame parsed with the previous schema must not be applied
+        // to the new modules by index. One stale frame is dropped, not rerouted.
+        MissionProfile profile = _services.Profile;
+
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (ReferenceEquals(profile, _services.Profile))
+                Apply(packet);
+        });
+    }
 
     private void Apply(TelemetryPacket packet)
     {
