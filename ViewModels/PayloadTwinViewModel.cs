@@ -340,6 +340,12 @@ public sealed partial class PayloadTwinModuleViewModel : ObservableObject
         Status = TwinModuleStatus.Fresh;
     }
 
+    /// <summary>
+    /// Raised once after <see cref="SetAttitude"/> has written all four values, so the
+    /// host recomputes the orientation once per frame instead of once per axis.
+    /// </summary>
+    internal event Action? AttitudeChanged;
+
     /// <summary>Publishes the axes this section's wire reports and the readout beside it; the
     /// host resolves an unbound axis from the GPS track (container) or the identity (payload).</summary>
     internal void SetAttitude(double? yaw, double? pitch, double? roll)
@@ -349,6 +355,7 @@ public sealed partial class PayloadTwinModuleViewModel : ObservableObject
         Roll = roll;
         HasAttitude = yaw is not null || pitch is not null || roll is not null;
         AttitudeText = $"Y {Axis(yaw)} P {Axis(pitch)} R {Axis(roll)}";
+        AttitudeChanged?.Invoke();
     }
 
     private static string Axis(double? value)

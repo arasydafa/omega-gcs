@@ -155,7 +155,10 @@ public sealed class PayloadTwinHost : IDisposable
         if (_container)
             _map.ContainerFixChanged += OnContainerFixChanged;
         else
+        {
             _pane.PropertyChanged += OnPanePropertyChanged;
+            _pane.AttitudeChanged += OnAttitudeChanged;
+        }
 
         ApplyCamera();
         ApplyAttitude();
@@ -176,6 +179,9 @@ public sealed class PayloadTwinHost : IDisposable
     /// <summary>Container frames may arrive on the frame thread; hop onto the dispatcher.</summary>
     private void OnContainerFixChanged(object? sender, EventArgs e)
         => OnUi(ApplyAttitude);
+
+    /// <summary>The pane wrote a full attitude sample; recompute the orientation once.</summary>
+    private void OnAttitudeChanged() => OnUi(ApplyAttitude);
 
     /// <summary>
     /// The mission profile was swapped live: the model slots may point at different
@@ -220,11 +226,6 @@ public sealed class PayloadTwinHost : IDisposable
                 _spinRate = _pane.SpinDegreesPerSecond;
                 EnsureAnimating();
             });
-        else if (e.PropertyName is nameof(PayloadTwinModuleViewModel.Yaw)
-            or nameof(PayloadTwinModuleViewModel.Pitch)
-            or nameof(PayloadTwinModuleViewModel.Roll)
-            or nameof(PayloadTwinModuleViewModel.HasAttitude))
-            OnUi(ApplyAttitude);
     }
 
     /// <summary>GMap objects are dependency objects: always touch them on their own thread.</summary>
@@ -658,7 +659,10 @@ public sealed class PayloadTwinHost : IDisposable
         if (_container)
             _map.ContainerFixChanged -= OnContainerFixChanged;
         else
+        {
             _pane.PropertyChanged -= OnPanePropertyChanged;
+            _pane.AttitudeChanged -= OnAttitudeChanged;
+        }
 
         GC.SuppressFinalize(this);
     }
