@@ -4,20 +4,25 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
-             d:DesignHeight="290" d:DesignWidth="430"
-             Loaded="OnSceneLoaded"
+             d:DesignHeight="400" d:DesignWidth="460"
              Unloaded="OnSceneUnloaded">
     <!--
-        PAYLOAD TWIN card (Operate telemetry column): the container as a live 3D model
-        - one pod per payload block the mission profile declares, coloured by freshness,
-        drifting off the shell when the wire reports it released - next to a legend with
-        the same live readings the payload cards carry. Clicking a legend row highlights
-        its pod; dragging the scene orbits it. A container-only profile collapses the
-        whole card (Modules.Count = 0 trigger below).
+        PAYLOAD TWIN card (Operate telemetry column): one 3D pane per section the
+        mission profile declares - the container first, then one pane per payload
+        block, wrapping two per row. Every pane is its own viewport around that
+        section's live model: the container as a navy tube with an orange nose (or the
+        operator's file), a payload as its own model (or the status box), each oriented
+        from its own wire's yaw / pitch / roll and coloured by freshness. The mono line
+        under the model reads the axes it orients from; the chip carries the R/N flag
+        the container wire reports for the first two payloads. Clicking a pane header
+        selects it (navy outline, emissive model); dragging any pane orbits every pane
+        on the same angle so attitudes compare across sections, and the wheel zooms the
+        pane it is over. A container-only profile collapses the whole card
+        (Modules.Count = 0 trigger below).
 
-        State comes from PayloadTwinViewModel, meshes and materials from
-        Services/PayloadTwinHost (glue lives in PayloadTwinView.xaml.cs, orbit gestures
-        only - no serial or parsing logic anywhere in code-behind).
+        State comes from PayloadTwinViewModel, one Services/PayloadTwinHost per pane
+        (glue lives in PayloadTwinView.xaml.cs, orbit gestures only - no serial or
+        parsing logic anywhere in code-behind).
     -->
     <UserControl.Style>
         <Style TargetType="UserControl">
@@ -31,13 +36,12 @@
     </UserControl.Style>
 
     <UserControl.Resources>
-        <!-- Flat legend row: transparent at rest, soft surface on hover, a navy outline
-             on the module selected in the 3D view. -->
-        <Style x:Key="Button.Module" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <!-- Flat pane-header select strip: transparent at rest, soft surface on hover. -->
+        <Style x:Key="Button.Pane" TargetType="Button" BasedOn="{StaticResource Button.Base}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="5,3" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
@@ -58,10 +62,6 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.Surface}" />
                             </Trigger>
-                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.Surface2}" />
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
-                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -76,7 +76,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Header: title plus the module count the profile declared. -->
+            <!-- Header: title plus the payload count the profile declared. -->
             <Grid Grid.Row="0" Margin="0,0,0,8">
                 <StackPanel Orientation="Horizontal">
                     <ContentControl Style="{StaticResource Icon.Dish}"
@@ -92,101 +92,128 @@
                 <TextBlock Style="{StaticResource Text.Muted}"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center">
-                    <Run Text="{Binding Modules.Count, Mode=OneWay}" />
-                    <Run Text="modules" />
+                    <Run Text="{Binding Panes.Count, Mode=OneWay}" />
+                    <Run Text="panes" />
                 </TextBlock>
             </Grid>
 
-            <!-- Body: the 3D container on the left, the live legend on the right. -->
+            <!-- Panes: container first, one per payload, two per row. -->
             <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="168" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+                <ItemsControl ItemsSource="{Binding Panes}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemContainerStyle>
+                        <Style TargetType="ContentPresenter">
+                            <Setter Property="Margin" Value="0,0,6,8" />
+                        </Style>
+                    </ItemsControl.ItemContainerStyle>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <!-- 190 + 6 gap = 196 per item: two fit the 460 telemetry column
+                                 even with its scrollbar, so the panes wrap two per row. -->
+                            <Border Width="190">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+                                        <Setter Property="ClipToBounds" Value="True" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                <Border Grid.Column="0"
-                        Height="150"
-                        CornerRadius="{StaticResource Radius.Sm}"
-                        Background="{StaticResource Brush.Surface}"
-                        BorderBrush="{StaticResource Brush.Border}"
-                        BorderThickness="1"
-                        ClipToBounds="True">
-                    <Viewport3D x:Name="TwinScene"
-                                ClipToBounds="True"
-                                MouseLeftButtonDown="OnSceneMouseDown"
-                                MouseMove="OnSceneMouseMove"
-                                MouseLeftButtonUp="OnSceneMouseUp"
-                                MouseWheel="OnSceneWheel" />
-                </Border>
-
-                <ScrollViewer Grid.Column="1"
-                              Margin="10,0,0,0"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled"
-                              PanningMode="VerticalOnly">
-                    <ItemsControl ItemsSource="{Binding Modules}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource Button.Module}"
-                                        Margin="0,0,0,4"
-                                        Command="{Binding DataContext.SelectModuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}">
-                                    <Grid>
+                                    <!-- Select strip: freshness dot, section label, release chip. -->
+                                    <Grid Grid.Row="0" Margin="0,2,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Ellipse Grid.Column="0" Width="10" Height="10" VerticalAlignment="Center" Margin="1,0,8,0">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Setter Property="Fill" Value="{StaticResource Brush.Muted}" />
+                                        <Button Grid.Column="0"
+                                                Grid.ColumnSpan="2"
+                                                Style="{StaticResource Button.Pane}"
+                                                HorizontalContentAlignment="Stretch"
+                                                Command="{Binding DataContext.SelectModuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse Width="9" Height="9" VerticalAlignment="Center">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="{StaticResource Brush.Muted}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Status}" Value="Fresh">
+                                                                    <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Status}" Value="Stale">
+                                                                    <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding Label}"
+                                                           Style="{StaticResource Text.Label}"
+                                                           Margin="6,0,0,0"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Border Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,6,0"
+                                                ToolTip="R = released, N = not released">
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource Border.ReleaseChip}">
+                                                    <Setter Property="Visibility" Value="Visible" />
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Status}" Value="Fresh">
-                                                            <Setter Property="Fill" Value="{StaticResource Brush.Success}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Status}" Value="Stale">
-                                                            <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                                        <DataTrigger Binding="{Binding HasReleaseFlag}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Label}"
-                                                       Style="{StaticResource Text.Label}" />
-                                            <TextBlock Style="{StaticResource Text.Mono}"
-                                                       Margin="0,2,0,0">
-                                                <Run Text="{Binding Temperature, Mode=OneWay}" />
-                                                <Run Text="°C" Foreground="{StaticResource Brush.Muted}" />
-                                                <Run Text="  " />
-                                                <Run Text="{Binding RotationRate, Mode=OneWay}" />
-                                                <Run Text="°/s" Foreground="{StaticResource Brush.Muted}" />
-                                            </TextBlock>
-                                            <TextBlock Style="{StaticResource Text.Mono}"
-                                                       Margin="0,1,0,0">
-                                                <Run Text="{Binding Packets, Mode=OneWay}" />
-                                                <Run Text="pk" Foreground="{StaticResource Brush.Muted}" />
-                                            </TextBlock>
-                                        </StackPanel>
-
-                                        <Border Grid.Column="2"
-                                                Style="{StaticResource Border.ReleaseChip}"
-                                                VerticalAlignment="Center"
-                                                HorizontalAlignment="Right"
-                                                Margin="6,0,0,0"
-                                                ToolTip="R = released, N = not released">
+                                            </Border.Style>
                                             <TextBlock Text="{Binding Released}"
                                                        Style="{StaticResource Text.ReleaseChip}" />
                                         </Border>
                                     </Grid>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+
+                                    <!-- This section's own viewport; one host per pane. -->
+                                    <Viewport3D Grid.Row="1"
+                                                Height="118"
+                                                ClipToBounds="True"
+                                                Loaded="OnPaneLoaded"
+                                                Unloaded="OnPaneUnloaded"
+                                                MouseLeftButtonDown="OnPaneMouseDown"
+                                                MouseMove="OnPaneMouseMove"
+                                                MouseLeftButtonUp="OnPaneMouseUp"
+                                                MouseWheel="OnPaneWheel" />
+
+                                    <!-- The axes the model above orients from. -->
+                                    <TextBlock Grid.Row="2"
+                                               Text="{Binding AttitudeText, Mode=OneWay}"
+                                               Style="{StaticResource Text.Mono}"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,4,0,5" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Grid>
         </Grid>
     </Border>

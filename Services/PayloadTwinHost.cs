@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -12,19 +11,21 @@ using Omega_Ground_Control_Station.ViewModels;
 namespace Omega_Ground_Control_Station.Services;
 
 /// <summary>
-/// The 3D scene inside the PAYLOAD TWIN card: the container as a navy tube with an
-/// orange nose, one pod per payload block the mission profile declares, oriented live
-/// from the same telemetry attitude the trajectory scene uses (profile-bound attitude
-/// fields first, GPS-track fallback after). A released pod drifts off the shell along
-/// its own face normal and spins with the rotation rate its payload reports - the
-/// deployment the wire says happened, rendered.
+/// One pane of the PAYLOAD TWIN card: a viewport around one section's live 3D model.
+/// The container pane renders the navy shell with the orange nose (or the operator's
+/// model) oriented from the container attitude - profile-bound Yaw / Pitch / Roll
+/// straight from telemetry, heading and climb angle from the recent GPS motion when an
+/// axis is not bound. A payload pane renders that payload's own model (or the status
+/// box) oriented directly from the axes its own wire reports, in the same compass
+/// convention every pane shares - so attitudes compare across panes at a glance. A
+/// released payload drifts aside and spins with the rotation rate it reports.
 ///
 /// <para>
-/// Media3D only, same lighting and colour keys as <see cref="Scene3DHost"/>; module
-/// topology comes from the unit-tested <see cref="PayloadTwinLayout"/>, so this file
-/// only turns placements into transforms and freshness states into materials. The pod
-/// animation timer runs only while a pod is moving or spinning - a still twin costs
-/// nothing per frame.
+/// Orbit is shared: every pane host listens to <see cref="TwinCameraState.Changed"/>
+/// from the card view model, while zoom stays per pane (model scales differ). Meshes
+/// and materials are this file's job, module state is the view model's - the glue
+/// lives in PayloadTwinView.xaml.cs (orbit gestures only - no serial or parsing logic
+/// in code-behind). Media3D only, same lighting and colour keys as Scene3DHost.
 /// </para>
 /// </summary>
 public sealed class PayloadTwinHost : IDisposable
@@ -35,10 +36,13 @@ public sealed class PayloadTwinHost : IDisposable
 
     /// <summary>Operator models are normalized to the procedural meshes' visual weight.</summary>
     private const double ShellTargetSize = BodyHeight;
-    private const double PodTargetSize = 1.9;
+    private const double PaneModelSize = 6.0;
 
-    private const double MinPitch = 5.0;
-    private const double MaxPitch = 85.0;
+    private const double ContainerDistance = 24.0;
+
+    // 17 frames a normalized 6-unit payload model with a margin at the 190-px pane's
+    // aspect, so custom assets read as whole objects instead of edge-to-edge crops.
+    private const double PaneDistance = 17.0;
     private const double MinDistance = 9.0;
     private const double MaxDistance = 45.0;
 
@@ -49,27 +53,23 @@ public sealed class PayloadTwinHost : IDisposable
     private static readonly Color Accent = Color.FromRgb(0xFF, 0x99, 0x33);
 
     private readonly Viewport3D _viewport;
-    private readonly PayloadTwinViewModel _viewModel;
+    private readonly PayloadTwinViewModel _card;
+    private readonly PayloadTwinModuleViewModel _pane;
     private readonly GcsAppServices _services;
     private readonly MapViewModel _map;
+    private readonly bool _container;
     private readonly PerspectiveCamera _camera = new() { FieldOfView = 38 };
 
-    private readonly ModelVisual3D _tilt = new();
-    private readonly QuaternionRotation3D _tiltRotation = new(new Quaternion(1, 0, 0, 0));
-
-    /// <summary>The container body visual; its content is rebuilt on a live profile swap.</summary>
-    private readonly ModelVisual3D _shell = new();
+    /// <summary>The pane root: the tilted shell for the container, the model chain for a payload.</summary>
+    private readonly ModelVisual3D _root = new();
 
     /// <summary>Operator-supplied model meshes; rebuilt per profile swap to re-try the disk.</summary>
     private TwinModelFactory _models = new();
 
-    private ModuleRig[] _rigs = Array.Empty<ModuleRig>();
+    // ----- container-only state --------------------------------------------
 
-    /// <summary>Modules the host currently listens to (rebuilt with the pod rigs).</summary>
-    private readonly List<PayloadTwinModuleViewModel> _subscribed = new();
-
-    /// <summary>Coalesces the Clear/Add burst of a live profile swap into one rebuild.</summary>
-    private bool _rebuildQueued;
+    private readonly ModelVisual3D _shell = new();
+    private readonly QuaternionRotation3D _tiltRotation = new(Quaternion.Identity);
 
     /// <summary>GPS-track fallback state for profiles that bind no attitude fields.</summary>
     private bool _hadFix;
@@ -78,40 +78,36 @@ public sealed class PayloadTwinHost : IDisposable
     private double _previousAltitude;
     private Vector3D _trackDirection = new(0, 1, 0);
 
-    /// <summary>Container tilt of the last frame; pods cancel it out of their own attitude.</summary>
-    private AttitudeOrientation.Quat _containerQuat = new(0, 0, 0, 1);
+    // ----- payload-only state ----------------------------------------------
 
-    /// <summary>30 Hz pod animation; runs only while a pod is moving or spinning.</summary>
-    private readonly DispatcherTimer _animation;
+    /// <summary>The payload's own world-frame attitude slot, pivoting the model at its centre.</summary>
+    private readonly QuaternionRotation3D _attitude = new(Quaternion.Identity);
 
-    private double _yaw = 38.0;
-    private double _pitch = 16.0;
-    private double _distance = 24.0;
+    private readonly TranslateTransform3D _drift = new();
+    private readonly AxisAngleRotation3D _spin = new(new Vector3D(0, 1, 0), 0);
+    private readonly SolidColorBrush _bodyBrush = new(Colors.Gray);
+    private readonly SolidColorBrush _glowBrush = new(Colors.Black);
 
-    /// <summary>TEMP DIAGNOSTIC: self-test orbit look-at override; null in normal operation.</summary>
-    private Point3D? _orbitTarget;
+    /// <summary>30 Hz release animation; runs only while the payload is drifting or spinning.</summary>
+    private readonly DispatcherTimer? _animation;
+
+    private double _driftProgress;
+    private bool _released;
+    private double _spinRate;
+
+    private double _distance;
 
     private bool _disposed;
 
-    public PayloadTwinHost(Viewport3D viewport, PayloadTwinViewModel viewModel)
+    public PayloadTwinHost(Viewport3D viewport, PayloadTwinViewModel card, PayloadTwinModuleViewModel pane)
     {
         _viewport = viewport;
-        _viewModel = viewModel;
-        _services = viewModel.Services;
-        _map = viewModel.Map;
-
-        // TEMP DIAGNOSTIC: OMEGA_SELFTEST_TWIN_ORBIT=1 parks the camera low and 3/4 to
-        // the demo pod ring (twin-diag.txt: locked container puts the ring at x=+1.72,
-        // y=5). From here the top pod clears above the shell, the bottom pod hangs
-        // below it and the front pod sits on the near face - all three at once, each in
-        // its own patch of screen. Hardening removes this with the rest of the block.
-        if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TWIN_ORBIT") == "1")
-        {
-            _yaw = 45.0;
-            _pitch = -10.0;
-            _distance = 13.5;
-            _orbitTarget = new Point3D(1.72, 5.0, 0);
-        }
+        _card = card;
+        _pane = pane;
+        _services = card.Services;
+        _map = card.Map;
+        _container = pane.IsContainer;
+        _distance = _container ? ContainerDistance : PaneDistance;
 
         var lights = new ModelVisual3D();
         var lightGroup = new Model3DGroup();
@@ -119,133 +115,56 @@ public sealed class PayloadTwinHost : IDisposable
         lightGroup.Children.Add(new DirectionalLight(Color.FromRgb(255, 255, 255), new Vector3D(-0.4, -1, -0.6)));
         lights.Content = lightGroup;
 
-        _tilt.Transform = new RotateTransform3D(_tiltRotation, 0, BodyHeight / 2.0, 0);
-        _shell.Content = BuildShell();
-        _tilt.Children.Add(_shell);
-
-        IReadOnlyList<PayloadTwinLayout.ModulePlacement> placements =
-            PayloadTwinLayout.Place(viewModel.Modules.Count);
-        _rigs = new ModuleRig[placements.Count];
-
-        for (int i = 0; i < placements.Count; i++)
+        if (_container)
         {
-            ModuleRig rig = BuildPod(placements[i]);
-            _rigs[i] = rig;
-            _tilt.Children.Add(rig.Visual);
+            _root.Transform = new RotateTransform3D(_tiltRotation, 0, BodyHeight / 2.0, 0);
+            _shell.Content = BuildShell();
+            _root.Children.Add(_shell);
+        }
+        else
+        {
+            // Transform chain: payload spin (own vertical axis) - world attitude - release
+            // drift, each pivoting at the model centre so an attitude never throws the
+            // model off its pane.
+            var chain = new Transform3DGroup();
+            chain.Children.Add(new RotateTransform3D(_spin));
+            chain.Children.Add(new RotateTransform3D(_attitude));
+            chain.Children.Add(_drift);
+            _root.Transform = chain;
+            _root.Content = BuildPayloadModel();
+            ApplyStatus();
+            ApplySelection();
+
+            _released = _pane.IsReleased;
+            _spinRate = _pane.SpinDegreesPerSecond;
+            _driftProgress = _released ? 1.0 : 0.0;
+            ApplyDrift();
+
+            _animation = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+            _animation.Tick += OnAnimationTick;
+            EnsureAnimating();
         }
 
         _viewport.Camera = _camera;
         _viewport.Children.Add(lights);
-        _viewport.Children.Add(_tilt);
+        _viewport.Children.Add(_root);
+
+        _card.Camera.Changed += ApplyCamera;
+        _services.ProfileChanged += OnProfileChanged;
+
+        if (_container)
+            _map.ContainerFixChanged += OnContainerFixChanged;
+        else
+            _pane.PropertyChanged += OnPanePropertyChanged;
 
         ApplyCamera();
-
-        _animation = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(33),
-        };
-        _animation.Tick += OnAnimationTick;
-
-        SubscribeModules();
-
-        // A live profile swap rebuilds the module list; the pod ring follows it.
-        viewModel.Modules.CollectionChanged += OnModulesChanged;
-
-        _map.ContainerFixChanged += OnContainerFixChanged;
-        _services.ProfileChanged += OnProfileChanged;
         ApplyAttitude();
-    }
-
-    // ----- live profile swap (module count changes) -------------------------
-
-    /// <summary>
-    /// The mission profile was swapped live: the module list was rebuilt, so the pod
-    /// ring is torn down and re-placed for the new payload block count. Coalesced —
-    /// a Clear/Add burst schedules exactly one rebuild.
-    /// </summary>
-    private void OnModulesChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        if (_disposed || _rebuildQueued)
-            return;
-
-        _rebuildQueued = true;
-        _ = _viewport.Dispatcher.InvokeAsync(() =>
-        {
-            _rebuildQueued = false;
-            RebuildRigs();
-        }, DispatcherPriority.Background);
-    }
-
-    /// <summary>Removes the old pods and builds one pod per current module.</summary>
-    private void RebuildRigs()
-    {
-        if (_disposed)
-            return;
-
-        UnsubscribeModules();
-
-        foreach (ModuleRig old in _rigs)
-            _tilt.Children.Remove(old.Visual);
-
-        IReadOnlyList<PayloadTwinLayout.ModulePlacement> placements =
-            PayloadTwinLayout.Place(_viewModel.Modules.Count);
-        _rigs = new ModuleRig[placements.Count];
-
-        for (int i = 0; i < placements.Count; i++)
-        {
-            ModuleRig rig = BuildPod(placements[i]);
-            _rigs[i] = rig;
-            _tilt.Children.Add(rig.Visual);
-        }
-
-        SubscribeModules();
-        EnsureStoppedOrAnimating();
-        ApplyAttitude();
-    }
-
-    /// <summary>Starts listening to every current module (used at build and rebuild).</summary>
-    private void SubscribeModules()
-    {
-        foreach (PayloadTwinModuleViewModel module in _viewModel.Modules)
-        {
-            module.PropertyChanged += OnModulePropertyChanged;
-            _subscribed.Add(module);
-        }
-    }
-
-    /// <summary>Stops listening to the modules of the previous pod ring.</summary>
-    private void UnsubscribeModules()
-    {
-        foreach (PayloadTwinModuleViewModel module in _subscribed)
-            module.PropertyChanged -= OnModulePropertyChanged;
-
-        _subscribed.Clear();
-    }
-
-    /// <summary>Restarts the pod animation only while a pod is actually moving.</summary>
-    private void EnsureStoppedOrAnimating()
-    {
-        foreach (ModuleRig rig in _rigs)
-        {
-            if (rig.Released && (rig.SpinRate > 0.0 || Math.Abs(rig.DriftProgress - 1.0) > 1e-3))
-            {
-                EnsureAnimating();
-                return;
-            }
-        }
+        DumpTwinDiag();
     }
 
     // ----- input from the view (UI thread) ---------------------------------
 
-    /// <summary>Drag the scene: yaw follows the horizontal delta, pitch the vertical one.</summary>
-    public void Orbit(double dx, double dy)
-    {
-        _yaw -= dx * 0.4;
-        _pitch = Math.Clamp(_pitch + dy * 0.4, MinPitch, MaxPitch);
-        ApplyCamera();
-    }
-
-    /// <summary>Mouse wheel zoom towards the container, clamped to inspection scales.</summary>
+    /// <summary>Mouse wheel zoom on this pane only, clamped to inspection scales.</summary>
     public void Zoom(int delta)
     {
         _distance = Math.Clamp(_distance * (delta > 0 ? 0.88 : 1.14), MinDistance, MaxDistance);
@@ -254,14 +173,15 @@ public sealed class PayloadTwinHost : IDisposable
 
     // ----- view-model events (frame thread -> dispatcher) -------------------
 
+    /// <summary>Container frames may arrive on the frame thread; hop onto the dispatcher.</summary>
     private void OnContainerFixChanged(object? sender, EventArgs e)
         => OnUi(ApplyAttitude);
 
     /// <summary>
     /// The mission profile was swapped live: the model slots may point at different
-    /// files now, so the container shell is re-resolved and the mesh cache starts
-    /// fresh. The pod ring follows through the module rebuild this host already
-    /// listens to - both land on the dispatcher after the swap.
+    /// files now, so this pane re-resolves its model and starts from a fresh cache.
+    /// Payload panes are usually rebuilt by the pane list anyway - this covers the
+    /// case where the same section survives the swap.
     /// </summary>
     private void OnProfileChanged(object? sender, EventArgs e)
         => OnUi(() =>
@@ -270,37 +190,41 @@ public sealed class PayloadTwinHost : IDisposable
                 return;
 
             _models = new TwinModelFactory();
-            _shell.Content = BuildShell();
+
+            if (_container)
+            {
+                _shell.Content = BuildShell();
+            }
+            else if (PayloadIndex() >= 0)
+            {
+                _root.Content = BuildPayloadModel();
+                ApplyStatus();
+                ApplySelection();
+            }
         });
 
-    private void OnModulePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnPanePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not PayloadTwinModuleViewModel module)
+        if (_disposed)
             return;
-
-        int index = _viewModel.Modules.IndexOf(module);
-        if (index < 0 || index >= _rigs.Length)
-            return;
-
-        ModuleRig rig = _rigs[index];
 
         if (e.PropertyName == nameof(PayloadTwinModuleViewModel.Status))
-            OnUi(() => ApplyStatus(rig, module.Status));
+            OnUi(ApplyStatus);
         else if (e.PropertyName == nameof(PayloadTwinModuleViewModel.IsSelected))
-            OnUi(() => rig.GlowBrush.Color = module.IsSelected ? Accent : Colors.Black);
+            OnUi(ApplySelection);
         else if (e.PropertyName is nameof(PayloadTwinModuleViewModel.IsReleased)
             or nameof(PayloadTwinModuleViewModel.SpinDegreesPerSecond))
             OnUi(() =>
             {
-                rig.Released = module.IsReleased;
-                rig.SpinRate = module.SpinDegreesPerSecond;
+                _released = _pane.IsReleased;
+                _spinRate = _pane.SpinDegreesPerSecond;
                 EnsureAnimating();
             });
         else if (e.PropertyName is nameof(PayloadTwinModuleViewModel.Yaw)
             or nameof(PayloadTwinModuleViewModel.Pitch)
             or nameof(PayloadTwinModuleViewModel.Roll)
             or nameof(PayloadTwinModuleViewModel.HasAttitude))
-            OnUi(() => ApplyPodAttitude(rig, module));
+            OnUi(ApplyAttitude);
     }
 
     /// <summary>GMap objects are dependency objects: always touch them on their own thread.</summary>
@@ -314,13 +238,22 @@ public sealed class PayloadTwinHost : IDisposable
 
     // ----- attitude ---------------------------------------------------------
 
+    /// <summary>Entry point for both modes: the container tilts, a payload orients directly.</summary>
+    private void ApplyAttitude()
+    {
+        if (_container)
+            ApplyContainerAttitude();
+        else
+            ApplyPayloadAttitude();
+    }
+
     /// <summary>
-    /// Tilts the whole container with the frame's attitude - the exact convention the
+    /// The container pane tilts with the frame's attitude - the exact convention the
     /// trajectory rocket uses: profile-bound Yaw / Pitch / Roll straight from telemetry,
-    /// heading and climb angle from the recent GPS motion when a axis is not bound, and
+    /// heading and climb angle from the recent GPS motion when an axis is not bound, and
     /// level roll when nothing proves otherwise.
     /// </summary>
-    private void ApplyAttitude()
+    private void ApplyContainerAttitude()
     {
         if (_disposed || !_map.HasContainerFix)
             return;
@@ -357,54 +290,43 @@ public sealed class PayloadTwinHost : IDisposable
             _map.AttitudePitch ?? trackPitch,
             _map.AttitudeRoll ?? 0.0);
 
-        // The WPF Quaternion takes the scalar first: (w, x, y, z).
-        _tiltRotation.Quaternion = new Quaternion(attitude.W, attitude.X, attitude.Y, attitude.Z);
+        // Core's Quat and WPF's Quaternion are both scalar-last (X, Y, Z, W), so the
+        // attitude is passed straight through - no component shuffle.
+        _tiltRotation.Quaternion = new Quaternion(attitude.X, attitude.Y, attitude.Z, attitude.W);
 
-        // Pods that report their own attitude express it inside this new tilt.
-        _containerQuat = attitude;
-        for (int i = 0; i < _rigs.Length && i < _viewModel.Modules.Count; i++)
-            ApplyPodAttitude(_rigs[i], _viewModel.Modules[i]);
-
-        // TEMP DIAGNOSTIC: dump real geometry every frame so the orbit-proof camera can
-        // be aimed from facts; hardening removes this with the rest of the self-test block.
         DumpTwinDiag();
     }
 
     /// <summary>
-    /// One pod's own attitude, expressed inside the tilted container. The payload's wire
-    /// reports a world-frame attitude in the same compass convention the container uses,
-    /// so the rotation between the mount yaw and the tilt cancels both out -
-    /// inverse(container) * pod * inverse(mount) - and the pod renders at exactly its
-    /// own orientation. A payload that reports no attitude keeps the identity: the flush
-    /// mount the layout placed, byte for byte the behaviour before this existed.
+    /// A payload pane renders its own wire's world-frame attitude directly - the same
+    /// compass convention the container uses, no mount to cancel: each pane shows its
+    /// section exactly as the telemetry reports it. A payload that reports no attitude
+    /// keeps the identity: level and north, until the wire proves otherwise.
     /// </summary>
-    private void ApplyPodAttitude(ModuleRig rig, PayloadTwinModuleViewModel module)
+    private void ApplyPayloadAttitude()
     {
-        if (!module.HasAttitude)
+        if (_disposed)
+            return;
+
+        if (!_pane.HasAttitude)
         {
-            rig.Relative.Quaternion = new Quaternion(1, 0, 0, 0);
+            _attitude.Quaternion = Quaternion.Identity;
             return;
         }
 
-        // Unbound axes read level / north: deterministic, and the normal profile
-        // binds all three anyway.
-        AttitudeOrientation.Quat pod = AttitudeOrientation.Quaternion(
-            module.Yaw ?? 0.0, module.Pitch ?? 0.0, module.Roll ?? 0.0);
+        AttitudeOrientation.Quat attitude = AttitudeOrientation.Quaternion(
+            _pane.Yaw ?? 0.0, _pane.Pitch ?? 0.0, _pane.Roll ?? 0.0);
+        _attitude.Quaternion = new Quaternion(attitude.X, attitude.Y, attitude.Z, attitude.W);
 
-        AttitudeOrientation.Quat relative = AttitudeOrientation.Multiply(
-            AttitudeOrientation.Multiply(AttitudeOrientation.Conjugate(_containerQuat), pod),
-            AttitudeOrientation.Conjugate(rig.MountQuat));
-
-        rig.Relative.Quaternion = new Quaternion(relative.W, relative.X, relative.Y, relative.Z);
+        DumpTwinDiag();
     }
-
     // ----- scene construction ----------------------------------------------
 
     /// <summary>
     /// The container body: the operator's model when the profile names one, else the
     /// capped navy tube plus the orange nose cone. A custom model is normalized to the
     /// procedural shell's height and lifted to its span (0..10), so the camera framing
-    /// and the pod ring stay exactly where they were.
+    /// stays exactly where it was.
     /// </summary>
     private Model3D BuildShell()
     {
@@ -438,85 +360,40 @@ public sealed class PayloadTwinHost : IDisposable
     }
 
     /// <summary>
-    /// One pod: a box embedded in the shell at its placement, its transform chain
-    /// placement translate - outward yaw - release drift - payload spin, so a released
-    /// pod leaves along its own face normal and spins around its radial axis.
+    /// The payload body: the operator's model when the profile names one (already
+    /// centered by the factory, so any attitude pivots the model at its own centre),
+    /// else the status box scaled to the same visual weight.
     /// </summary>
-    private ModuleRig BuildPod(PayloadTwinLayout.ModulePlacement placement)
+    private GeometryModel3D BuildPayloadModel()
     {
-        var bodyBrush = new SolidColorBrush(Colors.Gray);
-        var glowBrush = new SolidColorBrush(Colors.Black);
         var material = new MaterialGroup();
-        material.Children.Add(new DiffuseMaterial(bodyBrush));
-        material.Children.Add(new EmissiveMaterial(glowBrush));
+        material.Children.Add(new DiffuseMaterial(_bodyBrush));
+        material.Children.Add(new EmissiveMaterial(_glowBrush));
 
-        // The payload's own model when the profile names one; the box otherwise.
-        var payloads = _services.Profile.Payloads;
-        MeshGeometry3D? custom = placement.Index < payloads.Count
-            ? _models.Load(payloads[placement.Index].Model, ProfileDirectory(), PodTargetSize)
-            : null;
+        MeshGeometry3D? custom = _models.Load(
+            _services.Profile.Payloads[PayloadIndex()].Model, ProfileDirectory(), PaneModelSize);
 
-        var pod = new GeometryModel3D(custom ?? BuildPodBox(), material) { BackMaterial = material };
+        return new GeometryModel3D(custom ?? BuildPaneBox(), material) { BackMaterial = material };
+    }
 
-        double angle = placement.AngleRadians;
-        double radial = BodyRadius * 0.9;
-        double y = placement.HeightFraction * NoseShoulder;
-        var centre = new Point3D(radial * Math.Cos(angle), y, radial * Math.Sin(angle));
+    /// <summary>Slot of this payload in the current profile; -1 when the pane lost its slot.</summary>
+    private int PayloadIndex() => _card.Modules.IndexOf(_pane);
 
-        var root = new Transform3DGroup();
-        root.Children.Add(new TranslateTransform3D(centre.X, centre.Y, centre.Z));
-
-        // Per-pod attitude slot, applied between the placement translate and the mount
-        // yaw: the pod's own wire reports a world-frame attitude, and this rotation
-        // expresses it inside the tilted container (see ApplyPodAttitude). Identity
-        // until the payload reports one - a profile without payload attitude keeps
-        // the flush mount exactly as it always rendered. Every rotation pivots at the
-        // pod centre: a RotateTransform3D without a centre spins about the world
-        // origin, which would throw a pod that reports an attitude off its ring slot.
-        var relative = new QuaternionRotation3D(new Quaternion(1, 0, 0, 0));
-        root.Children.Add(new RotateTransform3D(relative, centre.X, centre.Y, centre.Z));
-
-        // Local +Z must point along the face normal: a Y rotation by (90deg - angle)
-        // maps (0,0,1) onto (cos a, 0, sin a).
-        double mountDegrees = 90.0 - angle * 180.0 / Math.PI;
-        root.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(
-            new Vector3D(0, 1, 0), mountDegrees), centre.X, centre.Y, centre.Z));
-
-        var drift = new TranslateTransform3D();
-        root.Children.Add(drift);
-
-        var spin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
-        root.Children.Add(new RotateTransform3D(spin, centre.X, centre.Y, centre.Z));
-
-        var visual = new ModelVisual3D { Content = pod, Transform = root };
-        ApplyStatusFor(placement.Index, bodyBrush);
-
-        // The same yaw as a quaternion (axis +Y, angle mountDegrees, scalar last).
-        double half = mountDegrees * Math.PI / 360.0;
-        var mountQuat = new AttitudeOrientation.Quat(0, Math.Sin(half), 0, Math.Cos(half));
-
-        return new ModuleRig
-        {
-            Visual = visual,
-            Drift = drift,
-            Spin = spin,
-            Relative = relative,
-            MountQuat = mountQuat,
-            BodyBrush = bodyBrush,
-            GlowBrush = glowBrush,
-            Angle = angle,
-        };
+    /// <summary>Fallback body: the pod box scaled ×3 so it fills a pane like a custom model.</summary>
+    private static MeshGeometry3D BuildPaneBox()
+    {
+        var mesh = new MeshGeometry3D();
+        AddBox(mesh, -2.55, 2.55, -2.85, 2.85, -1.65, 2.4);
+        return mesh;
     }
 
     /// <summary>Status colour: fresh from telemetry, stale when quiet, muted while silent.</summary>
-    private void ApplyStatus(ModuleRig rig, TwinModuleStatus status)
-        => rig.BodyBrush.Color = StatusColor(status);
+    private void ApplyStatus()
+        => _bodyBrush.Color = StatusColor(_pane.Status);
 
-    private void ApplyStatusFor(int index, SolidColorBrush brush)
-    {
-        if (index < _viewModel.Modules.Count)
-            brush.Color = StatusColor(_viewModel.Modules[index].Status);
-    }
+    /// <summary>The selected pane's model glows accent, matching the navy outline the view draws.</summary>
+    private void ApplySelection()
+        => _glowBrush.Color = _pane.IsSelected ? Accent : Colors.Black;
 
     private static Color StatusColor(TwinModuleStatus status) => status switch
     {
@@ -525,12 +402,18 @@ public sealed class PayloadTwinHost : IDisposable
         _ => KeyColor("Brush.Muted", Color.FromRgb(0x94, 0xA3, 0xB8)),
     };
 
-    // ----- pod animation ----------------------------------------------------
+    // ----- release animation ------------------------------------------------
 
     private void EnsureAnimating()
     {
-        if (!_animation.IsEnabled)
-            _animation.Start();
+        if (_animation is null)
+            return;
+
+        if (_released && (_spinRate > 0.0 || Math.Abs(_driftProgress - 1.0) > 1e-3))
+        {
+            if (!_animation.IsEnabled)
+                _animation.Start();
+        }
     }
 
     private void OnAnimationTick(object? sender, EventArgs e)
@@ -540,57 +423,58 @@ public sealed class PayloadTwinHost : IDisposable
 
         bool busy = false;
 
-        foreach (ModuleRig rig in _rigs)
+        double target = _released ? 1.0 : 0.0;
+        if (Math.Abs(_driftProgress - target) > 1e-3)
         {
-            double target = rig.Released ? 1.0 : 0.0;
-            if (Math.Abs(rig.DriftProgress - target) > 1e-3)
-            {
-                busy = true;
-                double step = 1.0 / 30.0 * 2.2;
-                double delta = target - rig.DriftProgress;
-                rig.DriftProgress += Math.Clamp(delta, -step, step);
+            busy = true;
+            double step = 1.0 / 30.0 * 2.2;
+            double delta = target - _driftProgress;
+            _driftProgress += Math.Clamp(delta, -step, step);
+            ApplyDrift();
+        }
 
-                // Released pods leave along the face normal and sink slightly, and fade
-                // as they go so the trail keeps the eye.
-                double reach = rig.DriftProgress * (BodyRadius * 1.6);
-                rig.Drift.OffsetX = reach * Math.Cos(rig.Angle);
-                rig.Drift.OffsetZ = reach * Math.Sin(rig.Angle);
-                rig.Drift.OffsetY = -rig.DriftProgress * 1.4;
-                rig.BodyBrush.Opacity = 1.0 - rig.DriftProgress * 0.45;
-            }
-
-            if (rig.Released && rig.SpinRate > 0.0)
-            {
-                busy = true;
-                rig.Spin.Angle = (rig.Spin.Angle + rig.SpinRate / 30.0) % 360.0;
-            }
+        if (_released && _spinRate > 0.0)
+        {
+            busy = true;
+            _spin.Angle = (_spin.Angle + _spinRate / 30.0) % 360.0;
+            DumpTwinDiag();
         }
 
         if (!busy)
-            _animation.Stop();
+            _animation!.Stop();
+    }
+
+    /// <summary>A released payload eases aside and down inside its own pane; N seats it back.</summary>
+    private void ApplyDrift()
+    {
+        _drift.OffsetX = _driftProgress * 1.0;
+        _drift.OffsetY = -_driftProgress * 1.6;
+        DumpTwinDiag();
     }
 
     // ----- camera -----------------------------------------------------------
 
+    /// <summary>The shared orbit angle, this pane's own distance; models stay centred in frame.</summary>
     private void ApplyCamera()
     {
-        double pitch = _pitch * Math.PI / 180.0;
-        double yaw = _yaw * Math.PI / 180.0;
+        if (_disposed)
+            return;
+
+        double pitch = _card.Camera.Pitch * Math.PI / 180.0;
+        double yaw = _card.Camera.Yaw * Math.PI / 180.0;
         var offset = new Vector3D(
             Math.Cos(pitch) * Math.Sin(yaw),
             Math.Sin(pitch),
             Math.Cos(pitch) * Math.Cos(yaw));
 
-        // TEMP DIAGNOSTIC: the self-test orbit overrides the look-at point; normal
-        // operation always aims at the tube centre.
-        var target = _orbitTarget ?? new Point3D(0, NoseShoulder * 0.55, 0);
+        var target = _container ? new Point3D(0, NoseShoulder * 0.55, 0) : new Point3D(0, 0, 0);
         Point3D position = target + (_distance * offset);
         _camera.Position = position;
         _camera.LookDirection = target - position;
         _camera.UpDirection = new Vector3D(0, 1, 0);
     }
 
-    /// <summary>TEMP DIAGNOSTIC: world positions of the shell ends and every pod slot.</summary>
+    /// <summary>TEMP DIAGNOSTIC: geometry of this pane so proofs can be aimed from facts.</summary>
     private void DumpTwinDiag()
     {
         if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TWIN_DIAG") != "1")
@@ -598,26 +482,36 @@ public sealed class PayloadTwinHost : IDisposable
 
         var lines = new List<string>
         {
-            $"attitude yaw={_map.AttitudeYaw} pitch={_map.AttitudePitch} roll={_map.AttitudeRoll}",
-            $"camera pos={_camera.Position} look={_camera.LookDirection}",
-            $"shell tail={_tilt.Transform.Transform(new Point3D(0, 0, 0))} " +
-            $"nose={_tilt.Transform.Transform(new Point3D(0, BodyHeight, 0))}",
+            $"pane '{_pane.Label}' container={_container} status={_pane.Status} released={_pane.IsReleased}",
+            $"wire yaw={_pane.Yaw} pitch={_pane.Pitch} roll={_pane.Roll} has={_pane.HasAttitude}",
+            $"camera pos={_camera.Position} look={_camera.LookDirection} dist={_distance}",
+            $"origin={_root.Transform.Transform(new Point3D(0, 0, 0))} " +
+            $"tip={_root.Transform.Transform(new Point3D(0, 1, 0))}",
         };
 
-        // The pod centre is the rig chain's transform on its own origin; +Z through the
-        // chain gives the face normal the mesh actually presents to the camera.
-        for (int i = 0; i < _rigs.Length; i++)
+        if (_container)
         {
-            Point3D centre = _rigs[i].Visual.Transform.Transform(new Point3D(0, 0, 0));
-            Point3D tip = _rigs[i].Visual.Transform.Transform(new Point3D(0, 0, 1));
             lines.Add(
-                $"pod{i} centre={_tilt.Transform.Transform(centre)} " +
-                $"face={_tilt.Transform.Transform(tip) - _tilt.Transform.Transform(centre)}");
+                $"tail={_root.Transform.Transform(new Point3D(0, 0, 0))} " +
+                $"nose={_root.Transform.Transform(new Point3D(0, BodyHeight, 0))}");
         }
 
         string dir = Path.Combine(Path.GetTempPath(), "opencode");
         Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "twin-diag.txt"), string.Join(Environment.NewLine, lines));
+        File.WriteAllText(Path.Combine(dir, "twin-diag-" + Slug(_pane.Label) + ".txt"),
+            string.Join(Environment.NewLine, lines));
+    }
+
+    private static string Slug(string label)
+    {
+        char[] chars = label.ToLowerInvariant().ToCharArray();
+        for (int i = 0; i < chars.Length; i++)
+        {
+            if (!char.IsLetterOrDigit(chars[i]))
+                chars[i] = '-';
+        }
+
+        return new string(chars);
     }
 
     // ----- mesh builders ----------------------------------------------------
@@ -673,14 +567,6 @@ public sealed class PayloadTwinHost : IDisposable
         for (int k = 0; k < sides; k++)
             AddTriangle(mesh, k, (k + 1) % sides, apex);
 
-        return mesh;
-    }
-
-    /// <summary>Pod box: local +Z is the face normal, embedded a third in the shell.</summary>
-    private static MeshGeometry3D BuildPodBox()
-    {
-        var mesh = new MeshGeometry3D();
-        AddBox(mesh, -0.85, 0.85, -0.95, 0.95, -0.55, 0.8);
         return mesh;
     }
 
@@ -749,35 +635,17 @@ public sealed class PayloadTwinHost : IDisposable
             return;
 
         _disposed = true;
-        _animation.Stop();
-        _animation.Tick -= OnAnimationTick;
-        _map.ContainerFixChanged -= OnContainerFixChanged;
+        _animation?.Stop();
+        if (_animation is not null)
+            _animation.Tick -= OnAnimationTick;
+        _card.Camera.Changed -= ApplyCamera;
         _services.ProfileChanged -= OnProfileChanged;
-        _viewModel.Modules.CollectionChanged -= OnModulesChanged;
-        UnsubscribeModules();
+
+        if (_container)
+            _map.ContainerFixChanged -= OnContainerFixChanged;
+        else
+            _pane.PropertyChanged -= OnPanePropertyChanged;
 
         GC.SuppressFinalize(this);
-    }
-
-    /// <summary>Per-pod scene state: placement transforms, status material and animation targets.</summary>
-    private sealed class ModuleRig
-    {
-        public required ModelVisual3D Visual { get; init; }
-        public required TranslateTransform3D Drift { get; init; }
-        public required AxisAngleRotation3D Spin { get; init; }
-
-        /// <summary>Per-pod attitude slot between the placement translate and the mount yaw.</summary>
-        public required QuaternionRotation3D Relative { get; init; }
-
-        /// <summary>Mount yaw as a quaternion, so the pod can cancel it out of its own attitude.</summary>
-        public required AttitudeOrientation.Quat MountQuat { get; init; }
-
-        public required SolidColorBrush BodyBrush { get; init; }
-        public required SolidColorBrush GlowBrush { get; init; }
-        public required double Angle { get; init; }
-
-        public double DriftProgress;
-        public bool Released;
-        public double SpinRate;
     }
 }
