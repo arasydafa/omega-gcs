@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    Keep the commit SHA out of AssemblyInformationalVersion. The SDK stamps every
+    assembly with the current revision by default, so an unrelated commit changes the
+    bytes (and file hash) of every project even when its sources did not change. Windows
+    Application Control evaluates each new hash separately, so a stable assembly identity
+    keeps local builds usable and keeps rebuilds of untouched projects reproducible.
+  -->
+  <PropertyGroup>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+</Project>
