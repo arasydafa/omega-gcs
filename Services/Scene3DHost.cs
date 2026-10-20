@@ -56,7 +56,7 @@ public sealed class Scene3DHost : IDisposable
     private readonly GeometryModel3D _trajectoryModel;
 
     private readonly Transform3DGroup _vehicleTransform = new();
-    private readonly QuaternionRotation3D _vehicleRotation = new(new Quaternion(1, 0, 0, 0));
+    private readonly QuaternionRotation3D _vehicleRotation = new(Quaternion.Identity);
     private readonly TranslateTransform3D _vehicleTranslate = new();
 
     // Projection origin: fixed for the lifetime of this host so incremental appends and
@@ -322,8 +322,8 @@ public sealed class Scene3DHost : IDisposable
         // Attitude: every axis the mission profile binds (custom fields Yaw / Pitch /
         // Roll) comes straight from telemetry; the rest is what the GPS track proves -
         // heading and climb angle of the recent motion - and roll stays level. The math
-        // is pure Gcs.Core.Geo (unit-tested); here it is only wrapped for WPF. Note the
-        // WPF Quaternion takes the scalar first: (w, x, y, z).
+        // is pure Gcs.Core.Geo (unit-tested); here it is only wrapped for WPF, whose
+        // Quaternion constructor is scalar-last (X, Y, Z, W) like Core's Quat.
         (double trackHeading, double trackPitch) = AttitudeOrientation.FromTrack(
             _vehicleDirection.X, _vehicleDirection.Y, -_vehicleDirection.Z);
 
@@ -333,7 +333,7 @@ public sealed class Scene3DHost : IDisposable
             _viewModel.AttitudeRoll ?? 0.0);
 
         _vehicleRotation.Quaternion = new Quaternion(
-            attitude.W, attitude.X, attitude.Y, attitude.Z);
+            attitude.X, attitude.Y, attitude.Z, attitude.W);
 
         double h = _tubeRadius * 4.5;
         _vehicleTranslate.OffsetX = point.X - _vehicleDirection.X * (h * 0.5);
