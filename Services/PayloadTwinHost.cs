@@ -251,39 +251,50 @@ public sealed class PayloadTwinHost : IDisposable
     /// The container pane tilts with the frame's attitude - the exact convention the
     /// trajectory rocket uses: profile-bound Yaw / Pitch / Roll straight from telemetry,
     /// heading and climb angle from the recent GPS motion when an axis is not bound, and
-    /// level roll when nothing proves otherwise.
+    /// level roll when nothing proves otherwise. A wire that reports attitude orients the
+    /// model even before (or without) a GPS fix; the track only fills unbound axes.
     /// </summary>
     private void ApplyContainerAttitude()
     {
-        if (_disposed || !_map.HasContainerFix)
+        if (_disposed)
             return;
 
-        double latitude = _map.ContainerLatitude;
-        double longitude = _map.ContainerLongitude;
-        double altitude = _map.ContainerAltitude;
+        (double trackHeading, double trackPitch) = (0.0, 0.0);
 
-        if (_hadFix)
+        if (_map.HasContainerFix)
         {
-            double east = (longitude - _previousLongitude) * DegLonMetres
-                * Math.Cos(_previousLatitude * Math.PI / 180.0);
-            double north = (latitude - _previousLatitude) * DegLatMetres;
-            var direction = new Vector3D(east, altitude - _previousAltitude, -north);
+            double latitude = _map.ContainerLatitude;
+            double longitude = _map.ContainerLongitude;
+            double altitude = _map.ContainerAltitude;
 
-            if (direction.Length > 0.5)
+            if (_hadFix)
             {
-                direction.Normalize();
-                _trackDirection = direction;
+                double east = (longitude - _previousLongitude) * DegLonMetres
+                    * Math.Cos(_previousLatitude * Math.PI / 180.0);
+                double north = (latitude - _previousLatitude) * DegLatMetres;
+                var direction = new Vector3D(east, altitude - _previousAltitude, -north);
+
+                if (direction.Length > 0.5)
+                {
+                    direction.Normalize();
+                    _trackDirection = direction;
+                }
             }
+
+            _previousLatitude = latitude;
+            _previousLongitude = longitude;
+            _previousAltitude = altitude;
+            _hadFix = true;
+
+            // FromTrack takes east / climb / north; the scene direction carries -Z north.
+            (trackHeading, trackPitch) = AttitudeOrientation.FromTrack(
+                _trackDirection.X, _trackDirection.Y, -_trackDirection.Z);
         }
-
-        _previousLatitude = latitude;
-        _previousLongitude = longitude;
-        _previousAltitude = altitude;
-        _hadFix = true;
-
-        // FromTrack takes east / climb / north; the scene direction carries -Z north.
-        (double trackHeading, double trackPitch) = AttitudeOrientation.FromTrack(
-            _trackDirection.X, _trackDirection.Y, -_trackDirection.Z);
+        else if (_map.AttitudeYaw is null && _map.AttitudePitch is null && _map.AttitudeRoll is null)
+        {
+            // No fix and no reported attitude: nothing proves a pose, keep the identity.
+            return;
+        }
 
         AttitudeOrientation.Quat attitude = AttitudeOrientation.Quaternion(
             _map.AttitudeYaw ?? trackHeading,
