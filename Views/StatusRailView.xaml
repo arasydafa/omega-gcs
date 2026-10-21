@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:services="clr-namespace:Omega_Ground_Control_Station.Services"
              mc:Ignorable="d"
              d:DesignHeight="960" d:DesignWidth="380">
     <!-- Left rail: team id, mission time, software state, MODE chips, simulation import,
@@ -241,6 +242,7 @@
                         <Button Grid.Column="0"
                                 Style="{StaticResource Button.IconSecondary}"
                                 Command="{Binding Simulation.ImportCommand}"
+                                AutomationProperties.Name="Import simulation CSV"
                                 ToolTip="Import CSV File">
                             <ContentControl Style="{StaticResource Icon.FileImport}" Width="20" Height="20" />
                         </Button>
@@ -278,7 +280,9 @@
 
                     <TextBlock Text="{Binding Simulation.Error}"
                                TextWrapping="Wrap"
-                               Margin="0,6,0,0">
+                               Margin="0,6,0,0"
+                               AutomationProperties.LiveSetting="Polite"
+                               services:LiveRegion.Text="{Binding Simulation.Error}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                                 <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
@@ -305,6 +309,7 @@
                     <TextBox Style="{StaticResource TextBox.Mono}"
                              FontSize="12"
                              CaretBrush="{StaticResource Brush.Navy}"
+                             AutomationProperties.Name="Camera stream URL"
                              ToolTip="MJPEG stream, e.g. http://192.168.4.1:81/stream"
                              Text="{Binding Camera.Url, UpdateSourceTrigger=PropertyChanged}" />
 
@@ -357,7 +362,9 @@
                         <TextBlock Text="{Binding Camera.StatusText}"
                                    TextWrapping="Wrap"
                                    MaxWidth="296"
-                                   Margin="8,0,0,0">
+                                   Margin="8,0,0,0"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   services:LiveRegion.Text="{Binding Camera.StatusText}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                                     <Style.Triggers>
@@ -388,11 +395,13 @@
                     <TextBlock Text="COM Port" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
                     <ComboBox ItemsSource="{Binding Serial.Ports}"
                               SelectedItem="{Binding Serial.SelectedPort}"
+                              AutomationProperties.Name="Serial port"
                               ToolTip="Telemetry serial port" />
 
                     <TextBlock Text="Baud Rate" Style="{StaticResource Text.Label}" Margin="0,12,0,4" />
                     <ComboBox ItemsSource="{Binding Serial.BaudRates}"
                               SelectedItem="{Binding Serial.SelectedBaud}"
+                              AutomationProperties.Name="Serial baud rate"
                               ToolTip="Serial baud rate" />
 
                     <Grid Margin="0,16,0,0">
@@ -405,6 +414,7 @@
                         <Button Grid.Column="0"
                                 Style="{StaticResource Button.Icon}"
                                 Command="{Binding Serial.ConnectCommand}"
+                                AutomationProperties.Name="Connect serial port"
                                 ToolTip="Connect">
                             <ContentControl Style="{StaticResource Icon.Link}" Width="20" Height="20"
                                              Foreground="{StaticResource Brush.OnAccent}" />
@@ -413,6 +423,7 @@
                         <Button Grid.Column="2"
                                 Style="{StaticResource Button.IconDanger}"
                                 Command="{Binding Serial.DisconnectCommand}"
+                                AutomationProperties.Name="Disconnect serial port"
                                 ToolTip="Disconnect">
                             <ContentControl Style="{StaticResource Icon.Unlink}" Width="20" Height="20"
                                              Foreground="{StaticResource Brush.OnAccent}" />
@@ -432,7 +443,9 @@
 
                     <TextBlock Text="{Binding Serial.LastError}"
                                TextWrapping="Wrap"
-                               Margin="0,8,0,0">
+                               Margin="0,8,0,0"
+                               AutomationProperties.LiveSetting="Polite"
+                               services:LiveRegion.Text="{Binding Serial.LastError}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                                 <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />

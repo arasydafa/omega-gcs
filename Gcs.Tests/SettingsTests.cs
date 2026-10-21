@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Serial;
@@ -29,10 +31,41 @@ public class SettingsTests : IDisposable
 
     private string Temp(string name) => Path.Combine(_dir, name);
 
+    private static AppSettingsStore Store(string path) => new(new TestSecretProtector(), path);
+
+    private sealed class TestSecretProtector : ISecretProtector
+    {
+        private const string Prefix = "test:";
+
+        public string Protect(string plaintext)
+            => string.IsNullOrEmpty(plaintext)
+                ? string.Empty
+                : Prefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintext));
+
+        public string Unprotect(string stored)
+        {
+            if (string.IsNullOrEmpty(stored))
+                return string.Empty;
+
+            // Legacy plaintext (no marker) still loads, exactly like the DPAPI implementation.
+            if (!stored.StartsWith(Prefix, StringComparison.Ordinal))
+                return stored;
+
+            try
+            {
+                return Encoding.UTF8.GetString(Convert.FromBase64String(stored[Prefix.Length..]));
+            }
+            catch (FormatException ex)
+            {
+                throw new CryptographicException("Invalid protected value.", ex);
+            }
+        }
+    }
+
     [Fact]
     public void Missing_File_Returns_Defaults_Without_An_Error()
     {
-        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var store = Store(Temp("appsettings.json"));
 
         var settings = store.Load();
 
@@ -42,9 +75,9 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void Save_Then_Load_Round_Trips_Every_Field_Including_The_Password()
+    public void Save_Then_Load_Round_Trips_Every_Field_And_Recovers_The_Password()
     {
-        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var store = Store(Temp("appsettings.json"));
         var original = new AppSettings
         {
             TeamId = 2723,
@@ -62,7 +95,7 @@ public class SettingsTests : IDisposable
         };
 
         Assert.True(store.Save(original), store.LastError);
-        var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
+        var loaded = Store(Temp("appsettings.json")).Load();
 
         Assert.Equal(2723, loaded.TeamId);
         Assert.Equal("Omega Test Team", loaded.TeamName);
@@ -109,7 +142,7 @@ public class SettingsTests : IDisposable
     {
         var path = Temp("appsettings.json");
         System.IO.File.WriteAllText(path, "{ this is not json");
-        var store = new AppSettingsStore(path);
+        var store = Store(path);
 
         var settings = store.Load();
 
@@ -120,10 +153,10 @@ public class SettingsTests : IDisposable
     [Fact]
     public void Theme_Round_Trips_And_Unknown_Values_Fall_Back_To_Light()
     {
-        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var store = Store(Temp("appsettings.json"));
 
         Assert.True(store.Save(new AppSettings { Theme = "dark" }), store.LastError);
-        Assert.Equal("dark", new AppSettingsStore(Temp("appsettings.json")).Load().Theme);
+        Assert.Equal("dark", Store(Temp("appsettings.json")).Load().Theme);
 
         // A hand-edited or older file can hold anything; only light and dark exist.
         Assert.Equal("light", new AppSettings().Normalized().Theme);
@@ -137,7 +170,7 @@ public class SettingsTests : IDisposable
         // A plain file used as the parent directory makes every write fail.
         var parent = Temp("not-a-directory");
         System.IO.File.WriteAllText(parent, "x");
-        var store = new AppSettingsStore(Path.Combine(parent, "appsettings.json"));
+        var store = Store(Path.Combine(parent, "appsettings.json"));
 
         var saved = store.Save(new AppSettings());
 
@@ -154,12 +187,61 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void Settings_Json_Uses_Camel_Case_And_Keeps_Password_In_Plaintext()
+    public void Save_Encrypts_The_Mqtt_Password_At_Rest()
     {
-        var json = new AppSettings { TeamId = 2722, Mqtt = new MqttOptions { Password = "pw" } }.ToJson();
+        var path = Temp("appsettings.json");
+        var store = Store(path);
+
+        Assert.True(store.Save(new AppSettings
+        {
+            Mqtt = new MqttOptions { Password = "s3cret!" },
+        }), store.LastError);
+
+        var json = File.ReadAllText(path);
+        Assert.DoesNotContain("s3cret!", json);
+        Assert.Contains("test:", json);
+        Assert.Equal("s3cret!", Store(path).Load().Mqtt.Password);
+    }
+
+    [Fact]
+    public void Legacy_Plaintext_Password_Loads_And_Is_Migrated_On_The_Next_Save()
+    {
+        var path = Temp("appsettings.json");
+        File.WriteAllText(path, """{"teamId": 7, "mqtt": {"password": "legacy!"}}""");
+
+        var loaded = Store(path).Load();
+
+        Assert.Equal(7, loaded.TeamId);
+        Assert.Equal("legacy!", loaded.Mqtt.Password);
+        Assert.True(Store(path).Save(loaded));
+        Assert.DoesNotContain("legacy!", File.ReadAllText(path));
+        Assert.Equal("legacy!", Store(path).Load().Mqtt.Password);
+    }
+
+    [Fact]
+    public void A_Corrupt_Protected_Password_Clears_Only_The_Secret_And_Reports_It()
+    {
+        var path = Temp("appsettings.json");
+        File.WriteAllText(path, """{"teamId": 42, "mqtt": {"password": "test:%%%"}}""");
+        var store = Store(path);
+
+        var loaded = store.Load();
+
+        Assert.Equal(42, loaded.TeamId);
+        Assert.Equal(string.Empty, loaded.Mqtt.Password);
+        Assert.NotNull(store.LastError);
+    }
+
+    [Fact]
+    public void Settings_Json_Uses_Camel_Case_And_Omits_The_Derived_Topic()
+    {
+        var path = Temp("appsettings.json");
+        var store = Store(path);
+
+        Assert.True(store.Save(new AppSettings { TeamId = 2722 }), store.LastError);
+        var json = File.ReadAllText(path);
 
         Assert.Contains("\"teamId\": 2722", json);
-        Assert.Contains("\"password\": \"pw\"", json);
         // The topic is always derived, never stored: teams/{TeamId}.
         Assert.DoesNotContain("\"topic\"", json, StringComparison.OrdinalIgnoreCase);
     }
@@ -167,7 +249,11 @@ public class SettingsTests : IDisposable
     [Fact]
     public void A_Team_Less_Station_Omits_The_Team_From_The_Stored_Json()
     {
-        var json = new AppSettings().ToJson();
+        var path = Temp("appsettings.json");
+        var store = Store(path);
+
+        Assert.True(store.Save(new AppSettings()), store.LastError);
+        var json = File.ReadAllText(path);
 
         Assert.DoesNotContain("\"teamId\"", json, StringComparison.OrdinalIgnoreCase);
     }
@@ -175,10 +261,10 @@ public class SettingsTests : IDisposable
     [Fact]
     public void A_Team_Less_Station_Round_Trips_With_The_Neutral_Topic()
     {
-        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var store = Store(Temp("appsettings.json"));
 
         Assert.True(store.Save(new AppSettings()), store.LastError);
-        var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
+        var loaded = Store(Temp("appsettings.json")).Load();
 
         Assert.Null(loaded.TeamId);
         Assert.Null(loaded.EffectiveMqtt.TeamId);
@@ -230,7 +316,7 @@ public class SettingsTests : IDisposable
     [Fact]
     public void The_Tcp_Link_Endpoints_Round_Trip_Through_The_Store()
     {
-        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var store = Store(Temp("appsettings.json"));
         var original = new AppSettings
         {
             Link = new LinkOptions
@@ -242,7 +328,7 @@ public class SettingsTests : IDisposable
         };
 
         Assert.True(store.Save(original), store.LastError);
-        var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
+        var loaded = Store(Temp("appsettings.json")).Load();
 
         Assert.Equal(LinkOptions.TcpKind, loaded.Link.Kind);
         Assert.False(loaded.Link.IsSerial);
@@ -253,14 +339,14 @@ public class SettingsTests : IDisposable
     [Fact]
     public void The_Picked_Mission_Profile_Path_Round_Trips()
     {
-        var store = new AppSettingsStore(Temp("appsettings.json"));
+        var store = Store(Temp("appsettings.json"));
         var original = new AppSettings
         {
             ProfilePath = Path.Combine(_dir, "profiles", "omega-3pay.json"),
         };
 
         Assert.True(store.Save(original), store.LastError);
-        var loaded = new AppSettingsStore(Temp("appsettings.json")).Load();
+        var loaded = Store(Temp("appsettings.json")).Load();
 
         Assert.Equal(original.ProfilePath, loaded.ProfilePath);
     }

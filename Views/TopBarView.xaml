@@ -71,6 +71,7 @@
                      are reachable from every workspace. -->
                 <Button Style="{StaticResource Button.IconSecondary}"
                         Command="{Binding ToggleRailCommand}"
+                        AutomationProperties.Name="{Binding RailToggleHint}"
                         ToolTip="{Binding RailToggleHint}">
                     <Grid Width="20" Height="20">
                         <ContentControl>
@@ -101,6 +102,7 @@
 
                 <Button Style="{StaticResource Button.IconSecondary}"
                         Command="{Binding ToggleTelemetryCommand}"
+                        AutomationProperties.Name="{Binding TelemetryToggleHint}"
                         ToolTip="{Binding TelemetryToggleHint}">
                     <Grid Width="20" Height="20">
                         <ContentControl>
@@ -131,6 +133,8 @@
 
                 <!-- Station-wide telemetry health: always visible, even on Analyze/Config. -->
                 <Border VerticalAlignment="Center" Margin="0,0,14,0"
+                        AutomationProperties.Name="{Binding Telemetry.PillText, StringFormat='Telemetry status: {0}'}"
+                        AutomationProperties.HelpText="{Binding Telemetry.DetailText}"
                         ToolTip="{Binding Telemetry.DetailText}">
                     <Border.Style>
                         <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
@@ -203,7 +207,8 @@
 
                         <Button Content="OPERATE"
                                 Command="{Binding ShowOperateCommand}"
-                                ToolTip="Live flight: map, telemetry, commands">
+                                AutomationProperties.AcceleratorKey="Ctrl+1"
+                                ToolTip="Live flight: map, telemetry, commands (Ctrl+1)">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
                                     <Style.Triggers>
@@ -218,7 +223,8 @@
 
                         <Button Content="ANALYZE"
                                 Command="{Binding ShowAnalyzeCommand}"
-                                ToolTip="Graphs and CSV review">
+                                AutomationProperties.AcceleratorKey="Ctrl+2"
+                                ToolTip="Graphs and CSV review (Ctrl+2)">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
                                     <Style.Triggers>
@@ -233,7 +239,8 @@
 
                         <Button Content="CONFIG"
                                 Command="{Binding ShowConfigCommand}"
-                                ToolTip="Station settings: link, MQTT, mission profile"
+                                AutomationProperties.AcceleratorKey="Ctrl+3"
+                                ToolTip="Station settings: link, MQTT, mission profile (Ctrl+3)"
                                 Margin="0">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">

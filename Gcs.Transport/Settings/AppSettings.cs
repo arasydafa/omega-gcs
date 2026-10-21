@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
@@ -89,17 +88,4 @@ public sealed record AppSettings
         };
     }
 
-    public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
-
-    public static AppSettings FromJson(string json)
-        => JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)?.Normalized() ?? new AppSettings();
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-    };
 }

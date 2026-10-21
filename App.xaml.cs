@@ -316,6 +316,11 @@ public partial class App : Application
                 if (tab == 5 && Environment.GetEnvironmentVariable("OMEGA_SELFTEST_DIRTY") == "1")
                     main.ProfileManager.ProfileName += " (draft)";
 
+                // TEMP DIAGNOSTIC: put a throwaway value in the masked password field so
+                // the proof PNG shows that the saved secret is never displayed in clear.
+                if (tab == 5 && Environment.GetEnvironmentVariable("OMEGA_SELFTEST_SECRET") == "1")
+                    main.Settings.Password = "proof-only-secret";
+
                 // TEMP DIAGNOSTIC: OMEGA_SELFTEST_PROFILE3=1 picks the seeded demo
                 // profile in the picker and applies it live - the in-place swap
                 // (parser, logger, payload cards, twin pods, chips, charts, grids) is
@@ -415,6 +420,18 @@ public partial class App : Application
                     && FindElement<Views.ProfileManagerView>(window) is { } editorTarget)
                 {
                     ScrollHostToEnd(editorTarget);
+                }
+
+                // TEMP DIAGNOSTIC: move keyboard focus to a named control before the
+                // capture so the proof PNG shows the focus ring.
+                var focusName = Environment.GetEnvironmentVariable("OMEGA_SELFTEST_FOCUS");
+                if (!string.IsNullOrWhiteSpace(focusName)
+                    && FindNamedElement(window, focusName) is { } focusTarget)
+                {
+                    focusTarget.Focus();
+                    System.Windows.Input.Keyboard.Focus(focusTarget);
+                    window.UpdateLayout();
+                    Trace($"7 focus {focusName} on={focusTarget.IsKeyboardFocused}");
                 }
 
                 var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
@@ -637,6 +654,22 @@ public partial class App : Application
         return null;
     }
 
+    /// <summary>Depth-first visual-tree lookup of the first element with this x:Name.</summary>
+    private static FrameworkElement? FindNamedElement(DependencyObject root, string name)
+    {
+        if (root is FrameworkElement element && element.Name == name)
+            return element;
+
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            if (FindNamedElement(System.Windows.Media.VisualTreeHelper.GetChild(root, i), name) is { } found)
+                return found;
+        }
+
+        return null;
+    }
+
     /// <summary>Scrolls the nearest ScrollViewer hosting <paramref name="target"/> to its end.</summary>
     private static void ScrollHostToEnd(DependencyObject target)
     {
@@ -795,7 +828,7 @@ public partial class App : Application
                 if (Directory.Exists(fixtureFolder))
                     Directory.Delete(fixtureFolder, recursive: true);
 
-                var store = new Gcs.Transport.Settings.AppSettingsStore();
+                var store = new Gcs.Transport.Settings.AppSettingsStore(new DpapiSecretProtector());
                 var settings = store.Load();
                 if (settings.ProfilePath is not null)
                     store.Save(settings with { ProfilePath = null });
@@ -826,7 +859,7 @@ public partial class App : Application
                 var limitsSaved = new ProfileCatalog(folder).Save(limited, "demo-limits");
                 if (limitsSaved.Error is null)
                 {
-                    var limitsStore = new Gcs.Transport.Settings.AppSettingsStore();
+                    var limitsStore = new Gcs.Transport.Settings.AppSettingsStore(new DpapiSecretProtector());
                     limitsStore.Save(limitsStore.Load() with { ProfilePath = limitsSaved.FilePath });
                 }
 

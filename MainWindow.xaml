@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:views="clr-namespace:Omega_Ground_Control_Station.Views"
+        xmlns:services="clr-namespace:Omega_Ground_Control_Station.Services"
         mc:Ignorable="d"
         Title="{Binding Title}"
         Height="1080" Width="1920"
@@ -12,6 +13,12 @@
         SizeChanged="OnWindowSizeChanged"
         Background="{StaticResource Brush.Surface}"
         FontFamily="{StaticResource Font.Ui}">
+    <Window.InputBindings>
+        <KeyBinding Key="D1" Modifiers="Control" Command="{Binding ShowOperateCommand}" />
+        <KeyBinding Key="D2" Modifiers="Control" Command="{Binding ShowAnalyzeCommand}" />
+        <KeyBinding Key="D3" Modifiers="Control" Command="{Binding ShowConfigCommand}" />
+    </Window.InputBindings>
+
     <!-- Shell: top bar (identity + workspace switcher + actions), left status rail,
          workspace content. Three workspaces driven by MainViewModel.Workspace:
          OPERATE (map + telemetry + CMD), ANALYZE (graphs + CSV), CONFIG (settings). -->
@@ -22,6 +29,7 @@
         <Border DockPanel.Dock="Top"
                 Padding="16,8"
                 BorderThickness="0,0,0,1"
+                AutomationProperties.Name="Telemetry alert"
                 Visibility="{Binding Telemetry.BannerVisible, Converter={StaticResource BoolToVisibility}}">
             <Border.Style>
                 <Style TargetType="Border">
@@ -37,7 +45,9 @@
             </Border.Style>
             <TextBlock Text="{Binding Telemetry.BannerText}"
                        FontWeight="SemiBold"
-                       TextWrapping="Wrap">
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Assertive"
+                       services:LiveRegion.Text="{Binding Telemetry.BannerText}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />

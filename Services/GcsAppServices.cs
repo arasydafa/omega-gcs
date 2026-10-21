@@ -47,7 +47,7 @@ public sealed class GcsAppServices : IDisposable
 
     public GcsAppServices()
     {
-        SettingsStore = new AppSettingsStore();
+        SettingsStore = new AppSettingsStore(new DpapiSecretProtector());
         Settings = SettingsStore.Load();
 
         // Mission profile: the picker's persisted selection wins; otherwise

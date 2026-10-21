@@ -353,6 +353,7 @@
                             <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
                                 <Button Command="{Binding Logs.ToggleMqttCommand}"
                                         Style="{StaticResource Button.Secondary}"
+                                        AutomationProperties.HelpText="Publish every enabled CSV log to MQTT"
                                         ToolTip="MQTT publishing (needs every CSV switch)">
                                     <StackPanel Orientation="Horizontal">
                                         <ContentControl Style="{StaticResource Icon.Broadcast}" Width="20" Height="20" />
@@ -411,6 +412,7 @@
                                             </StackPanel>
                                             <ToggleButton Style="{StaticResource Switch.Toggle}"
                                                           IsChecked="{Binding LogOn, Mode=TwoWay}"
+                                                          AutomationProperties.Name="{Binding Label, StringFormat='Toggle {0} CSV log'}"
                                                           HorizontalAlignment="Center"
                                                           Margin="0,6,0,0"
                                                           ToolTip="{Binding FilePath}" />
@@ -627,6 +629,7 @@
                              IsReadOnlyCaretVisible="False"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Command console"
                              Text="{Binding Cmd.CmdConsoleText, Mode=OneWay}"
                              FontSize="12" />
 
@@ -639,6 +642,8 @@
                                  Style="{StaticResource TextBox.Mono}"
                                  FontSize="12"
                                  CaretBrush="{StaticResource Brush.Navy}"
+                                 AutomationProperties.Name="Command input"
+                                 AutomationProperties.HelpText="Type a command and press Enter, e.g. CMD,2722,SIM,ENABLE."
                                  ToolTip="Type a command and press Enter, e.g. CMD,2722,SIM,ENABLE"
                                  Text="{Binding Cmd.CommandInput, UpdateSourceTrigger=PropertyChanged}">
                             <TextBox.InputBindings>
@@ -646,6 +651,7 @@
                             </TextBox.InputBindings>
                         </TextBox>
                         <Button Grid.Column="1" Content="Send" Style="{StaticResource Button.Cta}"
+                                AutomationProperties.Name="Send command"
                                 Command="{Binding Cmd.SubmitCommand}" Margin="8,0,0,0" />
                     </Grid>
                 </Grid>
@@ -677,6 +683,7 @@
                              IsReadOnlyCaretVisible="False"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Serial console"
                              Text="{Binding Cmd.SerialConsoleText, Mode=OneWay}"
                              FontSize="12" />
 

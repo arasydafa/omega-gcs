@@ -23,6 +23,7 @@
             <Setter Property="Height" Value="26" />
             <Setter Property="Focusable" Value="True" />
             <Setter Property="IsMoveToPointEnabled" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Visual}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
@@ -106,6 +107,7 @@
                     HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
                     <Button Content="MAP"
+                            AutomationProperties.Name="2D map"
                             ToolTip="2D map with the flight trail"
                             Command="{Binding SelectMapCommand}">
                         <Button.Style>
@@ -121,6 +123,7 @@
                     </Button>
 
                     <Button Content="TRAJ"
+                            AutomationProperties.Name="3D trajectory"
                             ToolTip="3D trajectory: climb, descent and the ground track"
                             Command="{Binding SelectTrajectoryCommand}">
                         <Button.Style>
@@ -136,6 +139,7 @@
                     </Button>
 
                     <Button Content="GLOBE"
+                            AutomationProperties.Name="3D globe"
                             ToolTip="Live 3D globe with the same trail over world imagery"
                             Command="{Binding SelectGlobeCommand}"
                             Margin="0">
@@ -169,6 +173,8 @@
 
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Satellite"
+                        AutomationProperties.Name="Satellite map layer"
+                        AutomationProperties.HelpText="Show satellite imagery"
                         Command="{Binding SelectSatelliteCommand}"
                         Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
                     <ContentControl Style="{StaticResource Icon.Satellite}" Width="76" Height="76"
@@ -177,6 +183,8 @@
 
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Default map"
+                        AutomationProperties.Name="Default map layer"
+                        AutomationProperties.HelpText="Show the standard street map"
                         Command="{Binding SelectDefaultCommand}"
                         Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
                     <ContentControl Style="{StaticResource Icon.Map}" Width="76" Height="76"
@@ -185,6 +193,8 @@
 
                 <Button Style="{StaticResource Button.Secondary}"
                         ToolTip="Terrain"
+                        AutomationProperties.Name="Terrain map layer"
+                        AutomationProperties.HelpText="Show terrain relief"
                         Command="{Binding SelectTerrainCommand}"
                         Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
                     <ContentControl Style="{StaticResource Icon.Terrain}" Width="76" Height="76"
@@ -241,7 +251,9 @@
                          the map looks blank while the tile pipeline runs fine. -->
                     <gmap:GMapControl x:Name="Map"
                                       Loaded="OnMapLoaded"
-                                      Unloaded="OnMapUnloaded" />
+                                      Unloaded="OnMapUnloaded"
+                                      AutomationProperties.Name="Flight map"
+                                      AutomationProperties.HelpText="Aircraft position and ground track; mouse wheel zooms." />
 
                     <Polyline x:Name="TrailLine"
                               Panel.ZIndex="10"
@@ -464,6 +476,8 @@
                         LargeChange="1"
                         TickFrequency="1"
                         IsSnapToTickEnabled="True"
+                        AutomationProperties.Name="Map zoom"
+                        AutomationProperties.HelpText="Use the arrow keys to change the map zoom level."
                         Value="{Binding Zoom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Style="{StaticResource Slider.MapZoom}" />
 

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:services="clr-namespace:Omega_Ground_Control_Station.Services"
              mc:Ignorable="d"
              d:DesignHeight="820" d:DesignWidth="600">
     <!--
@@ -99,6 +100,7 @@
                  SelectedItem="{Binding SelectedEntry}"
                  Style="{StaticResource ProfileList}"
                  ItemContainerStyle="{StaticResource ProfileRow}"
+                 AutomationProperties.Name="Saved mission profiles"
                  Height="168">
             <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -163,7 +165,8 @@
                    Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
 
         <TextBlock Text="Profile name" Style="{StaticResource Text.Label}" />
-        <TextBox Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBox Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}"
+                 AutomationProperties.Name="Profile name" />
 
         <Grid Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
@@ -176,24 +179,28 @@
                 <TextBlock Text="Header" Style="{StaticResource Text.Label}" />
                 <TextBox Text="{Binding WireHeader, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{StaticResource Font.Mono}"
+                         AutomationProperties.Name="Wire header"
                          ToolTip="Frame start marker, e.g. #" />
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="0,0,8,0">
                 <TextBlock Text="Footer" Style="{StaticResource Text.Label}" />
                 <TextBox Text="{Binding WireFooter, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{StaticResource Font.Mono}"
+                         AutomationProperties.Name="Wire footer"
                          ToolTip="Frame end marker, e.g. ~" />
             </StackPanel>
             <StackPanel Grid.Column="2" Margin="0,0,8,0">
                 <TextBlock Text="Delimiter" Style="{StaticResource Text.Label}" />
                 <TextBox Text="{Binding WireDelimiter, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{StaticResource Font.Mono}"
+                         AutomationProperties.Name="Wire delimiter"
                          ToolTip="Field separator inside a frame, e.g. ," />
             </StackPanel>
             <StackPanel Grid.Column="3">
                 <TextBlock Text="Fields per frame" Style="{StaticResource Text.Label}" />
                 <TextBox Text="{Binding RequireFieldCount, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{StaticResource Font.Mono}"
+                         AutomationProperties.Name="Required fields per frame"
                          ToolTip="Frames with a different field count are rejected" />
             </StackPanel>
         </Grid>
@@ -207,6 +214,7 @@
                 <TextBlock Text="Section" Style="{StaticResource Text.Label}" />
                 <ComboBox ItemsSource="{Binding Sections}"
                           SelectedItem="{Binding SelectedSection}"
+                          AutomationProperties.Name="Profile section"
                           ToolTip="Container fields or one payload block">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
@@ -226,10 +234,12 @@
                              IsEnabled="{Binding SelectedSection.CanEditName}"
                              Text="{Binding SelectedSection.Name, UpdateSourceTrigger=PropertyChanged}"
                              FontFamily="{StaticResource Font.Mono}"
+                             AutomationProperties.Name="Payload wire name"
                              ToolTip="Unique wire name of the block, e.g. sp3" />
                     <TextBox Grid.Column="1" Margin="4,4,0,0"
                              IsEnabled="{Binding SelectedSection.CanEditName}"
                              Text="{Binding SelectedSection.Label, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Payload display label"
                              ToolTip="Optional display label shown instead of 'Payload n'" />
                 </Grid>
             </StackPanel>
@@ -245,6 +255,7 @@
                 <TextBox Margin="0,4,0,0"
                          Text="{Binding SelectedSection.Model, UpdateSourceTrigger=PropertyChanged}"
                          FontFamily="{StaticResource Font.Mono}"
+                         AutomationProperties.Name="3D model file"
                          ToolTip="Shell for the Container section, pod shape for a payload block. Relative to this profile's folder, then the program folder; empty = built-in shape." />
             </StackPanel>
             <TextBlock Grid.Column="1" Text="file not found - twin falls back to the built-in shape"
@@ -267,6 +278,7 @@
         <DataGrid x:Name="FieldGrid"
                   ItemsSource="{Binding Fields}"
                   Style="{StaticResource DataGrid.Omega}"
+                  AutomationProperties.Name="Profile fields"
                   AutoGenerateColumns="False"
                   CanUserAddRows="False"
                   CanUserDeleteRows="False"
@@ -308,6 +320,7 @@
         <DataGrid x:Name="LimitGrid"
                   ItemsSource="{Binding Limits}"
                   Style="{StaticResource DataGrid.Omega}"
+                  AutomationProperties.Name="Dashboard limits"
                   AutoGenerateColumns="False"
                   CanUserAddRows="False"
                   CanUserDeleteRows="False"
@@ -328,6 +341,7 @@
                         <DataTemplate>
                             <ComboBox ItemsSource="{Binding SeverityChoices}"
                                       SelectedItem="{Binding Severity, UpdateSourceTrigger=PropertyChanged}"
+                                      AutomationProperties.Name="Limit severity"
                                       VerticalAlignment="Center" Margin="3"
                                       ToolTip="warn = amber tile, danger = red tile" />
                         </DataTemplate>
@@ -358,7 +372,9 @@
                     ToolTip="Writes the draft and swaps it in live: parser, CSV logs, cards, twin, chips and charts follow" />
         </StackPanel>
 
-        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,12,0,0">
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,12,0,0"
+                   AutomationProperties.LiveSetting="Polite"
+                   services:LiveRegion.Text="{Binding Status}">
             <TextBlock.Style>
                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                     <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />

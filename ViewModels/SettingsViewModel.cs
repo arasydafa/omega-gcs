@@ -40,6 +40,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         UdpRemotePort = link.UdpRemotePort;
 
         Status = _services.SettingsStore.LastError;
+        HasError = !string.IsNullOrEmpty(Status);
     }
 
     /// <summary>Kept for the window title / validation messages.</summary>
@@ -67,7 +68,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string username = string.Empty;
 
-    /// <summary>Stored in the local settings file only; never logged, never published.</summary>
+    /// <summary>Stored as DPAPI ciphertext in the local settings file; never logged, never published.</summary>
     [ObservableProperty]
     private string password = string.Empty;
 

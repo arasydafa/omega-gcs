@@ -18,8 +18,7 @@ public sealed record MqttOptions
 
     public string Username { get; init; } = string.Empty;
 
-    /// <summary>Persisted to the local appsettings.json so the link can be re-established;
-    /// never logged, never published.</summary>
+    /// <summary>Persisted encrypted by <see cref="Gcs.Transport.Settings.AppSettingsStore"/>; never logged, never published.</summary>
     public string Password { get; init; } = string.Empty;
 
     /// <summary>

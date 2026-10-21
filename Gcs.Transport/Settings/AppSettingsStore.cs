@@ -1,21 +1,41 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Gcs.Transport.Settings;
 
 /// <summary>
 /// Loads and saves <see cref="AppSettings"/> as appsettings.json next to the executable.
-/// Never throws: a missing file yields the defaults, a broken file yields the defaults plus
-/// <see cref="LastError"/>, and a failed write reports false plus <see cref="LastError"/>.
+/// The MQTT password is passed through <see cref="ISecretProtector"/> before it reaches
+/// disk and recovered after loading; legacy plaintext values still load so the next save
+/// migrates them. Never throws: a missing file yields the defaults, a broken file yields
+/// the defaults plus <see cref="LastError"/>, and a failed write reports false plus
+/// <see cref="LastError"/>.
 /// </summary>
 public sealed class AppSettingsStore
 {
     public const string FileName = "appsettings.json";
 
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    private readonly ISecretProtector _protector;
+
+    public AppSettingsStore(ISecretProtector protector, string? path = null)
+    {
+        _protector = protector ?? throw new ArgumentNullException(nameof(protector));
+        Path = path ?? DefaultPath;
+    }
+
     /// <summary>Default location: appsettings.json in the app's base directory.</summary>
     public static string DefaultPath => System.IO.Path.Combine(AppContext.BaseDirectory, FileName);
-
-    public AppSettingsStore(string? path = null) => Path = path ?? DefaultPath;
 
     /// <summary>Full path of the settings file this store reads and writes.</summary>
     public string Path { get; }
@@ -27,6 +47,8 @@ public sealed class AppSettingsStore
     /// Reads the settings file. Missing file is not an error (first run): defaults are returned
     /// with <see cref="LastError"/> still null. A corrupt file also returns the defaults but
     /// records the reason, so the UI can tell the user their old settings were ignored.
+    /// A password that cannot be decrypted is cleared and reported, while the rest of the
+    /// settings still load.
     /// </summary>
     public AppSettings Load()
     {
@@ -45,20 +67,33 @@ public sealed class AppSettingsStore
                 return new AppSettings();
             }
 
-            var settings = JsonSerializer.Deserialize<AppSettings>(json, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                ReadCommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
+            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
             if (settings is null)
             {
                 LastError = $"{FileName} contained no settings object; defaults used.";
                 return new AppSettings();
             }
 
+            var normalized = settings.Normalized();
+            string password;
+            try
+            {
+                password = _protector.Unprotect(normalized.Mqtt.Password);
+            }
+            catch (CryptographicException)
+            {
+                LastError = "The saved MQTT password could not be decrypted on this PC; enter it again.";
+                return normalized with
+                {
+                    Mqtt = normalized.Mqtt with { Password = string.Empty },
+                };
+            }
+
             LastError = null;
-            return settings.Normalized();
+            return normalized with
+            {
+                Mqtt = normalized.Mqtt with { Password = password },
+            };
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -76,6 +111,14 @@ public sealed class AppSettingsStore
         try
         {
             var normalized = settings.Normalized();
+            var stored = normalized with
+            {
+                Mqtt = normalized.Mqtt with
+                {
+                    Password = _protector.Protect(normalized.Mqtt.Password),
+                },
+            };
+
             var directory = System.IO.Path.GetDirectoryName(Path);
             if (!string.IsNullOrEmpty(directory))
             {
@@ -83,7 +126,7 @@ public sealed class AppSettingsStore
             }
 
             var tempPath = Path + ".tmp";
-            File.WriteAllText(tempPath, normalized.ToJson(), Encoding.UTF8);
+            File.WriteAllText(tempPath, JsonSerializer.Serialize(stored, JsonOptions), Encoding.UTF8);
 
             if (File.Exists(Path))
             {
@@ -96,6 +139,11 @@ public sealed class AppSettingsStore
 
             LastError = null;
             return true;
+        }
+        catch (CryptographicException ex)
+        {
+            LastError = $"Could not protect the MQTT password: {ex.Message}";
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {

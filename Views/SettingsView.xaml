@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:services="clr-namespace:Omega_Ground_Control_Station.Services"
              mc:Ignorable="d"
              d:DesignHeight="640" d:DesignWidth="960">
     <!-- Station settings: team identity, the telemetry link (serial / TCP / UDP) and
@@ -21,13 +22,15 @@
 
             <TextBlock Text="Team ID" Style="{StaticResource Text.Label}" />
             <TextBox Text="{Binding TeamId, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="Team ID"
                      ToolTip="Team id used for the topic and the CMD command table; leave empty for a station without a team" />
             <TextBlock Text="Optional — leave empty for a mission-agnostic station (no team in commands, session-stamped logs)."
                        Style="{StaticResource Text.Muted}"
                        Margin="0,4,0,0" />
 
             <TextBlock Text="Team Name" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
-            <TextBox Text="{Binding TeamName, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox Text="{Binding TeamName, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="Team name" />
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
@@ -37,6 +40,7 @@
             <TextBlock Text="Link type" Style="{StaticResource Text.Label}" />
             <ComboBox SelectedValuePath="Tag"
                       SelectedValue="{Binding LinkKind, UpdateSourceTrigger=PropertyChanged}"
+                      AutomationProperties.Name="Telemetry link type"
                       ToolTip="Physical link that carries telemetry lines and commands">
                 <ComboBoxItem Content="Serial (COM port)" Tag="serial" />
                 <ComboBoxItem Content="TCP socket" Tag="tcp" />
@@ -56,11 +60,13 @@
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="Telemetry host" Style="{StaticResource Text.Label}" />
                     <TextBox Text="{Binding TcpHost, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Telemetry host"
                              ToolTip="Host that speaks newline-delimited frames, e.g. 10.0.0.5" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0">
                     <TextBlock Text="Port" Style="{StaticResource Text.Label}" />
                     <TextBox Text="{Binding TcpPort, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Telemetry TCP port"
                              FontFamily="{StaticResource Font.Mono}" />
                 </StackPanel>
             </Grid>
@@ -75,18 +81,21 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="Listen port" Style="{StaticResource Text.Label}" />
                         <TextBox Text="{Binding UdpListenPort, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="UDP listen port"
                                  FontFamily="{StaticResource Font.Mono}"
                                  ToolTip="Local port for the downlink; 0 lets the OS choose" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
                         <TextBlock Text="Uplink port" Style="{StaticResource Text.Label}" />
                         <TextBox Text="{Binding UdpRemotePort, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="UDP uplink port"
                                  FontFamily="{StaticResource Font.Mono}"
                                  ToolTip="Commands are sent here; 0 means receive-only" />
                     </StackPanel>
                 </Grid>
                 <TextBlock Text="Uplink host" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
                 <TextBox Text="{Binding UdpRemoteHost, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="UDP uplink host"
                          ToolTip="Host that receives commands; empty means receive-only" />
             </StackPanel>
 
@@ -95,8 +104,10 @@
             <TextBlock Text="MQTT link" Style="{StaticResource Text.Heading}"
                        Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
 
-            <CheckBox Content="Enable MQTT publishing"
+            <CheckBox x:Name="MqttEnabledCheckBox"
+                      Content="Enable MQTT publishing"
                       IsChecked="{Binding MqttEnabled, UpdateSourceTrigger=PropertyChanged}"
+                      HorizontalAlignment="Left"
                       Margin="0,0,0,12" />
 
             <Grid>
@@ -107,11 +118,13 @@
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="Broker host" Style="{StaticResource Text.Label}" />
                     <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="MQTT broker host"
                              ToolTip="e.g. broker.hivemq.com" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0">
                     <TextBlock Text="Port" Style="{StaticResource Text.Label}" />
                     <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="MQTT broker port"
                              FontFamily="{StaticResource Font.Mono}" />
                 </StackPanel>
             </Grid>
@@ -128,12 +141,16 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <TextBlock Text="Username" Style="{StaticResource Text.Label}" />
-                    <TextBox Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="MQTT username" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                    <TextBlock Text="Password (stored in appsettings.json)" Style="{StaticResource Text.Label}" />
-                    <TextBox Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"
-                             FontFamily="{StaticResource Font.Mono}" />
+                    <TextBlock Text="Password (encrypted for this Windows user)" Style="{StaticResource Text.Label}" />
+                    <PasswordBox x:Name="SettingsPasswordBox"
+                                 services:PasswordBoxBinding.BoundPassword="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="MQTT password"
+                                 AutomationProperties.HelpText="Encrypted with Windows DPAPI for your account. Leave empty for anonymous brokers."
+                                 ToolTip="Encrypted with Windows DPAPI for your account" />
                 </StackPanel>
             </Grid>
 
@@ -145,6 +162,7 @@
             <TextBlock Text="Theme" Style="{StaticResource Text.Label}" />
             <ComboBox SelectedValuePath="Tag"
                       SelectedValue="{Binding Theme, UpdateSourceTrigger=PropertyChanged}"
+                      AutomationProperties.Name="Theme"
                       ToolTip="Station palette: light (default) or dark">
                 <ComboBoxItem Content="Light" Tag="light" />
                 <ComboBoxItem Content="Dark" Tag="dark" />
@@ -153,7 +171,9 @@
                        Style="{StaticResource Text.Muted}"
                        Margin="0,4,0,0" />
 
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,16,0,0">
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,16,0,0"
+                       AutomationProperties.LiveSetting="Polite"
+                       services:LiveRegion.Text="{Binding Status}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                         <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
@@ -170,7 +190,9 @@
             </TextBlock>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,20,0,0">
-                <Button Content="Save" Style="{StaticResource Button.Cta}"
+                <Button x:Name="SaveSettingsButton"
+                        Content="Save" Style="{StaticResource Button.Cta}"
+                        AutomationProperties.Name="Save settings"
                         Command="{Binding SaveCommand}" />
             </StackPanel>
         </StackPanel>
