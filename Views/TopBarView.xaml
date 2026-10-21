@@ -28,6 +28,15 @@
                 </Border>
 
                 <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
                     <TextBlock Text="OMEGA GROUND CONTROL STATION"
                                Style="{StaticResource Text.Heading}"
                                Foreground="{StaticResource Brush.Navy}" />
@@ -36,10 +45,90 @@
                                Foreground="{StaticResource Brush.Muted}"
                                Margin="0,2,0,0" />
                 </StackPanel>
+
+                <!-- Narrow windows keep the Omega identity but drop the long name so
+                     the health pill and actions never clip. -->
+                <TextBlock Text="OMEGA GCS"
+                           VerticalAlignment="Center"
+                           Margin="16,0,0,0"
+                           Foreground="{StaticResource Brush.Navy}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Heading}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </StackPanel>
 
             <!-- Actions -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Rail and telemetry collapse controls stay in the top bar so they
+                     are reachable from every workspace. -->
+                <Button Style="{StaticResource Button.IconSecondary}"
+                        Command="{Binding ToggleRailCommand}"
+                        ToolTip="{Binding RailToggleHint}">
+                    <Grid Width="20" Height="20">
+                        <ContentControl>
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelLeftHide}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRailVisible}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
+                        <ContentControl>
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelLeftShow}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRailVisible}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
+                    </Grid>
+                </Button>
+
+                <Button Style="{StaticResource Button.IconSecondary}"
+                        Command="{Binding ToggleTelemetryCommand}"
+                        ToolTip="{Binding TelemetryToggleHint}">
+                    <Grid Width="20" Height="20">
+                        <ContentControl>
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelRightHide}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTelemetryVisible}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
+                        <ContentControl>
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelRightShow}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTelemetryVisible}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
+                    </Grid>
+                </Button>
+
                 <!-- Station-wide telemetry health: always visible, even on Analyze/Config. -->
                 <Border VerticalAlignment="Center" Margin="0,0,14,0"
                         ToolTip="{Binding Telemetry.DetailText}">

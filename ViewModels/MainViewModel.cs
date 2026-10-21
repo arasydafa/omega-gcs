@@ -99,6 +99,58 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Window title shown in the caption bar.</summary>
     public string Title => "Omega Ground Control Station";
 
+    /// <summary>Left station rail visible; toggled from the top bar.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RailToggleHint))]
+    private bool _isRailVisible = true;
+
+    /// <summary>Right telemetry column visible; collapsed automatically on narrow windows.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TelemetryToggleHint))]
+    private bool _isTelemetryVisible = true;
+
+    /// <summary>Narrow chrome: short wordmark instead of the full station name.</summary>
+    [ObservableProperty]
+    private bool _isCompact;
+
+    /// <summary>True once the operator toggles a rail; resizing then leaves that choice alone.</summary>
+    private bool _railPinned;
+    private bool _telemetryPinned;
+
+    public string RailToggleHint => IsRailVisible ? "Hide the station rail" : "Show the station rail";
+
+    public string TelemetryToggleHint => IsTelemetryVisible
+        ? "Hide the telemetry column"
+        : "Show the telemetry column";
+
+    /// <summary>
+    /// Applies the responsive breakpoints once the shell knows its viewport. The
+    /// telemetry column goes first (the health pill stays visible everywhere), then
+    /// the station rail. A manual toggle pins the choice so a resize does not undo it.
+    /// </summary>
+    public void SetViewport(double width)
+    {
+        IsCompact = width < 1320;
+        if (!_railPinned)
+            IsRailVisible = width >= 1120;
+        if (!_telemetryPinned)
+            IsTelemetryVisible = width >= 1500;
+    }
+
+    [RelayCommand]
+    private void ToggleRail()
+    {
+        _railPinned = true;
+        IsRailVisible = !IsRailVisible;
+    }
+
+    [RelayCommand]
+    private void ToggleTelemetry()
+    {
+        _telemetryPinned = true;
+        IsTelemetryVisible = !IsTelemetryVisible;
+    }
+
     /// <summary>Active workspace; the shell swaps the content view to match.</summary>
     [ObservableProperty]
     private GcsWorkspace _workspace = GcsWorkspace.Operate;

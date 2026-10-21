@@ -59,7 +59,20 @@ public partial class App : Application
             var dialogs = new WpfAppDialogs();
             var viewModel = new MainViewModel(_services, dialogs);
             _viewModel = viewModel;
-            var window = new MainWindow { DataContext = viewModel };
+            var window = new MainWindow(AppliedTheme == "dark") { DataContext = viewModel };
+
+            // TEMP DIAGNOSTIC: render the shell at a chosen viewport instead of the
+            // maximized desktop size (OMEGA_SELFTEST_WIDTH / OMEGA_SELFTEST_HEIGHT),
+            // so the responsive breakpoints can be screenshotted.
+            if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST") == "1"
+                && int.TryParse(Environment.GetEnvironmentVariable("OMEGA_SELFTEST_WIDTH"), out var selftestWidth))
+            {
+                window.WindowState = WindowState.Normal;
+                window.Width = Math.Max(window.MinWidth, selftestWidth);
+                window.Height = int.TryParse(Environment.GetEnvironmentVariable("OMEGA_SELFTEST_HEIGHT"), out var selftestHeight)
+                    ? Math.Max(window.MinHeight, selftestHeight)
+                    : 900;
+            }
 
             MainWindow = window;
             window.Show();

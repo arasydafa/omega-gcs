@@ -95,7 +95,8 @@
     <Color x:Key="Color.Bg">#0b0f14</Color>
     <Color x:Key="Color.Surface">#141a22</Color>
     <Color x:Key="Color.Surface2">#1c242e</Color>
-    <Color x:Key="Color.Border">#2c3540</Color>
+    <!-- WCAG 1.4.11 boundary: 3.1:1 or better against Surface, Surface2 and Panel. -->
+    <Color x:Key="Color.Border">#66717e</Color>
     <Color x:Key="Color.Text">#e7edf5</Color>
     <Color x:Key="Color.Muted">#93a1b3</Color>
     <Color x:Key="Color.White">#ffffff</Color>

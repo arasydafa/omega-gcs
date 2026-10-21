@@ -5,6 +5,10 @@
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <ResourceDictionary>
+            <!-- Shared by the shell and every workspace view (rails, banners and
+                 collapsed panels all use the same bool-to-visibility rule). -->
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
             <!-- The palette (light or dark) and the icon set are merged in
                  App.ApplyTheme as startup begins: the Appearance setting picks the
                  theme file, and the icon dictionary must follow the theme because

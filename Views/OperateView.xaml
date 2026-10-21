@@ -20,7 +20,7 @@
     <Grid Margin="{StaticResource Space.1}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="460" />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -42,7 +42,9 @@
         <Grid Grid.Row="0"
               Grid.RowSpan="2"
               Grid.Column="1"
-              Margin="8,0,0,0">
+              Width="460"
+              Margin="8,0,0,0"
+              Visibility="{Binding IsTelemetryVisible, Converter={StaticResource BoolToVisibility}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />

@@ -7,13 +7,11 @@
         mc:Ignorable="d"
         Title="{Binding Title}"
         Height="1080" Width="1920"
-        MinHeight="760" MinWidth="1280"
+        MinHeight="720" MinWidth="1024"
         WindowState="Maximized"
+        SizeChanged="OnWindowSizeChanged"
         Background="{StaticResource Brush.Surface}"
         FontFamily="{StaticResource Font.Ui}">
-    <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-    </Window.Resources>
     <!-- Shell: top bar (identity + workspace switcher + actions), left status rail,
          workspace content. Three workspaces driven by MainViewModel.Workspace:
          OPERATE (map + telemetry + CMD), ANALYZE (graphs + CSV), CONFIG (settings). -->
@@ -53,7 +51,8 @@
             </TextBlock>
         </Border>
 
-        <views:StatusRailView DockPanel.Dock="Left" />
+        <views:StatusRailView DockPanel.Dock="Left"
+                              Visibility="{Binding IsRailVisible, Converter={StaticResource BoolToVisibility}}" />
 
         <ContentControl>
             <ContentControl.Style>

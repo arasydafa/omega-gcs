@@ -14,9 +14,9 @@
     -->
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="600" MinWidth="440" />
+            <ColumnDefinition Width="3*" MinWidth="380" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" MinWidth="420" />
+            <ColumnDefinition Width="2*" MinWidth="360" />
         </Grid.ColumnDefinitions>
 
         <ScrollViewer Grid.Column="0"
