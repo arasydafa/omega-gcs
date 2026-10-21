@@ -386,18 +386,6 @@ public sealed class TwinCameraState
     private const double MinPitch = 5.0;
     private const double MaxPitch = 85.0;
 
-    public TwinCameraState()
-    {
-        // TEMP DIAGNOSTIC: OMEGA_SELFTEST_TWIN_ORBIT=1 parks the shared orbit at a fixed
-        // 3/4-from-above angle for the self-test capture; hardening removes this with the
-        // rest of the self-test block.
-        if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TWIN_ORBIT") == "1")
-        {
-            Yaw = 38.0;
-            Pitch = 16.0;
-        }
-    }
-
     public double Yaw { get; private set; } = 38.0;
 
     public double Pitch { get; private set; } = 16.0;

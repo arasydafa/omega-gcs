@@ -162,7 +162,6 @@ public sealed class PayloadTwinHost : IDisposable
 
         ApplyCamera();
         ApplyAttitude();
-        DumpTwinDiag();
     }
 
     // ----- input from the view (UI thread) ---------------------------------
@@ -306,7 +305,6 @@ public sealed class PayloadTwinHost : IDisposable
         // attitude is passed straight through - no component shuffle.
         _tiltRotation.Quaternion = new Quaternion(attitude.X, attitude.Y, attitude.Z, attitude.W);
 
-        DumpTwinDiag();
     }
 
     /// <summary>
@@ -330,7 +328,6 @@ public sealed class PayloadTwinHost : IDisposable
             _pane.Yaw ?? 0.0, _pane.Pitch ?? 0.0, _pane.Roll ?? 0.0);
         _attitude.Quaternion = new Quaternion(attitude.X, attitude.Y, attitude.Z, attitude.W);
 
-        DumpTwinDiag();
     }
     // ----- scene construction ----------------------------------------------
 
@@ -452,8 +449,7 @@ public sealed class PayloadTwinHost : IDisposable
         {
             busy = true;
             _spin.Angle = (_spin.Angle + _spinRate / 30.0) % 360.0;
-            DumpTwinDiag();
-        }
+            }
 
         if (!busy)
             _animation!.Stop();
@@ -464,7 +460,6 @@ public sealed class PayloadTwinHost : IDisposable
     {
         _drift.OffsetX = _driftProgress * 1.0;
         _drift.OffsetY = -_driftProgress * 1.6;
-        DumpTwinDiag();
     }
 
     // ----- camera -----------------------------------------------------------
@@ -487,46 +482,6 @@ public sealed class PayloadTwinHost : IDisposable
         _camera.Position = position;
         _camera.LookDirection = target - position;
         _camera.UpDirection = new Vector3D(0, 1, 0);
-    }
-
-    /// <summary>TEMP DIAGNOSTIC: geometry of this pane so proofs can be aimed from facts.</summary>
-    private void DumpTwinDiag()
-    {
-        if (Environment.GetEnvironmentVariable("OMEGA_SELFTEST_TWIN_DIAG") != "1")
-            return;
-
-        var lines = new List<string>
-        {
-            $"pane '{_pane.Label}' container={_container} status={_pane.Status} released={_pane.IsReleased}",
-            $"wire yaw={_pane.Yaw} pitch={_pane.Pitch} roll={_pane.Roll} has={_pane.HasAttitude}",
-            $"camera pos={_camera.Position} look={_camera.LookDirection} dist={_distance}",
-            $"origin={_root.Transform.Transform(new Point3D(0, 0, 0))} " +
-            $"tip={_root.Transform.Transform(new Point3D(0, 1, 0))}",
-        };
-
-        if (_container)
-        {
-            lines.Add(
-                $"tail={_root.Transform.Transform(new Point3D(0, 0, 0))} " +
-                $"nose={_root.Transform.Transform(new Point3D(0, BodyHeight, 0))}");
-        }
-
-        string dir = Path.Combine(Path.GetTempPath(), "opencode");
-        Directory.CreateDirectory(dir);
-        File.WriteAllText(Path.Combine(dir, "twin-diag-" + Slug(_pane.Label) + ".txt"),
-            string.Join(Environment.NewLine, lines));
-    }
-
-    private static string Slug(string label)
-    {
-        char[] chars = label.ToLowerInvariant().ToCharArray();
-        for (int i = 0; i < chars.Length; i++)
-        {
-            if (!char.IsLetterOrDigit(chars[i]))
-                chars[i] = '-';
-        }
-
-        return new string(chars);
     }
 
     // ----- mesh builders ----------------------------------------------------
