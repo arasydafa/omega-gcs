@@ -619,7 +619,7 @@
                             <TextBlock Text="Command" Style="{StaticResource Text.Heading}" Foreground="{StaticResource Brush.Navy}" />
                             <TextBlock Text="---" Style="{StaticResource Text.Heading}" Foreground="{StaticResource Brush.Muted}" Margin="14,0" />
                             <TextBlock Text="{Binding State.CmdEcho}" Style="{StaticResource Text.MonoValue}"
-                                       FontSize="18" Foreground="{StaticResource Brush.Maroon}" VerticalAlignment="Center" />
+                                       FontSize="18" Foreground="{StaticResource Brush.Danger}" VerticalAlignment="Center" />
                         </StackPanel>
                     </DockPanel>
 

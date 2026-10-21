@@ -184,9 +184,9 @@
                         Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl Style="{StaticResource Icon.Power}" Width="20" Height="20"
-                                         Foreground="{StaticResource Brush.OnAccent}" />
+                                         Foreground="{StaticResource Brush.OnDanger}" />
                         <TextBlock Text="Power" Style="{StaticResource Text.Label}"
-                                   Foreground="{StaticResource Brush.OnAccent}"
+                                   Foreground="{StaticResource Brush.OnDanger}"
                                    VerticalAlignment="Center" Margin="8,0,0,0" />
                     </StackPanel>
                 </Button>

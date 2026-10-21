@@ -95,11 +95,11 @@
         </Grid.ColumnDefinitions>
 
         <!-- Legacy MapSatelliteButton / MapDefaultButton / MapTerrainButton (L858-871),
-             hidden together with the Layer chip whenever the centre stage is not the 2D
-             map - they mean nothing for the trajectory scene or the globe. Above them:
-             the MAP / TRAJ / GLOBE centre-stage switch (shared Button.Segment: the same
-             segments as the top bar switcher, each button only declaring which Stage
-             lights it navy). -->
+             compacted into labelled rows so all three stay reachable when the map card
+             is short; they are hidden whenever the centre stage is not the 2D map. Above
+             them: the MAP / TRAJ / GLOBE centre-stage switch (shared Button.Segment: the
+             same segments as the top bar switcher, each button only declaring which
+             Stage lights it navy). -->
         <StackPanel Grid.Column="0" Margin="0,0,16,0">
             <Border Style="{StaticResource Border.Chip}"
                     Padding="{StaticResource Space.Inset}"
@@ -171,61 +171,119 @@
                     </Style>
                 </StackPanel.Style>
 
-                <Button Style="{StaticResource Button.Secondary}"
-                        ToolTip="Satellite"
+                <Button ToolTip="Satellite imagery"
                         AutomationProperties.Name="Satellite map layer"
                         AutomationProperties.HelpText="Show satellite imagery"
                         Command="{Binding SelectSatelliteCommand}"
-                        Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
-                    <ContentControl Style="{StaticResource Icon.Satellite}" Width="76" Height="76"
-                                     Foreground="{StaticResource Brush.Navy}" />
+                        Padding="8,0" Margin="0,0,0,6" Width="104" Height="38">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Layer}" Value="Satellite">
+                                    <Setter Property="Background" Value="{StaticResource Brush.NavyBg}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+                                    <Setter Property="BorderThickness" Value="2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <ContentControl Style="{StaticResource Icon.Satellite}" Width="20" Height="20"
+                                        Foreground="{StaticResource Brush.Navy}" />
+                        <TextBlock Text="Satellite" Style="{StaticResource Text.Label}"
+                                   FontSize="{StaticResource Size.Xs}"
+                                   Margin="7,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
 
-                <Button Style="{StaticResource Button.Secondary}"
-                        ToolTip="Default map"
+                <Button ToolTip="Street map"
                         AutomationProperties.Name="Default map layer"
                         AutomationProperties.HelpText="Show the standard street map"
                         Command="{Binding SelectDefaultCommand}"
-                        Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
-                    <ContentControl Style="{StaticResource Icon.Map}" Width="76" Height="76"
-                                     Foreground="{StaticResource Brush.Navy}" />
+                        Padding="8,0" Margin="0,0,0,6" Width="104" Height="38">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Layer}" Value="Default">
+                                    <Setter Property="Background" Value="{StaticResource Brush.NavyBg}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+                                    <Setter Property="BorderThickness" Value="2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <ContentControl Style="{StaticResource Icon.Map}" Width="20" Height="20"
+                                        Foreground="{StaticResource Brush.Navy}" />
+                        <TextBlock Text="Street" Style="{StaticResource Text.Label}"
+                                   FontSize="{StaticResource Size.Xs}"
+                                   Margin="7,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
 
-                <Button Style="{StaticResource Button.Secondary}"
-                        ToolTip="Terrain"
+                <Button ToolTip="Terrain relief"
                         AutomationProperties.Name="Terrain map layer"
                         AutomationProperties.HelpText="Show terrain relief"
                         Command="{Binding SelectTerrainCommand}"
-                        Padding="{StaticResource Space.2}" Margin="0,0,0,12" Width="104" Height="104">
-                    <ContentControl Style="{StaticResource Icon.Terrain}" Width="76" Height="76"
-                                     Foreground="{StaticResource Brush.Navy}" />
+                        Padding="8,0" Width="104" Height="38">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Layer}" Value="Terrain">
+                                    <Setter Property="Background" Value="{StaticResource Brush.NavyBg}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+                                    <Setter Property="BorderThickness" Value="2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <ContentControl Style="{StaticResource Icon.Terrain}" Width="20" Height="20"
+                                        Foreground="{StaticResource Brush.Navy}" />
+                        <TextBlock Text="Terrain" Style="{StaticResource Text.Label}"
+                                   FontSize="{StaticResource Size.Xs}"
+                                   Margin="7,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
-
-                <Border Style="{StaticResource Border.Chip}" Margin="0,4,0,0">
-                    <TextBlock Text="Layer" Style="{StaticResource Text.Muted}" />
-                </Border>
             </StackPanel>
 
-            <Border Style="{StaticResource Border.Chip}" Margin="0,4,0,0">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Trail" Style="{StaticResource Text.MapCaption}" />
-                    <TextBlock Text="{Binding TrailCount, StringFormat={}{0} pts}"
-                               Style="{StaticResource Text.MapValue}"
-                               Margin="6,0,0,0" />
-                </StackPanel>
-            </Border>
+            <!-- Trail actions stay under the compact layer picker: the three
+                 38px rows leave enough room for them even on a short map card. -->
+            <StackPanel Margin="0,8,0,0" Width="104" HorizontalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Stage}" Value="Globe">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
 
-            <CheckBox Style="{StaticResource CheckBox.Base}"
-                      Content="Show trail"
-                      IsChecked="{Binding TrailVisible, Mode=TwoWay}"
-                      Margin="12,10,0,0"
-                      HorizontalAlignment="Left" />
+                <Border Style="{StaticResource Border.Chip}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Trail" Style="{StaticResource Text.MapCaption}" Margin="0,0,4,0" />
+                        <TextBlock Text="{Binding TrailCount, StringFormat={}{0} pts}"
+                                   Style="{StaticResource Text.MapValue}"
+                                   Margin="0" />
+                    </StackPanel>
+                </Border>
 
-            <Button Style="{StaticResource Button.Secondary}"
-                    ToolTip="Erase the flight path"
-                    Command="{Binding ClearTrailCommand}"
-                    Content="Clear trail"
-                    Margin="0,10,0,0" Width="104" Height="36" />
+                <CheckBox Style="{StaticResource CheckBox.Base}"
+                          Content="Show trail"
+                          IsChecked="{Binding TrailVisible, Mode=TwoWay}"
+                          Margin="0,8,0,0"
+                          HorizontalAlignment="Left" />
+
+                <Button Style="{StaticResource Button.Secondary}"
+                        ToolTip="Erase the flight path"
+                        Command="{Binding ClearTrailCommand}"
+                        Content="Clear trail"
+                        Margin="0,8,0,0" Width="104" Height="32" MinHeight="32" Padding="12,0" />
+            </StackPanel>
         </StackPanel>
 
         <Grid Grid.Column="1">
@@ -374,6 +432,10 @@
 
             <!-- Legacy bottom strip: GCS status, coordinates, distance. -->
             <Grid Grid.Row="1" Margin="0,12,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -383,7 +445,7 @@
                 <Border Grid.Column="0"
                         CornerRadius="6"
                         Padding="18,7"
-                        MinWidth="280"
+                        MinWidth="220"
                         VerticalAlignment="Center">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -410,14 +472,15 @@
                     </TextBlock>
                 </Border>
 
-                <!-- Label over value per coordinate: the single-line run was wider
-                     than this column allows, so the centred panel overflowed into
-                     the banner and the distance read-out at map widths. Two short
-                     columns fit with headroom instead. -->
-                <StackPanel Grid.Column="1"
+                <!-- Label over value per coordinate. The coordinates use the full
+                     card width on a second row because the status chip and distance
+                     leave too little room at the centre column widths used when the
+                     telemetry rail is visible. -->
+                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
                             Orientation="Horizontal"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Margin="0,6,0,0">
                     <StackPanel Orientation="Vertical" Margin="0,1,24,1">
                         <TextBlock Text="GCS Latitude" Style="{StaticResource Text.MapCaption}" Margin="0" />
                         <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MapValue}" Margin="0" />

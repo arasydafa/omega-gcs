@@ -426,7 +426,7 @@
                                 AutomationProperties.Name="Disconnect serial port"
                                 ToolTip="Disconnect">
                             <ContentControl Style="{StaticResource Icon.Unlink}" Width="20" Height="20"
-                                             Foreground="{StaticResource Brush.OnAccent}" />
+                                             Foreground="{StaticResource Brush.OnDanger}" />
                         </Button>
                     </Grid>
 

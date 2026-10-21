@@ -77,8 +77,8 @@
     <Color x:Key="Color.Navy">#6ea8ff</Color>
     <Color x:Key="Color.NavyHover">#8cc0ff</Color>
     <Color x:Key="Color.NavyBg">#16283f</Color>
-    <Color x:Key="Color.Maroon">#e5484d</Color>
-    <Color x:Key="Color.MaroonHover">#f0646a</Color>
+    <Color x:Key="Color.Maroon">#c92a2a</Color>
+    <Color x:Key="Color.MaroonHover">#d03b3b</Color>
     <Color x:Key="Color.MaroonBg">#33161a</Color>
 
     <!-- Functional status -->
@@ -95,6 +95,7 @@
     <Color x:Key="Color.Bg">#0b0f14</Color>
     <Color x:Key="Color.Surface">#141a22</Color>
     <Color x:Key="Color.Surface2">#1c242e</Color>
+    <Color x:Key="Color.SurfaceHover">#27313d</Color>
     <!-- WCAG 1.4.11 boundary: 3.1:1 or better against Surface, Surface2 and Panel. -->
     <Color x:Key="Color.Border">#66717e</Color>
     <!-- Control outlines share the strong border; card dividers can stay subtle. -->
@@ -110,6 +111,7 @@
          white (knobs, strokes over the map). -->
     <Color x:Key="Color.Panel">#171e27</Color>
     <Color x:Key="Color.OnAccent">#0b1220</Color>
+    <Color x:Key="Color.OnDanger">#ffffff</Color>
 
     <!-- ===== Brushes ===== -->
     <SolidColorBrush x:Key="Brush.Navy" Color="{StaticResource Color.Navy}" />
@@ -131,6 +133,7 @@
     <SolidColorBrush x:Key="Brush.Bg" Color="{StaticResource Color.Bg}" />
     <SolidColorBrush x:Key="Brush.Surface" Color="{StaticResource Color.Surface}" />
     <SolidColorBrush x:Key="Brush.Surface2" Color="{StaticResource Color.Surface2}" />
+    <SolidColorBrush x:Key="Brush.SurfaceHover" Color="{StaticResource Color.SurfaceHover}" />
     <SolidColorBrush x:Key="Brush.Border" Color="{StaticResource Color.Border}" />
     <SolidColorBrush x:Key="Brush.ControlBorder" Color="{StaticResource Color.ControlBorder}" />
     <SolidColorBrush x:Key="Brush.Text" Color="{StaticResource Color.Text}" />
@@ -138,6 +141,7 @@
     <SolidColorBrush x:Key="Brush.White" Color="{StaticResource Color.White}" />
     <SolidColorBrush x:Key="Brush.Panel" Color="{StaticResource Color.Panel}" />
     <SolidColorBrush x:Key="Brush.OnAccent" Color="{StaticResource Color.OnAccent}" />
+    <SolidColorBrush x:Key="Brush.OnDanger" Color="{StaticResource Color.OnDanger}" />
 
     <!-- Keyboard focus ring: solid, so it stays above 3:1 on panel and surface
          backgrounds instead of the old 35% alpha. -->
@@ -175,7 +179,9 @@
     <Style x:Key="Text.Default" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
         <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
-        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        <!-- No Foreground here: text inherits from its nearest control (buttons,
+             tabs, cells), so a selected segment no longer renders dark-on-navy.
+             The window root supplies Brush.Text for ordinary body copy. -->
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Default}" />
@@ -240,6 +246,7 @@
                         <ContentPresenter HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"
                                           RecognizesAccessKey="True" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -279,14 +286,15 @@
                         <ContentPresenter HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"
                                           RecognizesAccessKey="True" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.Border}" />
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.SurfaceHover}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.Border}" />
+                            <Setter TargetName="Chrome" Property="Background" Value="{StaticResource Brush.SurfaceHover}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Chrome" Property="Opacity" Value="0.45" />
@@ -298,6 +306,7 @@
     </Style>
 
     <Style x:Key="Button.Danger" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+        <Setter Property="Foreground" Value="{StaticResource Brush.OnDanger}" />
         <Setter Property="Background" Value="{StaticResource Brush.Maroon}" />
         <Setter Property="BorderBrush" Value="{StaticResource Brush.Maroon}" />
         <Setter Property="Template">
@@ -311,6 +320,7 @@
                         <ContentPresenter HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"
                                           RecognizesAccessKey="True" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -411,7 +421,8 @@
                             CornerRadius="{StaticResource Radius.Sm}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" />
+                                          VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -613,6 +624,7 @@
                             </Border>
                             <ContentPresenter Margin="8,0,0,0"
                                               VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
                                               RecognizesAccessKey="True" />
                         </StackPanel>
                     </Border>
@@ -689,6 +701,7 @@
                                           Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                           Margin="{TemplateBinding Padding}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"
                                           VerticalAlignment="Center"
                                           HorizontalAlignment="Left"
                                           IsHitTestVisible="False" />
@@ -735,7 +748,8 @@
                                         Background="Transparent"
                                         CornerRadius="8"
                                         Margin="2,2">
-                                    <ContentPresenter Margin="{TemplateBinding Padding}" />
+                                    <ContentPresenter Margin="{TemplateBinding Padding}"
+                                                      TextElement.Foreground="{TemplateBinding Foreground}" />
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsHighlighted" Value="True">
@@ -815,6 +829,7 @@
                                 Padding="14,8">
                             <ContentPresenter x:Name="Header"
                                               ContentSource="Header"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
                                               HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                         </Border>
@@ -933,7 +948,8 @@
                             Background="{TemplateBinding Background}"
                             BorderThickness="0"
                             Padding="{TemplateBinding Padding}">
-                        <ContentPresenter VerticalAlignment="Center" />
+                        <ContentPresenter VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">
@@ -1010,7 +1026,7 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="{StaticResource Brush.Border}"
+                                            <Border Background="{StaticResource Brush.ControlBorder}"
                                                     CornerRadius="4"
                                                     Margin="3,1" />
                                         </ControlTemplate>

@@ -89,12 +89,12 @@ public sealed partial class SerialViewModel : ObservableObject
         {
             if (_services.ConnectLink())
             {
-                PortStatusText = "Connected To Telemetry Link";
+                PortStatusText = "Telemetry link online";
             }
             else
             {
                 LastError = _services.Links.LastError;
-                PortStatusText = "Can't Connect To Telemetry Link, Try Again!";
+                PortStatusText = "Telemetry link unavailable - check the endpoint and retry";
             }
 
             UpdateConnectionFlag();
@@ -104,7 +104,7 @@ public sealed partial class SerialViewModel : ObservableObject
         if (SelectedPort is null)
         {
             LastError = "No serial port selected.";
-            PortStatusText = "Can't Connect To Serial Port, Try Again!";
+            PortStatusText = "Serial port unavailable - check the port and retry";
             return;
         }
 
@@ -118,12 +118,12 @@ public sealed partial class SerialViewModel : ObservableObject
 
         if (ok)
         {
-            PortStatusText = "Connected To Serial Port";
+            PortStatusText = "Serial port online";
         }
         else
         {
             LastError = _services.Links.LastError ?? _services.Serial.LastError;
-            PortStatusText = "Can't Connect To Serial Port, Try Again!";
+            PortStatusText = "Serial port unavailable - check the port and retry";
         }
 
         UpdateConnectionFlag();
@@ -186,11 +186,11 @@ public sealed partial class SerialViewModel : ObservableObject
     {
         PortStatusText = disconnected
             ? (_services.IsSerialLink
-                ? "Disconnected From Serial Port"
-                : "Disconnected From Telemetry Link")
+                ? "Serial port offline"
+                : "Telemetry link offline")
             : (_services.IsSerialLink
-                ? "Connected To Serial Port"
-                : "Connected To Telemetry Link");
+                ? "Serial port online"
+                : "Telemetry link online");
         LastError = null;
         UpdateConnectionFlag();
     }

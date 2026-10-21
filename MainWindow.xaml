@@ -12,6 +12,7 @@
         WindowState="Maximized"
         SizeChanged="OnWindowSizeChanged"
         Background="{StaticResource Brush.Surface}"
+        Foreground="{StaticResource Brush.Text}"
         FontFamily="{StaticResource Font.Ui}">
     <Window.InputBindings>
         <KeyBinding Key="D1" Modifiers="Control" Command="{Binding ShowOperateCommand}" />
