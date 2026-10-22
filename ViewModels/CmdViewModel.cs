@@ -89,15 +89,18 @@ public sealed partial class CmdViewModel : ObservableObject
     private void Submit()
     {
         var typed = (CommandInput ?? string.Empty).Trim();
-        CommandInput = string.Empty;
 
         // Parity: the whole handler only runs while the link is open (L1928).
+        // Keep the draft: an offline click must not make the operator retype the
+        // line they just built from a palette chip or from memory.
         if (!_services.LinkConnected)
         {
+            CommandInput = typed;
             CmdConsoleText = Append(CmdConsoleText, "Telemetry link is closed - command not sent.");
             return;
         }
 
+        CommandInput = string.Empty;
         Process(typed);
     }
 
@@ -170,7 +173,10 @@ public sealed partial class CmdViewModel : ObservableObject
             return;
         }
 
-        // Unknown command: legacy printed nothing at all (L2290).
+        // Unknown command: legacy printed nothing at all (L2290). Keep the line so
+        // the operator can correct a typo instead of losing it, and say why.
+        CommandInput = typed;
+        Echo("Command not recognized by the active mission profile - not sent.");
     }
 
     /// <summary>Matches the typed line against the profile command table.</summary>
