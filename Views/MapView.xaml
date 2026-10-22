@@ -100,10 +100,15 @@
              them: the MAP / TRAJ / GLOBE centre-stage switch (shared Button.Segment: the
              same segments as the top bar switcher, each button only declaring which
              Stage lights it navy). -->
-        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+        <ScrollViewer Grid.Column="0"
+                      Margin="0,0,16,0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      PanningMode="VerticalOnly">
+            <StackPanel>
             <Border Style="{StaticResource Border.Chip}"
                     Padding="{StaticResource Space.Inset}"
-                    Margin="0,0,0,12"
+                    Margin="0,0,0,8"
                     HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
                     <Button Content="MAP"
@@ -175,7 +180,7 @@
                         AutomationProperties.Name="Satellite map layer"
                         AutomationProperties.HelpText="Show satellite imagery"
                         Command="{Binding SelectSatelliteCommand}"
-                        Padding="8,0" Margin="0,0,0,6" Width="104" Height="38">
+                        Padding="8,0" Margin="0,0,0,4" Width="104" Height="38">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
                             <Style.Triggers>
@@ -200,7 +205,7 @@
                         AutomationProperties.Name="Default map layer"
                         AutomationProperties.HelpText="Show the standard street map"
                         Command="{Binding SelectDefaultCommand}"
-                        Padding="8,0" Margin="0,0,0,6" Width="104" Height="38">
+                        Padding="8,0" Margin="0,0,0,4" Width="104" Height="38">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
                             <Style.Triggers>
@@ -247,44 +252,52 @@
                 </Button>
             </StackPanel>
 
-            <!-- Trail actions stay under the compact layer picker: the three
-                 38px rows leave enough room for them even on a short map card. -->
-            <StackPanel Margin="0,8,0,0" Width="104" HorizontalAlignment="Center">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Stage}" Value="Trajectory">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Stage}" Value="Globe">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
+            <!-- Trail actions are shared by all three stages: the trail stays visible
+                 on TRAJ and GLOBE too, so the same toggle / clear controls stay here.
+                 One compact count + clear row keeps the whole column above the fold on
+                 a 768p window. -->
+            <StackPanel Margin="0,4,0,0" Width="104" HorizontalAlignment="Center">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <Border Style="{StaticResource Border.Chip}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Trail" Style="{StaticResource Text.MapCaption}" Margin="0,0,4,0" />
-                        <TextBlock Text="{Binding TrailCount, StringFormat={}{0} pts}"
-                                   Style="{StaticResource Text.MapValue}"
-                                   Margin="0" />
-                    </StackPanel>
-                </Border>
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding TrailCount, StringFormat={}{0} pts}"
+                               Style="{StaticResource Text.MapValue}"
+                               FontSize="13"
+                               Margin="0,0,4,0"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               ToolTip="Recorded GPS fixes in the flight trail" />
+
+                    <Button Grid.Column="1"
+                            Style="{StaticResource Button.Toolbar}"
+                            Width="32" MinWidth="32"
+                            Height="36" MinHeight="36"
+                            Padding="0"
+                            Margin="0"
+                            ToolTip="Erase the flight path"
+                            AutomationProperties.Name="Clear trail"
+                            Command="{Binding ClearTrailCommand}">
+                        <ContentControl Style="{StaticResource Icon.Close}"
+                                        Width="14" Height="14"
+                                        Foreground="{StaticResource Brush.Muted}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center" />
+                    </Button>
+                </Grid>
 
                 <CheckBox Style="{StaticResource CheckBox.Base}"
                           Content="Show trail"
                           IsChecked="{Binding TrailVisible, Mode=TwoWay}"
-                          Margin="0,8,0,0"
+                          Margin="0,2,0,0"
                           HorizontalAlignment="Left" />
-
-                <Button Style="{StaticResource Button.Secondary}"
-                        ToolTip="Erase the flight path"
-                        Command="{Binding ClearTrailCommand}"
-                        Content="Clear trail"
-                        Margin="0,8,0,0" Width="104" Height="32" MinHeight="32" Padding="12,0" />
             </StackPanel>
         </StackPanel>
+        </ScrollViewer>
 
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
@@ -300,7 +313,7 @@
             <Border Grid.Row="0"
                     Style="{StaticResource Border.Card}"
                     Padding="{StaticResource Space.Inset}"
-                    MinHeight="240">
+                    MinHeight="0">
                 <Grid ClipToBounds="True">
                     <!-- No Background here on purpose: GMapControl draws its tiles in the
                          control-level OnRender, which renders BELOW its ItemsControl
