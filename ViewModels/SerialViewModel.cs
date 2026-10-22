@@ -42,6 +42,7 @@ public sealed partial class SerialViewModel : ObservableObject
         // Link-level faults (serial, TCP or UDP) arrive through the service: refresh
         // the status text and the connected flag, which reads the active link.
         _services.SerialFaulted += OnLinkFaulted;
+        _services.LinkStateChanged += OnLinkStateChanged;
     }
 
     public ObservableCollection<string> Ports { get; } = new();
@@ -58,10 +59,14 @@ public sealed partial class SerialViewModel : ObservableObject
     private string portStatusText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectionActionText))]
     private bool isConnected;
 
     [ObservableProperty]
     private string? lastError;
+
+    /// <summary>Label for the in-place link action: open while offline, close while live.</summary>
+    public string ConnectionActionText => IsConnected ? "Disconnect" : "Connect";
 
     partial void OnSelectedPortChanged(string? value) => UpdateConnectionFlag();
 
@@ -147,6 +152,16 @@ public sealed partial class SerialViewModel : ObservableObject
         SetStatus(disconnected: true);
     }
 
+    /// <summary>Operate strip action: one button that opens or closes the configured link.</summary>
+    [RelayCommand]
+    private void ToggleConnection()
+    {
+        if (IsConnected)
+            Disconnect();
+        else
+            Connect();
+    }
+
     /// <summary>Restart button: drop the link and re-enumerate both dropdowns (L455-477).</summary>
     [RelayCommand]
     private void RestartPort()
@@ -174,27 +189,57 @@ public sealed partial class SerialViewModel : ObservableObject
         };
 
     private void OnSerialFaulted(object? sender, string message)
-        => LastError = message;
+        => OnUi(() => LastError = message);
 
     private void OnLinkFaulted(object? sender, string message)
-    {
-        LastError = message;
-        UpdateConnectionFlag();
-    }
+        => OnUi(() =>
+        {
+            LastError = message;
+            RefreshLinkStatus();
+        });
+
+    private void OnLinkStateChanged(object? sender, EventArgs e)
+        => OnUi(() =>
+        {
+            // A successful open or failover clears the reason the previous link failed.
+            if (_services.LinkConnected)
+                LastError = null;
+
+            RefreshLinkStatus();
+        });
 
     private void SetStatus(bool disconnected)
     {
-        PortStatusText = disconnected
-            ? (_services.IsSerialLink
-                ? "Serial port offline"
-                : "Telemetry link offline")
-            : (_services.IsSerialLink
-                ? "Serial port online"
-                : "Telemetry link online");
+        PortStatusText = LinkStatusText(!disconnected);
         LastError = null;
         UpdateConnectionFlag();
     }
 
+    /// <summary>Moves the text with the flag, without erasing a fault reason.</summary>
+    private void RefreshLinkStatus()
+    {
+        PortStatusText = LinkStatusText(_services.LinkConnected);
+        UpdateConnectionFlag();
+    }
+
+    private string LinkStatusText(bool connected)
+        => (connected, _services.IsSerialLink) switch
+        {
+            (true, true) => "Serial port online",
+            (true, false) => "Telemetry link online",
+            (false, true) => "Serial port offline",
+            (false, false) => "Telemetry link offline",
+        };
+
     private void UpdateConnectionFlag()
         => IsConnected = _services.LinkConnected;
+
+    private static void OnUi(Action action)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            action();
+        else
+            dispatcher.BeginInvoke(action);
+    }
 }

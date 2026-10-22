@@ -63,8 +63,7 @@ public sealed class GcsAppServices : IDisposable
         // One pipeline for every physical link: the manager owns the active link
         // (serial by default) and relays its lines and faults into the app flow.
         _links = CreateLinkManager(Settings);
-        _links.LineReceived += OnLinkLineReceived;
-        _links.Faulted += OnLinkFaulted;
+        AttachLinkManager(_links);
 
         CsvLogger = new TelemetryCsvLogger(new CsvLogOptions
         {
@@ -142,6 +141,9 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Telemetry link failure (yanked cable, connection reset, buffer overflow, ...).</summary>
     public event EventHandler<string>? SerialFaulted;
+
+    /// <summary>The active link opened, closed or failed over to another endpoint.</summary>
+    public event EventHandler? LinkStateChanged;
 
     /// <summary>MQTT link failure; the publisher stays alive and counts drops.</summary>
     public event EventHandler<string>? MqttFaulted;
@@ -471,6 +473,23 @@ public sealed class GcsAppServices : IDisposable
             profile.ToParserOptions(settings.TeamId),
             profile.ToTelemetrySchema());
 
+    private void AttachLinkManager(LinkManager links)
+    {
+        links.LineReceived += OnLinkLineReceived;
+        links.Faulted += OnLinkFaulted;
+        links.ActiveChanged += OnActiveLinkChanged;
+    }
+
+    private void DetachLinkManager(LinkManager links)
+    {
+        links.LineReceived -= OnLinkLineReceived;
+        links.Faulted -= OnLinkFaulted;
+        links.ActiveChanged -= OnActiveLinkChanged;
+    }
+
+    private void OnActiveLinkChanged(object? sender, ITelemetryLink? link)
+        => LinkStateChanged?.Invoke(this, EventArgs.Empty);
+
     private LinkManager CreateLinkManager(AppSettings settings)
     {
         var options = settings.Link;
@@ -498,8 +517,7 @@ public sealed class GcsAppServices : IDisposable
     private void SwapLink(AppSettings settings)
     {
         var previous = _links;
-        previous.LineReceived -= OnLinkLineReceived;
-        previous.Faulted -= OnLinkFaulted;
+        DetachLinkManager(previous);
 
         // Leaving the serial link behind: drop its connection too (the adapter only
         // unhooks — the source itself is owned by this service).
@@ -507,11 +525,11 @@ public sealed class GcsAppServices : IDisposable
             Serial.Disconnect();
 
         _links = CreateLinkManager(settings);
-        _links.LineReceived += OnLinkLineReceived;
-        _links.Faulted += OnLinkFaulted;
+        AttachLinkManager(_links);
 
         Settings = settings;
         previous.Dispose();
+        LinkStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static MqttTelemetryPublisher CreatePublisher(AppSettings settings)

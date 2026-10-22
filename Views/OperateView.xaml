@@ -672,7 +672,7 @@
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                         <ContentControl Style="{StaticResource Icon.Code}" Width="24" Height="24"
                                          Foreground="{StaticResource Brush.Navy}" DockPanel.Dock="Left" />
-                        <TextBlock Text="Serial Control" Style="{StaticResource Text.Heading}"
+                        <TextBlock Text="Link Console" Style="{StaticResource Text.Heading}"
                                    Foreground="{StaticResource Brush.Navy}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </DockPanel>
@@ -683,28 +683,57 @@
                              IsReadOnlyCaretVisible="False"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
-                             AutomationProperties.Name="Serial console"
+                             AutomationProperties.Name="Link console"
                              Text="{Binding Cmd.SerialConsoleText, Mode=OneWay}"
                              FontSize="12" />
 
-                    <Border Grid.Row="2" Margin="0,8,0,0" CornerRadius="{StaticResource Radius.Sm}" Padding="8,5">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
-                                <Style.Triggers>
-                                    <!-- TCP/UDP links report a different status string; the
-                                         connected flag is the one source of truth. -->
-                                    <DataTrigger Binding="{Binding Serial.IsConnected}" Value="True">
-                                        <Setter Property="Background" Value="{StaticResource Brush.Success}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <TextBlock Text="{Binding Serial.PortStatusText}"
-                                   Foreground="{StaticResource Brush.OnAccent}"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" />
-                    </Border>
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" CornerRadius="{StaticResource Radius.Sm}" Padding="8,5">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+                                    <Style.Triggers>
+                                        <!-- TCP/UDP links report a different status string; the
+                                             connected flag is the one source of truth. -->
+                                        <DataTrigger Binding="{Binding Serial.IsConnected}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource Brush.Success}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding Serial.PortStatusText}"
+                                       Foreground="{StaticResource Brush.OnAccent}"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Serial.PortStatusText}"
+                                       HorizontalAlignment="Center" />
+                        </Border>
+
+                        <!-- Keep recovery in place: the operator should not have to open
+                             the station rail to retry the link after a fault. -->
+                        <Button Grid.Column="1"
+                                Margin="8,0,0,0"
+                                Content="{Binding Serial.ConnectionActionText}"
+                                Command="{Binding Serial.ToggleConnectionCommand}"
+                                AutomationProperties.Name="{Binding Serial.ConnectionActionText, StringFormat={}{0} telemetry link}"
+                                ToolTip="Open or close the configured telemetry link">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Button.CtaSecondary}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Serial.IsConnected}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
