@@ -131,6 +131,36 @@
                     </Grid>
                 </Button>
 
+                <!-- Local replay is not live telemetry: label it next to the health pill so
+                     a moving map with a closed link cannot read as fresh link data. -->
+                <Border VerticalAlignment="Center" Margin="0,0,10,0"
+                        AutomationProperties.Name="Local replay in progress"
+                        AutomationProperties.HelpText="The station is replaying an imported CSV. Offline, the map and readouts show historical data, not live telemetry."
+                        ToolTip="Local replay - historical data, not live telemetry.">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
+                            <Setter Property="Padding" Value="10,6" />
+                            <Setter Property="Background" Value="{StaticResource Brush.InfoBg}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Info}" />
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Simulation.IsRunning}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <ContentControl Style="{StaticResource Icon.Clock}" Width="14" Height="14"
+                                         Foreground="{StaticResource Brush.Info}" />
+                        <TextBlock Text="REPLAY"
+                                   Style="{StaticResource Text.Label}"
+                                   Foreground="{StaticResource Brush.Info}"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0,0,0" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Station-wide telemetry health: always visible, even on Analyze/Config. -->
                 <Border VerticalAlignment="Center" Margin="0,0,14,0"
                         AutomationProperties.Name="{Binding Telemetry.PillText, StringFormat='Telemetry status: {0}'}"
