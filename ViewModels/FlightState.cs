@@ -39,6 +39,14 @@ public sealed partial class FlightState : ObservableObject
     [ObservableProperty]
     private bool hasTelemetry;
 
+    /// <summary>
+    /// True while a local replay owns the readouts. Recorded mode is still shown for the
+    /// mission clock/software state, but it cannot repaint the station's flight/simulation
+    /// chips as if a live link had reported them.
+    /// </summary>
+    [ObservableProperty]
+    private bool isReplaying;
+
     /// <summary>Raw state token exactly as it arrived on the wire (or the boot default).</summary>
     [ObservableProperty]
     private string softwareState = "BOOT";
@@ -74,13 +82,18 @@ public sealed partial class FlightState : ObservableObject
     /// flight/simulation chips the echo implies (parity with ShowTelemetryData L1446-1469,
     /// with the legacy SIMDISABLE bug — "OFF" on a green chip — deliberately fixed).
     /// </summary>
-    public void ApplyContainer(ContainerTelemetry container)
+    public void ApplyContainer(ContainerTelemetry container, bool fromReplay = false)
     {
         MissionTime = container.MissionTime;
         ApplySoftwareState(container.SoftwareState);
         CmdEcho = container.CmdEcho;
         TeamId = container.TeamId;
         HasTelemetry = true;
+
+        // A replay can show historical flight data, but its recorded mode must not make
+        // the station look like it has a live flight/simulation transition.
+        if (IsReplaying || fromReplay)
+            return;
 
         // The container's mode is the authority for the two chips; the CMD echo below
         // only refines the simulation transition. This prevents a plain flight frame
@@ -159,6 +172,7 @@ public sealed partial class FlightState : ObservableObject
     /// <summary>Chips when a replay starts (Form1.cs button1_Click L703-707).</summary>
     public void SimulationStarted()
     {
+        IsReplaying = true;
         FlightText = "OFF";
         FlightIsOn = false;
         SimulationText = "ACTIVE";
@@ -168,6 +182,7 @@ public sealed partial class FlightState : ObservableObject
     /// <summary>Reset to the power-on chips (Form_Load L286-289).</summary>
     public void ResetToBoot()
     {
+        IsReplaying = false;
         ApplySoftwareState("BOOT");
         HasTelemetry = false;
         MissionTime = "—";

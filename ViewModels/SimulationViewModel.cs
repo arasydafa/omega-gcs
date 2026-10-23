@@ -20,6 +20,9 @@ public sealed partial class SimulationViewModel : ObservableObject
     private readonly FlightState _state;
     private readonly IAppDialogs _dialogs;
 
+    /// <summary>Tracks the running→stopped edge so an import does not reset the chips.</summary>
+    private bool _wasRunning;
+
     public SimulationViewModel(GcsAppServices services, FlightState state, IAppDialogs dialogs)
     {
         _services = services;
@@ -28,6 +31,7 @@ public sealed partial class SimulationViewModel : ObservableObject
 
         IntervalText = $"{ReplayEngine.DefaultIntervalMilliseconds} ms";
         RowsLoaded = _services.SimulationSource.Rows.Count;
+        _wasRunning = _services.Replay.IsRunning;
 
         _services.ReplayStateChanged += OnReplayStateChanged;
     }
@@ -99,11 +103,20 @@ public sealed partial class SimulationViewModel : ObservableObject
         var rows = _services.Replay.Count;
         var error = _services.SimulationError;
 
+        // An import also raises this event; only a genuine running→stopped transition
+        // invalidates the flight readouts. Stop and natural finish both land here.
+        bool stopped = _wasRunning && !running;
+        _wasRunning = running;
+
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             IsRunning = running;
             RowsLoaded = rows;
             Error = error;
+
+            // If a new replay started before this callback ran, leave its state alone.
+            if (stopped && !_services.Replay.IsRunning)
+                _state.ResetToBoot();
         });
     }
 }

@@ -371,7 +371,7 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>
     /// Starts the SIMP replay. The "Send" button and the CMD,2722,SIMP,PRESSURE branch
     /// share this. Rows come from the last imported CSV; the pressure-simulated banner is
-    /// emitted on the console-line channel first, exactly where the legacy GUI appended it.
+    /// emitted on the console-line channel once the replay has actually started.
     /// Returns false with <see cref="SimulationError"/> when there is nothing to replay.
     /// </summary>
     public bool StartSimulation()
@@ -396,10 +396,14 @@ public sealed class GcsAppServices : IDisposable
             return false;
         }
 
-        EmitConsoleLine(ReplayEngine.SimulationBanner + "\r");
-
         var started = Replay.Start();
         SimulationError = started ? null : Replay.LastError;
+
+        // Only announce a replay that actually started; a failed start must not leave a
+        // "Pressure Simulated" banner in the console.
+        if (started)
+            EmitConsoleLine(ReplayEngine.SimulationBanner + "\r");
+
         ReplayStateChanged?.Invoke(this, EventArgs.Empty);
         return started;
     }

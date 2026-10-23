@@ -166,10 +166,15 @@ public sealed partial class CmdViewModel : ObservableObject
         if (IsPressureShortcut(typed))
         {
             // L2167-2171 delegates to button1_Click: banner + chips + replay start.
+            // The service emits the banner only after Replay.Start() succeeds; chips
+            // follow the same rule instead of flipping before a failed start.
             CmdConsoleText = Append(CmdConsoleText, typed);
-            Echo("-------------------Pressure Simulated--------------------\r");
-            _state.SimulationStarted();
-            _ = _services.StartSimulation();
+
+            if (_services.StartSimulation())
+                _state.SimulationStarted();
+            else
+                Echo($"Replay not started - {_services.SimulationError ?? "no replay data loaded."}");
+
             return;
         }
 

@@ -186,7 +186,8 @@ public sealed partial class FlightDataViewModel : ObservableObject
             ApplyReleased(Payloads, 1, container.Sp2Released);
 
             // Shared chips (mission clock, software state, CMD echo, flight/simulation).
-            State.ApplyContainer(container);
+            // Replay frames are allowed to show history, not to claim the station chips.
+            State.ApplyContainer(container, packet.Origin == TelemetryOrigin.Replay);
         }
 
         for (int i = 0; i < Payloads.Count && i < packet.Payloads.Count; i++)
