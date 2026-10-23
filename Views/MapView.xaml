@@ -440,6 +440,88 @@
                             </Grid>
                         </Grid>
                     </Border>
+
+                    <!-- No-data overlay for the 2D map stage. It sits above the tile
+                         control but inside the clipped stage, so the map controls and
+                         zoom strip stay reachable. Replay map data hides it; the top-bar
+                         REPLAY chip still says that data is not live. -->
+                    <Border Panel.ZIndex="40"
+                            Background="{StaticResource Brush.Surface}"
+                            AutomationProperties.Name="{Binding EmptyStateTitle}"
+                            AutomationProperties.HelpText="{Binding EmptyStateBody}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EmptyState}" Value="NoLink">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EmptyState}" Value="Waiting">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+
+                        <StackPanel MaxWidth="420"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Margin="16">
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Center">
+                                <Border Width="28" Height="28"
+                                        Background="{StaticResource Brush.Surface2}"
+                                        CornerRadius="8">
+                                    <Grid>
+                                        <ContentControl Width="16" Height="16"
+                                                        Foreground="{StaticResource Brush.Muted}">
+                                            <ContentControl.Style>
+                                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.Unlink}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EmptyState}" Value="NoLink">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ContentControl.Style>
+                                        </ContentControl>
+                                        <ContentControl Width="16" Height="16"
+                                                        Foreground="{StaticResource Brush.Muted}">
+                                            <ContentControl.Style>
+                                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.Broadcast}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding EmptyState}" Value="Waiting">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ContentControl.Style>
+                                        </ContentControl>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Text="{Binding EmptyStateTitle}"
+                                           Style="{StaticResource Text.Heading}"
+                                           FontSize="16"
+                                           VerticalAlignment="Center"
+                                           TextAlignment="Center"
+                                           Margin="10,0,0,0" />
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding EmptyStateBody}"
+                                       Style="{StaticResource Text.Muted}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       Margin="0,8,0,0" />
+                            <TextBlock Text="{Binding EmptyStateHint}"
+                                       Style="{StaticResource Text.Muted}"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       FontSize="12"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 

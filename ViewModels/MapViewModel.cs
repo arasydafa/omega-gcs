@@ -27,6 +27,19 @@ public enum MapStage
     Globe,
 }
 
+/// <summary>What the 2D map says when it has no position to draw.</summary>
+public enum MapEmptyState
+{
+    /// <summary>The map has data or is not the visible stage.</summary>
+    None,
+
+    /// <summary>No telemetry link is open and no position has arrived.</summary>
+    NoLink,
+
+    /// <summary>The link is open but no container frame has arrived yet.</summary>
+    Waiting,
+}
+
 /// <summary>One GPS sample of the flight trail, in degrees with the baro altitude (m).</summary>
 public readonly record struct TrailPoint(double Latitude, double Longitude, double Altitude);
 
@@ -74,6 +87,12 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     {
         _services = services;
         _services.FrameAccepted += OnFrameAccepted;
+        _services.LinkStateChanged += OnLinkStateChanged;
+
+        // Seed the empty state from the link that is already configured, so a cold
+        // start explains the blank map instead of leaving the operator to guess.
+        IsLinkConnected = _services.LinkConnected;
+        RefreshEmptyState();
 
         // Legacy started a GeoCoordinateWatcher in Form1_Load (L236-238).
         _ = ResolveGcsLocationAsync();
@@ -140,6 +159,42 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private MapLayer _layer = MapLayer.Satellite;
+
+    /// <summary>True while the active telemetry link is open.</summary>
+    [ObservableProperty]
+    private bool _isLinkConnected;
+
+    /// <summary>True once a container frame carried a usable GPS fix.</summary>
+    [ObservableProperty]
+    private bool _hasMapData;
+
+    /// <summary>No-data message for the 2D map stage; None keeps the map visible.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyStateTitle))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateBody))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateHint))]
+    private MapEmptyState _emptyState;
+
+    public string EmptyStateTitle => EmptyState switch
+    {
+        MapEmptyState.NoLink => "NO TELEMETRY LINK",
+        MapEmptyState.Waiting => "WAITING FOR TELEMETRY",
+        _ => string.Empty,
+    };
+
+    public string EmptyStateBody => EmptyState switch
+    {
+        MapEmptyState.NoLink => "The station is not connected to a telemetry link.",
+        MapEmptyState.Waiting => "The link is open, but no telemetry frame has arrived yet.",
+        _ => string.Empty,
+    };
+
+    public string EmptyStateHint => EmptyState switch
+    {
+        MapEmptyState.NoLink => "Select Connect in the Link Console below to start receiving live data.",
+        MapEmptyState.Waiting => "Check that the remote endpoint is powered and transmitting.",
+        _ => string.Empty,
+    };
 
     /// <summary>
     /// Which centre-stage scene the map card shows: the 2D map, the 3D trajectory
@@ -275,9 +330,42 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         ContainerLongitude = packet.Container.Longitude;
         ContainerAltitude = packet.Container.Altitude;
         UpdateDistance();
+
+        // The overlay only gives way once there is a real position; a frame with an
+        // empty/invalid fix must not make the map look populated.
+        if (HasContainerFix && !HasMapData)
+        {
+            HasMapData = true;
+            RefreshEmptyState();
+        }
+
         ContainerFixChanged?.Invoke(this, EventArgs.Empty);
         AppendTrailPoint();
     }
+
+    /// <summary>
+    /// Chooses the no-data message for the 2D map stage. Replay frames count as map data
+    /// (the map is genuinely showing a recorded position), but they do not count as a
+    /// live link; the top bar's replay chip carries that distinction.
+    /// </summary>
+    private void RefreshEmptyState()
+    {
+        if (Stage != MapStage.Map || HasMapData)
+        {
+            EmptyState = MapEmptyState.None;
+            return;
+        }
+
+        EmptyState = IsLinkConnected ? MapEmptyState.Waiting : MapEmptyState.NoLink;
+    }
+
+    private void OnLinkStateChanged(object? sender, EventArgs e)
+    {
+        IsLinkConnected = _services.LinkConnected;
+        RefreshEmptyState();
+    }
+
+    partial void OnStageChanged(MapStage value) => RefreshEmptyState();
 
     /// <summary>
     /// Every fix joins the flight trail (the line the map draws across the ground track).
@@ -387,6 +475,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.LinkStateChanged -= OnLinkStateChanged;
         GC.SuppressFinalize(this);
     }
 }
