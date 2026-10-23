@@ -1,4 +1,5 @@
 using Gcs.Core.Health;
+using Gcs.Core.Models;
 
 namespace Gcs.Tests;
 
@@ -72,6 +73,51 @@ public class TelemetryHealthTests
         Assert.Equal(2, accepted.AcceptedFrames);
         Assert.Equal(0, accepted.RejectsSinceAccept);
         Assert.Equal(2, accepted.RejectedFrames);
+    }
+
+    [Fact]
+    public void Replay_Frames_Do_Not_Count_As_Live_Telemetry()
+    {
+        var tracker = Tracker();
+
+        // A local replay can move the map while the link is closed; it is historical
+        // display data, not evidence that the telemetry link is up.
+        tracker.FrameAccepted(T0, TelemetryOrigin.Replay);
+
+        var snapshot = tracker.Snapshot(T0.AddSeconds(1));
+
+        Assert.Equal(TelemetryHealthState.NoData, snapshot.State);
+        Assert.Null(snapshot.Age);
+        Assert.Equal(0, snapshot.AcceptedFrames);
+    }
+
+    [Fact]
+    public void Replay_Frames_Do_Not_Clear_A_Link_Fault()
+    {
+        var tracker = Tracker();
+        tracker.LinkFaulted("The port was closed.");
+
+        tracker.FrameAccepted(T0, TelemetryOrigin.Replay);
+
+        var snapshot = tracker.Snapshot(T0.AddSeconds(1));
+
+        Assert.Equal(TelemetryHealthState.Lost, snapshot.State);
+        Assert.True(snapshot.LinkFaulted);
+        Assert.Equal("The port was closed.", snapshot.LinkFaultMessage);
+        Assert.Equal(0, snapshot.AcceptedFrames);
+    }
+
+    [Fact]
+    public void Link_Frames_Still_Update_Health_After_A_Replay_Frame()
+    {
+        var tracker = Tracker();
+        tracker.FrameAccepted(T0, TelemetryOrigin.Replay);
+        tracker.FrameAccepted(T0.AddSeconds(1), TelemetryOrigin.Link);
+
+        var snapshot = tracker.Snapshot(T0.AddSeconds(1));
+
+        Assert.Equal(TelemetryHealthState.Live, snapshot.State);
+        Assert.Equal(1, snapshot.AcceptedFrames);
     }
 
     [Fact]

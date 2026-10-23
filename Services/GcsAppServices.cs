@@ -21,9 +21,9 @@ namespace Omega_Ground_Control_Station.Services;
 ///                                           └─▶ FrameAccepted / FrameRejected (UI, via events)
 ///
 ///   ReplayEngine tick ──▶ #CMD,&lt;team&gt;,SIMP,&lt;type&gt;~ ──▶ telemetry link
-///                       └─▶ console line (CMD window)
-///                       └─▶ local parse when the link is down, so the map and
-///                           the graphs still move while replaying without hardware.
+///                       └─▶ console line tagged [REPLAY]
+///                       └─▶ local parse stamped Replay when the link is down, so the
+///                           map and graphs move without pretending the data is live.
 ///
 /// The physical link (serial, TCP or UDP) is chosen in the settings and owned by a
 /// LinkManager; nothing above the services layer learns which one is live.
@@ -33,6 +33,9 @@ namespace Omega_Ground_Control_Station.Services;
 /// </summary>
 public sealed class GcsAppServices : IDisposable
 {
+    /// <summary>Marks replay-generated serial lines so they never look like link traffic.</summary>
+    private const string ReplayConsolePrefix = "[REPLAY] ";
+
     private readonly object _gate = new();
     private bool _disposed;
 
@@ -127,16 +130,19 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Raw line just read from the active telemetry link (before parsing).</summary>
     public event EventHandler<string>? LineReceived;
 
-    /// <summary>Frame parsed and accepted: display it, log it, publish it.</summary>
+    /// <summary>
+    /// Frame parsed and accepted for display. The packet's <see cref="TelemetryPacket.Origin"/>
+    /// says whether it is link traffic or historical replay data.
+    /// </summary>
     public event EventHandler<TelemetryPacket>? FrameAccepted;
 
-    /// <summary>Frame rejected by the parser; carries the reason and the counters.</summary>
+    /// <summary>Link frame rejected by the parser; carries the reason and the counters.</summary>
     public event EventHandler<ParseResult>? FrameRejected;
 
     /// <summary>Line the CMD console should append (notices such as the pressure banner).</summary>
     public event EventHandler<string>? ConsoleLine;
 
-    /// <summary>Line the serial monitor should append (replay SIMP commands).</summary>
+    /// <summary>Replay SIMP line for the serial monitor, prefixed with its origin.</summary>
     public event EventHandler<string>? SerialConsoleLine;
 
     /// <summary>Telemetry link failure (yanked cable, connection reset, buffer overflow, ...).</summary>
@@ -418,28 +424,38 @@ public sealed class GcsAppServices : IDisposable
             return;
 
         LineReceived?.Invoke(this, line);
-        ProcessLine(line, fromLink: true);
+        ProcessLine(line, TelemetryOrigin.Link);
     }
 
     private void OnLinkFaulted(object? sender, string message)
         => SerialFaulted?.Invoke(this, message);
 
-    private void ProcessLine(string line, bool fromLink)
+    private void ProcessLine(string line, TelemetryOrigin origin)
     {
         ParseResult result = _parser.Parse(line);
 
         if (result.Success)
         {
-            // Logging is a no-op while no log switch is on.
-            CsvLogger.Write(result.Packet!);
+            TelemetryPacket packet = origin == TelemetryOrigin.Link
+                ? result.Packet!
+                : result.Packet! with { Origin = TelemetryOrigin.Replay };
 
-            if (fromLink && Mqtt.Enabled)
-                Mqtt.Publish(line);
+            if (origin == TelemetryOrigin.Link)
+            {
+                // Logging is a no-op while no log switch is on. Replay rows already came
+                // from a CSV; appending them to the live log would falsify that file.
+                CsvLogger.Write(packet);
 
-            FrameAccepted?.Invoke(this, result.Packet!);
+                if (Mqtt.Enabled)
+                    Mqtt.Publish(line);
+            }
+
+            FrameAccepted?.Invoke(this, packet);
         }
-        else
+        else if (origin == TelemetryOrigin.Link)
         {
+            // A malformed replay row is not a link reject; it must not move the live
+            // health pill or clear a genuine link fault.
             FrameRejected?.Invoke(this, result);
         }
     }
@@ -452,13 +468,14 @@ public sealed class GcsAppServices : IDisposable
         // Parity with timerSimulation_Tick: the SIMP command goes out on the wire and the
         // console line lands in the serial monitor (legacy wrote it to SerialDataTextBox).
         _links.Send(e.Command);
-        SerialConsoleLine?.Invoke(this, e.ConsoleLine);
+        SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
 
         // Deviation from the base GUI, on purpose: without hardware the base GUI just
         // showed a silent port. Here the frame is also parsed locally while the link
-        // is down, so map markers and graphs move during a pure desktop replay.
+        // is down, so map markers and graphs move during a pure desktop replay. The
+        // Replay origin keeps that data out of live health, CSV logging and MQTT.
         if (!LinkConnected)
-            ProcessLine(e.TelemetryLine, fromLink: false);
+            ProcessLine(e.TelemetryLine, TelemetryOrigin.Replay);
 
         ReplayStateChanged?.Invoke(this, EventArgs.Empty);
     }

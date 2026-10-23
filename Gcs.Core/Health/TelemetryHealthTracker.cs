@@ -1,3 +1,5 @@
+using Gcs.Core.Models;
+
 namespace Gcs.Core.Health;
 
 /// <summary>How fresh the last accepted telemetry frame is.</summary>
@@ -58,9 +60,15 @@ public sealed class TelemetryHealthTracker
         _lostAfter = lostAfter;
     }
 
-    /// <summary>Records an accepted frame: clears the reject streak and any link fault.</summary>
-    public void FrameAccepted(DateTime utcNow)
+    /// <summary>
+    /// Records an accepted link frame: clears the reject streak and any link fault.
+    /// Replayed frames are historical display data, not link traffic, and are ignored.
+    /// </summary>
+    public void FrameAccepted(DateTime utcNow, TelemetryOrigin origin = TelemetryOrigin.Link)
     {
+        if (origin != TelemetryOrigin.Link)
+            return;
+
         _lastAcceptedUtc = utcNow;
         _acceptedFrames++;
         _rejectsSinceAccept = 0;

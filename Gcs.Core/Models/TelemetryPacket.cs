@@ -20,5 +20,11 @@ public sealed record TelemetryPacket
     /// <summary>The individual fields, in wire order (33 entries for the canonical format).</summary>
     public required IReadOnlyList<string> RawFields { get; init; }
 
+    /// <summary>
+    /// Link or local replay. Defaults to <see cref="TelemetryOrigin.Link"/> because the
+    /// parser only knows the line; the service that receives it stamps the real origin.
+    /// </summary>
+    public TelemetryOrigin Origin { get; init; } = TelemetryOrigin.Link;
+
     public DateTimeOffset ReceivedAt { get; init; } = DateTimeOffset.UtcNow;
 }

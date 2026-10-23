@@ -88,7 +88,9 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
         => OnUi(() =>
         {
-            _tracker.FrameAccepted(DateTime.UtcNow);
+            // The tracker itself ignores replay origins; history never makes the link
+            // healthy and never clears a real fault.
+            _tracker.FrameAccepted(DateTime.UtcNow, packet.Origin);
             Refresh();
         });
 
