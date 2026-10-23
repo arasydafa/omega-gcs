@@ -200,24 +200,46 @@
 
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding RestartCommand}"
+                        AutomationProperties.Name="Restart the station"
                         ToolTip="Restart the station">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl Style="{StaticResource Icon.Restart}" Width="20" Height="20" />
-                        <TextBlock Text="Restart" Style="{StaticResource Text.Label}"
-                                   VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <TextBlock Text="Restart"
+                                   VerticalAlignment="Center" Margin="8,0,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Button>
 
                 <Button Style="{StaticResource Button.Danger}"
                         Command="{Binding PowerCommand}"
+                        AutomationProperties.Name="Exit the station"
                         ToolTip="Exit the station"
                         Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl Style="{StaticResource Icon.Power}" Width="20" Height="20"
                                          Foreground="{StaticResource Brush.OnDanger}" />
-                        <TextBlock Text="Power" Style="{StaticResource Text.Label}"
+                        <TextBlock Text="Power"
                                    Foreground="{StaticResource Brush.OnDanger}"
-                                   VerticalAlignment="Center" Margin="8,0,0,0" />
+                                   VerticalAlignment="Center" Margin="8,0,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Button>
             </StackPanel>
