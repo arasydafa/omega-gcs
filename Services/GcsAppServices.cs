@@ -84,6 +84,10 @@ public sealed class GcsAppServices : IDisposable
         Replay.FrameEmitted += OnReplayFrameEmitted;
         Replay.Finished += (_, _) => ReplayStateChanged?.Invoke(this, EventArgs.Empty);
 
+        RawRecorder = new RawSessionRecorder(
+            Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Raw"),
+            Settings.TeamId);
+
         // Video is a transport like any other: the MJPEG reader owns the socket work and
         // hands frames to whoever subscribes (the camera panel view model).
         Camera = new MjpegClient();
@@ -116,6 +120,9 @@ public sealed class GcsAppServices : IDisposable
 
     public TelemetryCsvLogger CsvLogger { get; private set; }
 
+    /// <summary>Opt-in JSONL capture of every raw link/replay line for diagnostics.</summary>
+    public RawSessionRecorder RawRecorder { get; }
+
     public MqttTelemetryPublisher Mqtt { get; private set; }
 
     public CsvTelemetrySource SimulationSource { get; }
@@ -141,6 +148,9 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Line the CMD console should append (notices such as the pressure banner).</summary>
     public event EventHandler<string>? ConsoleLine;
+
+    /// <summary>Raw line successfully written to the active link (manual commands only).</summary>
+    public event EventHandler<string>? LineTransmitted;
 
     /// <summary>Replay SIMP line for the serial monitor, prefixed with its origin.</summary>
     public event EventHandler<string>? SerialConsoleLine;
@@ -196,6 +206,11 @@ public sealed class GcsAppServices : IDisposable
 
             // Simulation: command prefix uses the team id.
             Replay.TeamId = settings.TeamId;
+
+            // The capture file name follows the station team, but an open capture must
+            // keep its original name so a live session is never split by a settings edit.
+            if (!RawRecorder.IsRecording)
+                RawRecorder.TeamId = settings.TeamId;
 
             Settings = settings;
         }
@@ -300,7 +315,15 @@ public sealed class GcsAppServices : IDisposable
     }
 
     /// <summary>Writes a command to the telemetry link. False when nothing is connected.</summary>
-    public bool SendToSerial(string data) => !_disposed && _links.Send(data);
+    public bool SendToSerial(string data)
+    {
+        if (_disposed || !_links.Send(data))
+            return false;
+
+        RawRecorder.Write(RawLineKind.Tx, data);
+        LineTransmitted?.Invoke(this, data);
+        return true;
+    }
 
     /// <summary>Appends a line to the CMD console (thread-safe: subscribers marshal).</summary>
     public void EmitConsoleLine(string line) => ConsoleLine?.Invoke(this, line);
@@ -483,12 +506,19 @@ public sealed class GcsAppServices : IDisposable
         if (_disposed)
             return;
 
+        RawRecorder.Write(RawLineKind.Rx, line);
         LineReceived?.Invoke(this, line);
         ProcessLine(line, TelemetryOrigin.Link);
     }
 
     private void OnLinkFaulted(object? sender, string message)
-        => SerialFaulted?.Invoke(this, message);
+    {
+        if (_disposed)
+            return;
+
+        RawRecorder.Write(RawLineKind.Fault, message);
+        SerialFaulted?.Invoke(this, message);
+    }
 
     private void ProcessLine(string line, TelemetryOrigin origin)
     {
@@ -528,6 +558,7 @@ public sealed class GcsAppServices : IDisposable
         // Parity with timerSimulation_Tick: the SIMP command goes out on the wire and the
         // console line lands in the serial monitor (legacy wrote it to SerialDataTextBox).
         _links.Send(e.Command);
+        RawRecorder.Write(RawLineKind.Replay, e.Command);
         SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
 
         // Deviation from the base GUI, on purpose: without hardware the base GUI just
@@ -723,6 +754,7 @@ public sealed class GcsAppServices : IDisposable
             Serial.Dispose();
             Replay.Dispose();
             CsvLogger.Dispose();
+            RawRecorder.Dispose();
             Camera.Dispose();
 
             try

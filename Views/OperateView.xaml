@@ -778,23 +778,163 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                        <ContentControl Style="{StaticResource Icon.Code}" Width="24" Height="24"
-                                         Foreground="{StaticResource Brush.Navy}" DockPanel.Dock="Left" />
-                        <TextBlock Text="Link Console" Style="{StaticResource Text.Heading}"
-                                   Foreground="{StaticResource Brush.Navy}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8" ClipToBounds="True">
+                        <StackPanel DockPanel.Dock="Left"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <ContentControl Style="{StaticResource Icon.Code}" Width="24" Height="24"
+                                            Foreground="{StaticResource Brush.Navy}" />
+                            <TextBlock Text="Link Console" Style="{StaticResource Text.Heading}"
+                                       Foreground="{StaticResource Brush.Navy}"
+                                       Margin="8,0,0,0"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <StackPanel DockPanel.Dock="Right"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <Button Content="{Binding Cmd.LinkPauseLabel}"
+                                    Command="{Binding Cmd.ToggleLinkPauseCommand}"
+                                    Style="{StaticResource Button.Toolbar}"
+                                    Padding="8,4"
+                                    AutomationProperties.Name="Pause link console"
+                                    ToolTip="Freeze the transcript; lines keep buffering" />
+                            <Button Content="{Binding Cmd.RawRecordLabel}"
+                                    Command="{Binding Cmd.ToggleRawRecordingCommand}"
+                                    Padding="8,4"
+                                    AutomationProperties.Name="Toggle raw capture"
+                                    ToolTip="{Binding Cmd.RawRecordHint}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource Button.Toolbar}">
+                                        <Setter Property="Padding" Value="8,4" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Cmd.IsRawRecording}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Content="Copy"
+                                    Command="{Binding Cmd.CopyLinkConsoleCommand}"
+                                    Style="{StaticResource Button.Toolbar}"
+                                    Padding="8,4"
+                                    AutomationProperties.Name="Copy link console"
+                                    ToolTip="Copy the visible transcript" />
+                            <Button Content="Clear"
+                                    Command="{Binding Cmd.ClearCommand}"
+                                    Style="{StaticResource Button.Toolbar}"
+                                    Padding="8,4"
+                                    Margin="0"
+                                    AutomationProperties.Name="Clear consoles"
+                                    ToolTip="Clear both consoles (raw capture keeps recording)" />
+                        </StackPanel>
                     </DockPanel>
 
-                    <TextBox Grid.Row="1"
-                             Style="{StaticResource TextBox.Mono}"
-                             IsReadOnly="True"
-                             IsReadOnlyCaretVisible="False"
-                             TextWrapping="Wrap"
-                             VerticalScrollBarVisibility="Auto"
+                    <ListBox x:Name="LinkConsoleList"
+                             Grid.Row="1"
+                             ItemsSource="{Binding Cmd.LinkEntries}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
                              AutomationProperties.Name="Link console"
-                             Text="{Binding Cmd.SerialConsoleText, Mode=OneWay}"
-                             FontSize="12" />
+                             FontSize="12">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Focusable" Value="False" />
+                                <Setter Property="Padding" Value="2,2" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter />
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding Time}"
+                                               FontFamily="{StaticResource Font.Mono}"
+                                               FontSize="10"
+                                               Foreground="{StaticResource Brush.Muted}"
+                                               VerticalAlignment="Top"
+                                               Margin="0,1,6,0" />
+
+                                    <Border Grid.Column="1"
+                                            CornerRadius="3"
+                                            Padding="4,0"
+                                            Margin="0,0,6,0"
+                                            VerticalAlignment="Top">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="RX">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.InfoBg}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="TX">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="RPL">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.WarningBg}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="ERR">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding Kind}"
+                                                   FontSize="9"
+                                                   FontWeight="Bold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="RX">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Info}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="TX">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="RPL">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="ERR">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding Text}"
+                                               FontFamily="{StaticResource Font.Mono}"
+                                               FontSize="11"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Top" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
                     <Grid Grid.Row="2" Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>

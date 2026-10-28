@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Profile;
+using Gcs.Logging;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -29,15 +31,19 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// </summary>
 public sealed partial class CmdViewModel : ObservableObject
 {
-    /// <summary>Legacy cleared the whole monitor every 50 packets (VerifyData L1231-1235).</summary>
-    private const int SerialClearThreshold = 50;
+    /// <summary>
+    /// Structured transcript limit. The legacy monitor wiped itself every 50 packets;
+    /// 2.0 keeps history instead, capped so a long live link cannot grow memory forever.
+    /// </summary>
+    private const int LinkEntryLimit = 1500;
 
-    private const string EndOfPacket = "------------#END OF PACKET DATA------------";
+    /// <summary>Buffered lines while the console is paused; oldest are dropped first.</summary>
+    private const int PausedEntryLimit = 500;
 
     private readonly GcsAppServices _services;
     private readonly FlightState _state;
     private readonly IAppDialogs _dialogs;
-    private int _serialLines;
+    private readonly List<LinkConsoleEntry> _pausedEntries = new();
 
     public CmdViewModel(GcsAppServices services, FlightState state, IAppDialogs dialogs)
     {
@@ -53,7 +59,11 @@ public sealed partial class CmdViewModel : ObservableObject
         _services.ConsoleLine += OnConsoleLine;
         _services.SerialConsoleLine += OnSerialConsoleLine;
         _services.LineReceived += OnLineReceived;
+        _services.LineTransmitted += OnLineTransmitted;
         _services.SerialFaulted += OnSerialFaulted;
+
+        IsRawRecording = _services.RawRecorder.IsRecording;
+        RawRecordingPath = _services.RawRecorder.CurrentPath;
     }
 
     /// <summary>Quick-send palette: every command the mission profile declares.</summary>
@@ -77,9 +87,40 @@ public sealed partial class CmdViewModel : ObservableObject
     [ObservableProperty]
     private string cmdConsoleText = string.Empty;
 
-    /// <summary>Serial monitor (raw downlink + SIMP commands).</summary>
+    /// <summary>Structured link transcript: timestamp, origin and the exact raw line.</summary>
+    public ObservableCollection<LinkConsoleEntry> LinkEntries { get; } = new();
+
+    /// <summary>Freeze the visible transcript while still capturing raw traffic.</summary>
     [ObservableProperty]
-    private string serialConsoleText = string.Empty;
+    [NotifyPropertyChangedFor(nameof(LinkPauseLabel))]
+    private bool isLinkConsolePaused;
+
+    /// <summary>Lines waiting behind a paused transcript.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LinkPauseLabel))]
+    private int pendingLinkCount;
+
+    /// <summary>True while the raw JSONL capture is open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RawRecordLabel))]
+    [NotifyPropertyChangedFor(nameof(RawRecordHint))]
+    private bool isRawRecording;
+
+    /// <summary>Open capture path, or the last one written after Stop.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RawRecordHint))]
+    private string? rawRecordingPath;
+
+    public string LinkPauseLabel
+        => IsLinkConsolePaused
+            ? (PendingLinkCount > 0 ? $"Resume ({PendingLinkCount})" : "Resume")
+            : "Pause";
+
+    public string RawRecordLabel => IsRawRecording ? "Stop rec" : "Record";
+
+    public string RawRecordHint => IsRawRecording
+        ? $"Recording raw lines to {RawRecordingPath}"
+        : "Write every TX/RX line to a JSONL capture";
 
     /// <summary>Live input line.</summary>
     [ObservableProperty]
@@ -108,8 +149,102 @@ public sealed partial class CmdViewModel : ObservableObject
     private void Clear()
     {
         CmdConsoleText = string.Empty;
-        SerialConsoleText = string.Empty;
-        _serialLines = 0;
+        LinkEntries.Clear();
+        _pausedEntries.Clear();
+        PendingLinkCount = 0;
+    }
+
+    /// <summary>
+    /// Freezes the visible transcript but keeps buffering (and recording) traffic, so the
+    /// operator can read a fault without losing what happened next.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleLinkPause()
+    {
+        if (IsLinkConsolePaused)
+        {
+            foreach (LinkConsoleEntry entry in _pausedEntries)
+                AddEntryCore(entry);
+
+            _pausedEntries.Clear();
+            PendingLinkCount = 0;
+            IsLinkConsolePaused = false;
+            AddEntryCore(new LinkConsoleEntry(DateTimeOffset.Now, "SYS", "Transcript resumed."));
+            return;
+        }
+
+        AddEntryCore(new LinkConsoleEntry(DateTimeOffset.Now, "SYS", "Transcript paused; lines are buffered."));
+        IsLinkConsolePaused = true;
+    }
+
+    /// <summary>Starts or stops the raw JSONL capture without interrupting the link.</summary>
+    [RelayCommand]
+    private void ToggleRawRecording()
+    {
+        RawSessionRecorder recorder = _services.RawRecorder;
+
+        if (recorder.IsRecording)
+        {
+            string? path = recorder.CurrentPath;
+            long lines = recorder.LinesWritten;
+            bool stopped = recorder.Stop();
+
+            IsRawRecording = false;
+            RawRecordingPath = path;
+            AddEntryCore(new LinkConsoleEntry(
+                DateTimeOffset.Now,
+                stopped ? "SYS" : "ERR",
+                stopped
+                    ? $"Raw capture saved: {path} ({lines} lines)"
+                    : recorder.LastError ?? "Could not stop raw capture."));
+            return;
+        }
+
+        recorder.TeamId = _services.Settings.TeamId;
+        if (!recorder.Start())
+        {
+            IsRawRecording = false;
+            AddEntryCore(new LinkConsoleEntry(
+                DateTimeOffset.Now,
+                "ERR",
+                recorder.LastError ?? "Could not start raw capture."));
+            return;
+        }
+
+        IsRawRecording = true;
+        RawRecordingPath = recorder.CurrentPath;
+        AddEntryCore(new LinkConsoleEntry(
+            DateTimeOffset.Now,
+            "SYS",
+            $"Raw capture started: {recorder.CurrentPath}"));
+    }
+
+    /// <summary>Copies the visible transcript in a time-ordered, plain-text form.</summary>
+    [RelayCommand]
+    private void CopyLinkConsole()
+    {
+        if (LinkEntries.Count == 0)
+            return;
+
+        string text = string.Join(
+            Environment.NewLine,
+            LinkEntries.Select(e => $"{e.Time} {e.Kind,-3} {e.Text}"));
+
+        try
+        {
+            Clipboard.SetText(text);
+            AddEntryCore(new LinkConsoleEntry(
+                DateTimeOffset.Now,
+                "SYS",
+                $"Copied {LinkEntries.Count} transcript lines."));
+        }
+        catch (Exception ex)
+        {
+            AddEntryCore(new LinkConsoleEntry(
+                DateTimeOffset.Now,
+                "ERR",
+                $"Clipboard unavailable: {ex.Message}"));
+        }
     }
 
     /// <summary>
@@ -389,24 +524,45 @@ public sealed partial class CmdViewModel : ObservableObject
         => OnUi(() => CmdConsoleText = Append(CmdConsoleText, line));
 
     private void OnSerialConsoleLine(object? sender, string line)
-        => OnUi(() => SerialConsoleText = Append(SerialConsoleText, line));
+        => OnUi(() => AddEntry(new LinkConsoleEntry(DateTimeOffset.Now, "RPL", line.TrimEnd('\r', '\n'))));
 
     private void OnLineReceived(object? sender, string line)
-        => OnUi(() =>
-        {
-            SerialConsoleText = Append(SerialConsoleText, line.TrimEnd('\r', '\n') + Environment.NewLine + EndOfPacket);
+        => OnUi(() => AddEntry(new LinkConsoleEntry(
+            DateTimeOffset.Now,
+            "RX",
+            line.TrimEnd('\r', '\n'))));
 
-            // Parity quirk: the legacy monitor wiped itself every 50 packets.
-            _serialLines++;
-            if (_serialLines >= SerialClearThreshold)
-            {
-                SerialConsoleText = string.Empty;
-                _serialLines = 0;
-            }
-        });
+    private void OnLineTransmitted(object? sender, string line)
+        => OnUi(() => AddEntry(new LinkConsoleEntry(DateTimeOffset.Now, "TX", line)));
 
     private void OnSerialFaulted(object? sender, string message)
-        => OnUi(() => SerialConsoleText = Append(SerialConsoleText, $"[link] {message}"));
+        => OnUi(() => AddEntry(new LinkConsoleEntry(DateTimeOffset.Now, "ERR", message)));
+
+    /// <summary>
+    /// Adds one transcript line, or buffers it while paused. Called on the UI thread.
+    /// </summary>
+    private void AddEntry(LinkConsoleEntry entry)
+    {
+        if (IsLinkConsolePaused)
+        {
+            if (_pausedEntries.Count >= PausedEntryLimit)
+                _pausedEntries.RemoveAt(0);
+
+            _pausedEntries.Add(entry);
+            PendingLinkCount = _pausedEntries.Count;
+            return;
+        }
+
+        AddEntryCore(entry);
+    }
+
+    private void AddEntryCore(LinkConsoleEntry entry)
+    {
+        LinkEntries.Add(entry);
+
+        while (LinkEntries.Count > LinkEntryLimit)
+            LinkEntries.RemoveAt(0);
+    }
 
     private static void OnUi(Action action)
         => System.Windows.Application.Current?.Dispatcher.BeginInvoke(action);
@@ -437,3 +593,12 @@ public sealed partial class CmdViewModel : ObservableObject
 /// button, the raw template as the tooltip syntax hint.
 /// </summary>
 public sealed record CommandChip(CommandDefinition Command, string Label, string Hint);
+
+/// <summary>One line in the structured link transcript.</summary>
+public sealed record LinkConsoleEntry(DateTimeOffset At, string Kind, string Text)
+{
+    /// <summary>Local wall-clock time with milliseconds, for correlating with a capture file.</summary>
+    public string Time => At.ToLocalTime().ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
+
+    public override string ToString() => $"{Time} {Kind} {Text}";
+}
