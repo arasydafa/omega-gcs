@@ -396,12 +396,18 @@ public sealed class GcsAppServices : IDisposable
             return false;
         }
 
+        // Pressing Send after a natural finish starts a new run instead of demanding a
+        // separate reset; the station has no other affordance for that.
+        if (Replay.IsFinished)
+            Replay.Reset();
+
+        // Only announce a fresh replay that actually started; resuming a paused or
+        // stopped run must not print the pressure banner again.
+        bool announce = !Replay.IsRunning && Replay.CurrentIndex == 0;
         var started = Replay.Start();
         SimulationError = started ? null : Replay.LastError;
 
-        // Only announce a replay that actually started; a failed start must not leave a
-        // "Pressure Simulated" banner in the console.
-        if (started)
+        if (started && announce)
             EmitConsoleLine(ReplayEngine.SimulationBanner + "\r");
 
         ReplayStateChanged?.Invoke(this, EventArgs.Empty);
@@ -417,6 +423,56 @@ public sealed class GcsAppServices : IDisposable
         Replay.Stop();
         Replay.Reset();
         SimulationError = Replay.LastError;
+        ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Suspends a running replay without losing its position or station state.</summary>
+    public void PauseSimulation()
+    {
+        if (_disposed)
+            return;
+
+        if (Replay.Pause())
+            ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Resumes a paused replay from its current row.</summary>
+    public void ResumeSimulation()
+    {
+        if (_disposed)
+            return;
+
+        if (Replay.Resume())
+            ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Moves the replay play head; the next tick continues from there.</summary>
+    public void SeekSimulation(int index)
+    {
+        if (_disposed)
+            return;
+
+        if (Replay.Seek(index))
+            ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Playback speed multiplier mapped onto the engine's tick interval.</summary>
+    public void SetReplaySpeed(double speed)
+    {
+        if (_disposed || speed <= 0)
+            return;
+
+        Replay.Interval = (int)Math.Round(ReplayEngine.DefaultIntervalMilliseconds / speed);
+        ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Loop at the end instead of stopping and resetting the station.</summary>
+    public void SetReplayLoop(bool loop)
+    {
+        if (_disposed)
+            return;
+
+        Replay.Loop = loop;
         ReplayStateChanged?.Invoke(this, EventArgs.Empty);
     }
 

@@ -23,6 +23,9 @@ public sealed partial class SimulationViewModel : ObservableObject
     /// <summary>Tracks the running→stopped edge so an import does not reset the chips.</summary>
     private bool _wasRunning;
 
+    /// <summary>Suppresses the seek side effect while the engine updates the slider.</summary>
+    private bool _syncingPosition;
+
     public SimulationViewModel(GcsAppServices services, FlightState state, IAppDialogs dialogs)
     {
         _services = services;
@@ -32,6 +35,11 @@ public sealed partial class SimulationViewModel : ObservableObject
         IntervalText = $"{ReplayEngine.DefaultIntervalMilliseconds} ms";
         RowsLoaded = _services.SimulationSource.Rows.Count;
         _wasRunning = _services.Replay.IsRunning;
+        Count = _services.Replay.Count;
+        Position = _services.Replay.CurrentIndex;
+        IsPaused = _services.Replay.IsPaused;
+        Speed = ReplayEngine.DefaultIntervalMilliseconds / (double)_services.Replay.Interval;
+        Loop = _services.Replay.Loop;
 
         _services.ReplayStateChanged += OnReplayStateChanged;
     }
@@ -53,7 +61,66 @@ public sealed partial class SimulationViewModel : ObservableObject
     [ObservableProperty]
     private string intervalText = string.Empty;
 
+    /// <summary>True while a replay is loaded and active but its timer is suspended.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PauseText))]
+    private bool isPaused;
+
+    /// <summary>Play head in rows; the slider writes this to seek.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProgressText))]
+    private int position;
+
+    /// <summary>Number of rows loaded into the engine.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaxPosition))]
+    [NotifyPropertyChangedFor(nameof(ProgressText))]
+    private int count;
+
+    /// <summary>Slider maximum; the last value means \"end of replay\".</summary>
+    public int MaxPosition => Math.Max(Count, 1);
+
+    /// <summary>"12 / 100 rows" for the transport bar.</summary>
+    public string ProgressText => $"{Math.Min(Position, Count)} / {Count} rows";
+
+    /// <summary>Button label: pause a running replay, resume a paused one.</summary>
+    public string PauseText => IsPaused ? "Resume" : "Pause";
+
+    /// <summary>Playback speed multiplier; maps onto the engine tick interval.</summary>
+    [ObservableProperty]
+    private double speed = 1.0;
+
+    /// <summary>Offered in the transport combo.</summary>
+    public IReadOnlyList<double> SpeedOptions { get; } = new[] { 0.5, 1.0, 2.0, 4.0 };
+
+    /// <summary>Wrap at the end instead of stopping the replay.</summary>
+    [ObservableProperty]
+    private bool loop;
+
     partial void OnCsvPathChanged(string value) => Error = null;
+
+    partial void OnSpeedChanged(double value)
+    {
+        if (value > 0)
+            _services.SetReplaySpeed(value);
+    }
+
+    partial void OnLoopChanged(bool value) => _services.SetReplayLoop(value);
+
+    partial void OnPositionChanged(int value)
+    {
+        if (!_syncingPosition)
+            _services.SeekSimulation(value);
+    }
+
+    [RelayCommand]
+    private void TogglePause()
+    {
+        if (_services.Replay.IsPaused)
+            _services.ResumeSimulation();
+        else
+            _services.PauseSimulation();
+    }
 
     [RelayCommand]
     private void Import()
@@ -100,6 +167,9 @@ public sealed partial class SimulationViewModel : ObservableObject
     private void OnReplayStateChanged(object? sender, EventArgs e)
     {
         var running = _services.Replay.IsRunning;
+        var paused = _services.Replay.IsPaused;
+        var position = _services.Replay.CurrentIndex;
+        var count = _services.Replay.Count;
         var rows = _services.Replay.Count;
         var error = _services.SimulationError;
 
@@ -111,7 +181,14 @@ public sealed partial class SimulationViewModel : ObservableObject
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
             IsRunning = running;
+            IsPaused = paused;
             RowsLoaded = rows;
+            Count = count;
+
+            _syncingPosition = true;
+            Position = position;
+            _syncingPosition = false;
+
             Error = error;
 
             // If a new replay started before this callback ran, leave its state alone.

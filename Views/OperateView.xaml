@@ -33,7 +33,98 @@
         <Grid Grid.Row="0"
               Grid.Column="0"
               Margin="0,0,8,8">
-            <views:MapView DataContext="{Binding Map}" />
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Replay transport: visible only while a replay owns the station, so a
+                 paused or running recording can be scrubbed without leaving the map. -->
+            <Border Grid.Row="0"
+                    Padding="12,6"
+                    Margin="0,0,0,8"
+                    AutomationProperties.Name="Replay transport">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Border.Card}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Simulation.IsRunning}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Left"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="0,0,12,0">
+                        <ContentControl Style="{StaticResource Icon.Clock}"
+                                        Width="16" Height="16"
+                                        Foreground="{StaticResource Brush.Info}" />
+                        <TextBlock Text="REPLAY"
+                                   Style="{StaticResource Text.Label}"
+                                   Foreground="{StaticResource Brush.Info}"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="12,0,0,0">
+                        <TextBlock Text="{Binding Simulation.ProgressText}"
+                                   Style="{StaticResource Text.Muted}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+
+                        <ComboBox ItemsSource="{Binding Simulation.SpeedOptions}"
+                                  SelectedItem="{Binding Simulation.Speed}"
+                                  Width="72"
+                                  MinHeight="30"
+                                  Padding="6,2"
+                                  AutomationProperties.Name="Replay speed"
+                                  ToolTip="Playback speed"
+                                  Margin="0,0,8,0">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StringFormat={}{0:0.#}×}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <CheckBox Content="Loop"
+                                  IsChecked="{Binding Simulation.Loop}"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.Name="Loop replay"
+                                  ToolTip="Wrap to the first row after the last"
+                                  Margin="0,0,8,0" />
+
+                        <Button Style="{StaticResource Button.CtaSecondary}"
+                                Command="{Binding Simulation.TogglePauseCommand}"
+                                Content="{Binding Simulation.PauseText}"
+                                AutomationProperties.Name="{Binding Simulation.PauseText, StringFormat='{}{0} replay'}"
+                                Margin="0,0,6,0" />
+                        <Button Style="{StaticResource Button.CtaSecondary}"
+                                Command="{Binding Simulation.StopCommand}"
+                                Content="Stop"
+                                AutomationProperties.Name="Stop replay" />
+                    </StackPanel>
+
+                    <Slider Minimum="0"
+                            Maximum="{Binding Simulation.MaxPosition}"
+                            Value="{Binding Simulation.Position, Mode=TwoWay}"
+                            SmallChange="1"
+                            LargeChange="10"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Replay position"
+                            ToolTip="Scrub the replay" />
+                </DockPanel>
+            </Border>
+
+            <views:MapView Grid.Row="1" DataContext="{Binding Map}" />
         </Grid>
 
         <!-- ================= telemetry column (spans both rows) ================= -->

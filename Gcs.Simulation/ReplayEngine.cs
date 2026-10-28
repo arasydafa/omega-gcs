@@ -34,6 +34,8 @@ public sealed class ReplayEngine : IDisposable
     private int _currentIndex;
     private int _interval = DefaultIntervalMilliseconds;
     private bool _isRunning;
+    private bool _isPaused;
+    private bool _loop;
     private bool _finished;
     private bool _disposed;
 
@@ -58,6 +60,28 @@ public sealed class ReplayEngine : IDisposable
     /// <summary>Team id embedded in the command strings; the legacy GUI always used 2722.</summary>
     /// <summary>Station team stamped into simulated frames; null renders them without a team segment.</summary>
     public int? TeamId { get; set; } = DefaultTeamId;
+
+    /// <summary>
+    /// When true, reaching the last row wraps to row 0 and keeps the timer running
+    /// instead of stopping and raising <see cref="Finished"/>.
+    /// </summary>
+    public bool Loop
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _loop;
+            }
+        }
+        set
+        {
+            lock (_gate)
+            {
+                _loop = value;
+            }
+        }
+    }
 
     /// <summary>Rows to replay, in load order.</summary>
     public IReadOnlyList<CsvRow> Rows
@@ -107,6 +131,21 @@ public sealed class ReplayEngine : IDisposable
         }
     }
 
+    /// <summary>
+    /// True while the replay is loaded and active but its timer is suspended. A paused
+    /// replay is still "running" for the station: the chips and REPLAY marker stay put.
+    /// </summary>
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _isPaused;
+            }
+        }
+    }
+
     /// <summary>True once the last row has been emitted for the current run (cleared by <see cref="Reset"/>/<see cref="Load(IReadOnlyList{CsvRow}?)"/>).</summary>
     public bool IsFinished
     {
@@ -140,6 +179,7 @@ public sealed class ReplayEngine : IDisposable
             StopLocked();
             _rows.Clear();
             _currentIndex = 0;
+            _isPaused = false;
             _finished = false;
             LastError = null;
 
@@ -182,11 +222,79 @@ public sealed class ReplayEngine : IDisposable
                 return FailLocked("Replay already finished; call Reset() to start again.");
 
             if (_isRunning)
+            {
+                // Start doubles as resume: a paused replay keeps its position.
+                _isPaused = false;
+                ScheduleLocked();
                 return true;
+            }
 
             LastError = null;
             _isRunning = true;
+            _isPaused = false;
             ScheduleLocked();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Suspends the timer without losing the current position. <see cref="IsRunning"/>
+    /// stays true so the station keeps its replay state; <see cref="Resume"/> or
+    /// <see cref="Start"/> continues from the same row.
+    /// </summary>
+    public bool Pause()
+    {
+        lock (_gate)
+        {
+            if (!_isRunning || _isPaused)
+                return false;
+
+            StopTimerLocked();
+            _isPaused = true;
+            return true;
+        }
+    }
+
+    /// <summary>Resumes a paused replay; false when it is not paused or has finished.</summary>
+    public bool Resume()
+    {
+        lock (_gate)
+        {
+            if (!_isRunning || !_isPaused)
+                return false;
+
+            if (_finished || _currentIndex >= _rows.Count)
+                return FailLocked("Replay already finished; call Reset() to start again.");
+
+            _isPaused = false;
+            ScheduleLocked();
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Moves the play head to <paramref name="index"/> (clamped to the loaded rows) and
+    /// clears a finished run. The timer, when running, picks up the new position on its
+    /// next tick. False only when there is nothing loaded.
+    /// </summary>
+    public bool Seek(int index)
+    {
+        lock (_gate)
+        {
+            if (_rows.Count == 0)
+                return false;
+
+            _currentIndex = Math.Clamp(index, 0, _rows.Count);
+            _finished = _currentIndex >= _rows.Count;
+            if (_finished)
+            {
+                // Dragging the scrubber to the end is an explicit stop, not a jump to
+                // the last row that would play one more frame.
+                StopLocked();
+                _isPaused = false;
+            }
+
+            LastError = null;
             return true;
         }
     }
@@ -197,6 +305,7 @@ public sealed class ReplayEngine : IDisposable
         lock (_gate)
         {
             StopLocked();
+            _isPaused = false;
         }
     }
 
@@ -206,6 +315,7 @@ public sealed class ReplayEngine : IDisposable
         lock (_gate)
         {
             StopLocked();
+            _isPaused = false;
             _currentIndex = 0;
             _finished = false;
             LastError = null;
@@ -266,10 +376,19 @@ public sealed class ReplayEngine : IDisposable
 
                 if (_rows.Count == 0 || _currentIndex >= _rows.Count)
                 {
-                    // Nothing left: stop instead of spinning like the legacy tick did.
-                    StopLocked();
-                    raiseFinished = _rows.Count > 0 && MarkFinishedLocked();
-                    return false;
+                    if (_rows.Count > 0 && _loop)
+                    {
+                        // Loop mode wraps instead of finishing; the timer keeps going.
+                        _currentIndex = 0;
+                        _finished = false;
+                    }
+                    else
+                    {
+                        // Nothing left: stop instead of spinning like the legacy tick did.
+                        StopLocked();
+                        raiseFinished = _rows.Count > 0 && MarkFinishedLocked();
+                        return false;
+                    }
                 }
 
                 CsvRow row = _rows[_currentIndex];
@@ -286,8 +405,16 @@ public sealed class ReplayEngine : IDisposable
 
                 if (_currentIndex >= _rows.Count)
                 {
-                    StopLocked();
-                    raiseFinished = MarkFinishedLocked();
+                    if (_loop)
+                    {
+                        _currentIndex = 0;
+                        _finished = false;
+                    }
+                    else
+                    {
+                        StopLocked();
+                        raiseFinished = MarkFinishedLocked();
+                    }
                 }
             }
 
@@ -340,6 +467,11 @@ public sealed class ReplayEngine : IDisposable
     private void StopLocked()
     {
         _isRunning = false;
+        StopTimerLocked();
+    }
+
+    private void StopTimerLocked()
+    {
         _timer?.Change(Timeout.Infinite, Timeout.Infinite);
     }
 

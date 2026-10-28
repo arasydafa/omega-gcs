@@ -154,6 +154,118 @@ public class SimulationReplayTests : SimulationTestBase
     }
 
     [Fact]
+    public void Pause_Keeps_The_Replay_Active_And_Resume_Continues_From_The_Same_Row()
+    {
+        ReplayEngine engine = CreateEngine(TestData.InoLine8, TestData.InoLine10, Frame3);
+        engine.Interval = 60_000;
+
+        Assert.True(engine.Start(), engine.LastError);
+        Assert.True(engine.StepOnce());
+        Assert.Equal(1, engine.CurrentIndex);
+
+        Assert.True(engine.Pause());
+        Assert.True(engine.IsRunning);
+        Assert.True(engine.IsPaused);
+        Assert.Equal(1, engine.CurrentIndex);
+
+        Assert.True(engine.Resume());
+        Assert.True(engine.IsRunning);
+        Assert.False(engine.IsPaused);
+        Assert.Equal(1, engine.CurrentIndex);
+
+        Assert.True(engine.StepOnce());
+        Assert.Equal(2, engine.CurrentIndex);
+
+        engine.Stop();
+        Assert.False(engine.IsRunning);
+        Assert.False(engine.IsPaused);
+    }
+
+    [Fact]
+    public void Seek_Moves_The_Play_Head_And_Clears_A_Finished_Run()
+    {
+        ReplayEngine engine = CreateEngine(TestData.InoLine8, TestData.InoLine10, Frame3);
+        var seen = new List<int>();
+        engine.FrameEmitted += (_, args) => seen.Add(args.Index);
+
+        Assert.True(engine.Seek(2));
+        Assert.Equal(2, engine.CurrentIndex);
+        Assert.False(engine.IsFinished);
+
+        Assert.True(engine.StepOnce());
+        Assert.Equal(new[] { 2 }, seen);
+        Assert.True(engine.IsFinished);
+
+        Assert.True(engine.Seek(0));
+        Assert.Equal(0, engine.CurrentIndex);
+        Assert.False(engine.IsFinished);
+
+        Assert.True(engine.StepOnce());
+        Assert.Equal(new[] { 2, 0 }, seen);
+    }
+
+    [Fact]
+    public void Seek_Clamps_To_The_Loaded_Rows()
+    {
+        ReplayEngine engine = CreateEngine(TestData.InoLine8, TestData.InoLine10);
+
+        Assert.True(engine.Seek(-5));
+        Assert.Equal(0, engine.CurrentIndex);
+
+        Assert.True(engine.Seek(99));
+        Assert.Equal(2, engine.CurrentIndex);
+        Assert.True(engine.IsFinished);
+        Assert.False(engine.IsRunning);
+
+        Assert.False(new ReplayEngine().Seek(0));
+    }
+
+    [Fact]
+    public void Loop_Wraps_At_The_End_Without_Finishing()
+    {
+        ReplayEngine engine = CreateEngine(TestData.InoLine8, TestData.InoLine10);
+        engine.Loop = true;
+        engine.Interval = 60_000;
+
+        int finished = 0;
+        var seen = new List<int>();
+        engine.Finished += (_, _) => finished++;
+        engine.FrameEmitted += (_, args) => seen.Add(args.Index);
+
+        Assert.True(engine.Start(), engine.LastError);
+        Assert.True(engine.StepOnce());
+        Assert.True(engine.StepOnce());
+        Assert.True(engine.IsRunning);
+        Assert.False(engine.IsFinished);
+        Assert.Equal(0, engine.CurrentIndex);
+
+        Assert.True(engine.StepOnce());
+        Assert.Equal(new[] { 0, 1, 0 }, seen);
+        Assert.Equal(0, finished);
+
+        engine.Stop();
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public void Start_Resumes_A_Paused_Replay_Without_Rewinding()
+    {
+        ReplayEngine engine = CreateEngine(TestData.InoLine8, TestData.InoLine10);
+        engine.Interval = 60_000;
+
+        Assert.True(engine.Start(), engine.LastError);
+        Assert.True(engine.StepOnce());
+        Assert.True(engine.Pause());
+
+        Assert.True(engine.Start(), engine.LastError);
+        Assert.False(engine.IsPaused);
+        Assert.True(engine.IsRunning);
+        Assert.Equal(1, engine.CurrentIndex);
+
+        engine.Stop();
+    }
+
+    [Fact]
     public void Start_Without_Rows_Fails_Instead_Of_Throwing()
     {
         var engine = new ReplayEngine();
