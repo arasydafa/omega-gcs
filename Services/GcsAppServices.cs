@@ -559,8 +559,8 @@ public sealed class GcsAppServices : IDisposable
         // A session recorded under another team must still parse when the station's
         // team id has changed since then. Use the recorded team only for this line; the
         // live parser is never reconfigured.
-        TelemetryParser parser = teamId is int team && team != Settings.TeamId
-            ? new TelemetryParser(Profile.ToParserOptions(team), Profile.ToTelemetrySchema())
+        TelemetryParser parser = teamId != Settings.TeamId
+            ? new TelemetryParser(Profile.ToParserOptions(teamId), Profile.ToTelemetrySchema())
             : _parser;
 
         ParseResult result = parser.Parse(line);
