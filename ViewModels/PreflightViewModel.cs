@@ -237,7 +237,7 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
         (bool disk, string diskText) = CheckDisk();
         DiskCheck.Set(disk ? "ok" : "bad", diskText);
 
-        bool replaying = _services.Replay.IsRunning;
+        bool replaying = _services.Replay.IsRunning || _sessions.Playback.IsPlaying;
         bool required = link && data && gps && disk;
         IsFlightActive = recording;
         CanAct = !IsBusy && (recording || (required && !replaying));

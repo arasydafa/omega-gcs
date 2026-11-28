@@ -340,50 +340,266 @@
                         </StackPanel>
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,18,0,12">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,12,0">
-                                    <TextBlock Text="FRAMES" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.FramesText}" Style="{StaticResource StatValue}" />
-                                    <TextBlock Text="DISTANCE" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.DistanceText}" Style="{StaticResource StatValue}" />
-                                    <TextBlock Text="ALTITUDE" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.AltitudeText}" Style="{StaticResource StatValue}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="FRAMES" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.FramesText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="DISTANCE" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.DistanceText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="ALTITUDE" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.AltitudeText}" Style="{StaticResource StatValue}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="0" Grid.Column="1" Margin="12,0,0,0">
-                                    <TextBlock Text="REJECTED" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.RejectsText}" Style="{StaticResource StatValue}" />
-                                    <TextBlock Text="TRACK POINTS" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.TrackPointsText}" Style="{StaticResource StatValue}" />
-                                    <TextBlock Text="SATELLITES" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.SatellitesText}" Style="{StaticResource StatValue}" />
-                                </StackPanel>
+                                    <StackPanel Grid.Row="0" Grid.Column="1" Margin="12,0,0,0">
+                                        <TextBlock Text="REJECTED" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.RejectsText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="TRACK POINTS" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.TrackPointsText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="SATELLITES" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.SatellitesText}" Style="{StaticResource StatValue}" />
+                                    </StackPanel>
 
-                                <StackPanel Grid.Row="1" Grid.ColumnSpan="2">
-                                    <TextBlock Text="LAST POSITION" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.LastPositionText}" Style="{StaticResource StatValue}" />
-                                    <TextBlock Text="LAST MODE / STATE" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Style="{StaticResource StatValue}">
-                                        <Run Text="{Binding SelectedSession.LastModeText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding SelectedSession.LastStateText, Mode=OneWay}" />
-                                    </TextBlock>
-                                    <TextBlock Text="TEAM / PROFILE" Style="{StaticResource StatLabel}" />
-                                    <TextBlock Text="{Binding SelectedSession.TeamText}" Style="{StaticResource StatValue}" Margin="0,0,0,2" />
-                                    <TextBlock Text="{Binding SelectedSession.ProfileText}" Style="{StaticResource Text.Muted}" Margin="0,0,0,12" />
-                                </StackPanel>
-                            </Grid>
+                                    <StackPanel Grid.Row="1" Grid.ColumnSpan="2">
+                                        <TextBlock Text="LAST POSITION" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.LastPositionText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="LAST MODE / STATE" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Style="{StaticResource StatValue}">
+                                            <Run Text="{Binding SelectedSession.LastModeText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding SelectedSession.LastStateText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Text="TEAM / PROFILE" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.TeamText}" Style="{StaticResource StatValue}" Margin="0,0,0,2" />
+                                        <TextBlock Text="{Binding SelectedSession.ProfileText}" Style="{StaticResource Text.Muted}" Margin="0,0,0,6" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Altitude profile + event markers for the whole flight. -->
+                                <Border Style="{StaticResource Border.Card}" Padding="12" Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="ALTITUDE PROFILE"
+                                                       Style="{StaticResource Text.Label}"
+                                                       Foreground="{StaticResource Brush.Navy}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Review.ChartSummary}"
+                                                       Style="{StaticResource Text.Muted}" FontSize="11" />
+                                        </DockPanel>
+
+                                        <Grid Height="160" Margin="0,8,0,0">
+                                            <Viewbox Stretch="Fill">
+                                                <Canvas Width="600" Height="140" Background="Transparent">
+                                                    <Polyline Points="{Binding Review.AltitudePoints}"
+                                                              Stroke="{StaticResource Brush.Navy}"
+                                                              StrokeThickness="2"
+                                                              SnapsToDevicePixels="True" />
+                                                    <ItemsControl ItemsSource="{Binding Review.Markers}"
+                                                                  Width="600" Height="140">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <Canvas />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemContainerStyle>
+                                                            <Style TargetType="ContentPresenter">
+                                                                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                                                <Setter Property="Canvas.Top" Value="0" />
+                                                            </Style>
+                                                        </ItemsControl.ItemContainerStyle>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Rectangle Width="1" Height="140" Opacity="0.55"
+                                                                           ToolTip="{Binding ToolTip}">
+                                                                    <Rectangle.Style>
+                                                                        <Style TargetType="Rectangle">
+                                                                            <Setter Property="Fill" Value="{StaticResource Brush.Info}" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Severity}" Value="warn">
+                                                                                    <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Severity}" Value="danger">
+                                                                                    <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Rectangle.Style>
+                                                                </Rectangle>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Canvas>
+                                            </Viewbox>
+
+                                            <TextBlock Text="No track points recorded for this session."
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Review.HasChart}" Value="False">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+
+                                        <DockPanel Margin="0,4,0,0">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Review.MinAltitudeText}"
+                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Foreground="{StaticResource Brush.Muted}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Review.MaxAltitudeText}"
+                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Foreground="{StaticResource Brush.Muted}" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Session events: commands, mode changes, link faults and alarms. -->
+                                <Border Style="{StaticResource Border.Card}" Padding="12" Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="SESSION EVENTS"
+                                                       Style="{StaticResource Text.Label}"
+                                                       Foreground="{StaticResource Brush.Navy}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Review.EventsSummary}"
+                                                       Style="{StaticResource Text.Muted}" FontSize="11" />
+                                        </DockPanel>
+
+                                        <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+                                            <ItemsControl ItemsSource="{Binding Review.Events}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid Margin="0,0,0,5">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Ellipse Grid.Column="0" Width="7" Height="7"
+                                                                     VerticalAlignment="Top" Margin="0,4,0,0">
+                                                                <Ellipse.Style>
+                                                                    <Style TargetType="Ellipse">
+                                                                        <Setter Property="Fill" Value="{StaticResource Brush.Info}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Severity}" Value="warn">
+                                                                                <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Severity}" Value="danger">
+                                                                                <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Ellipse.Style>
+                                                            </Ellipse>
+                                                            <TextBlock Grid.Column="1" Text="{Binding TimeText}"
+                                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                                       Foreground="{StaticResource Brush.Muted}"
+                                                                       Margin="7,0,8,0" />
+                                                            <TextBlock Grid.Column="2" Text="{Binding Message}"
+                                                                       Style="{StaticResource Text.Muted}"
+                                                                       FontSize="12" TextWrapping="Wrap" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+
+                                        <TextBlock Text="No events were recorded inside this session."
+                                                   Margin="0,4,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Review.HasEvents}" Value="False">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Map playback of the recorded frame stream. -->
+                                <Border Style="{StaticResource Border.Card}" Padding="12" Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Text="REVIEW ON MAP"
+                                                       Style="{StaticResource Text.Label}"
+                                                       Foreground="{StaticResource Brush.Navy}"
+                                                       VerticalAlignment="Center" />
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <ComboBox ItemsSource="{Binding Playback.SpeedOptions}"
+                                                          SelectedItem="{Binding Playback.Speed}"
+                                                          Width="74" MinHeight="30" Padding="6,2"
+                                                          Margin="0,0,6,0"
+                                                          AutomationProperties.Name="Session replay speed"
+                                                          ToolTip="Playback speed">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding StringFormat={}{0:0.#}×}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <CheckBox Content="Loop" IsChecked="{Binding Playback.Loop}"
+                                                          VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <Button Content="{Binding Playback.PlayLabel}"
+                                                        Command="{Binding Playback.TogglePlayCommand}"
+                                                        Style="{StaticResource Button.CtaSecondary}"
+                                                        IsEnabled="{Binding Playback.CanPlay}"
+                                                        Margin="0,0,6,0" />
+                                                <Button Content="Stop"
+                                                        Command="{Binding Playback.StopCommand}"
+                                                        Style="{StaticResource Button.Toolbar}"
+                                                        Margin="0" />
+                                            </StackPanel>
+                                        </DockPanel>
+
+                                        <Slider Minimum="0"
+                                                Maximum="{Binding Playback.MaxPosition}"
+                                                Value="{Binding Playback.Position, Mode=TwoWay}"
+                                                SmallChange="1"
+                                                LargeChange="10"
+                                                Margin="0,8,0,0"
+                                                AutomationProperties.Name="Session replay position"
+                                                ToolTip="Scrub the recorded session" />
+
+                                        <DockPanel Margin="0,4,0,0">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Playback.Status}"
+                                                       Style="{StaticResource Text.Muted}" FontSize="11"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Playback.ProgressText}"
+                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Foreground="{StaticResource Brush.Muted}" />
+                                        </DockPanel>
+
+                                        <TextBlock Text="{Binding Playback.Error}"
+                                                   Foreground="{StaticResource Brush.Danger}"
+                                                   FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Playback.Error}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
                         </ScrollViewer>
 
                         <StackPanel Grid.Row="2">

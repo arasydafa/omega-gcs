@@ -1,7 +1,7 @@
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Omega_Ground_Control_Station.Services;
-
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
@@ -49,9 +49,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CsvContainer = new CsvContainerViewModel(services);
         CsvPayload = new CsvPayloadViewModel(services);
         CsvData = new CsvDataViewModel(services);
-        Sessions = new SessionsViewModel(services, dialogs);
+        Sessions = new SessionsViewModel(services, dialogs, State, Map, Graph);
         Events = new EventsViewModel(services);
         Preflight = new PreflightViewModel(services, Telemetry, Sessions, Logs, dialogs);
+
+        Simulation.PropertyChanged += OnReplayStateChanged;
+        Sessions.Playback.PropertyChanged += OnReplayStateChanged;
     }
 
     public GcsAppServices Services { get; }
@@ -111,6 +114,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Operate readiness strip and the one-action flight lifecycle.</summary>
     public PreflightViewModel Preflight { get; }
+
+    /// <summary>True while any historical data (CSV or session) owns the station.</summary>
+    public bool IsHistoricalReplay => Simulation.IsRunning || Sessions.Playback.IsPlaying;
+
+    private void OnReplayStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SimulationViewModel.IsRunning) or nameof(SessionPlaybackViewModel.IsPlaying))
+            OnPropertyChanged(nameof(IsHistoricalReplay));
+    }
 
     /// <summary>Window title shown in the caption bar.</summary>
     public string Title => "Omega Ground Control Station";
@@ -212,6 +224,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void Dispose()
     {
+        Simulation.PropertyChanged -= OnReplayStateChanged;
+        Sessions.Playback.PropertyChanged -= OnReplayStateChanged;
+
         Telemetry.Dispose();
         Alarms.Dispose();
         Map.Dispose();

@@ -546,6 +546,25 @@ public sealed class GcsAppServices : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Pushes one historical session line through the parse pipeline as replay data.
+    /// It never touches the live link, CSV logs, MQTT, session recording or health; it is
+    /// only there to drive the map, readouts and charts during post-flight review.
+    /// </summary>
+    public bool ApplyReplayLine(string line)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(line))
+            return false;
+
+        ParseResult result = _parser.Parse(line);
+        if (!result.Success || result.Packet is null)
+            return false;
+
+        TelemetryPacket packet = result.Packet with { Origin = TelemetryOrigin.Replay };
+        FrameAccepted?.Invoke(this, packet);
+        return true;
+    }
+
     /// <summary>Appends a line to the CMD console (thread-safe: subscribers marshal).</summary>
     public void EmitConsoleLine(string line) => ConsoleLine?.Invoke(this, line);
 

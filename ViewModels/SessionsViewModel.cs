@@ -25,10 +25,18 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _clock;
     private bool _disposed;
 
-    public SessionsViewModel(GcsAppServices services, IAppDialogs dialogs)
+    public SessionsViewModel(
+        GcsAppServices services,
+        IAppDialogs dialogs,
+        FlightState state,
+        MapViewModel map,
+        GraphViewModel graph)
     {
         _services = services;
         _dialogs = dialogs;
+
+        Playback = new SessionPlaybackViewModel(services, state, map, graph);
+        Review = new SessionReviewViewModel();
 
         Sessions.CollectionChanged += (_, _) =>
         {
@@ -42,6 +50,12 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
         RefreshSessions();
     }
+
+    /// <summary>Map playback for the selected session's recorded frames.</summary>
+    public SessionPlaybackViewModel Playback { get; }
+
+    /// <summary>Static altitude profile and event markers for the selected session.</summary>
+    public SessionReviewViewModel Review { get; }
 
     public ObservableCollection<FlightSessionEntry> Sessions { get; } = new();
 
@@ -70,6 +84,12 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
     private FlightSessionEntry? selectedSession;
+
+    partial void OnSelectedSessionChanged(FlightSessionEntry? value)
+    {
+        Playback.Load(value);
+        Review.Load(value);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SessionActionLabel))]
@@ -341,6 +361,8 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _clock.Stop();
+
+        Playback.Dispose();
 
         // The recorder itself is finalized by GcsAppServices.Dispose; stamp the event
         // mirror now so a station exit is explained in the session record.

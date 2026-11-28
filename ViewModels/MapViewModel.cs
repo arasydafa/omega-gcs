@@ -297,7 +297,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     /// <summary>Erase the flight path (the trail survives tab switches, not this button).</summary>
     [RelayCommand]
-    private void ClearTrail()
+    public void ClearTrail()
     {
         lock (_trail)
         {
@@ -305,6 +305,22 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             TrailCount = 0;
             TrailCleared?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    /// <summary>
+    /// Clears the live trail and marker before a session replay. The next replayed frame
+    /// establishes the first historical position; the station repairs its live state on
+    /// the next accepted link frame.
+    /// </summary>
+    public void PrepareForReplay()
+    {
+        ClearTrail();
+
+        ContainerLatitude = 0;
+        ContainerLongitude = 0;
+        ContainerAltitude = 0;
+        ContainerFixChanged?.Invoke(this, EventArgs.Empty);
+        UpdateDistance();
     }
 
     /// <summary>Copy of the trail, so a re-created map host can redraw what a previous one showed.</summary>

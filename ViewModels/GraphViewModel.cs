@@ -585,6 +585,43 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         => value.ToString(format, CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// Clears every series and restarts the time origin. Used when a session replay takes
+    /// over the charts; the live history belongs to the previous flight, not this review.
+    /// </summary>
+    public void ResetSeries()
+    {
+        _clock.Restart();
+
+        _containerAltitude.Points.Clear();
+        _gpsAltitude.Points.Clear();
+        _containerTemperature.Points.Clear();
+        _containerVoltage.Points.Clear();
+
+        foreach (PointBuffer buffer in _payloadAltitude)
+            buffer.Points.Clear();
+        foreach (PointBuffer buffer in _payloadTemperature)
+            buffer.Points.Clear();
+        foreach (PointBuffer buffer in _payloadRotationRate)
+            buffer.Points.Clear();
+        foreach (PointBuffer buffer in _customBuffers)
+            buffer.Points.Clear();
+
+        _altitudeChip.Value = "—";
+        _gpsChip.Value = "—";
+        _temperatureChip.Value = "—";
+        _voltageChip.Value = "—";
+
+        foreach (LegendChip chip in _payloadAltitudeChips)
+            chip.Value = "—";
+        foreach (LegendChip chip in _payloadTemperatureChips)
+            chip.Value = "—";
+        foreach (LegendChip chip in _payloadRotationChips)
+            chip.Value = "—";
+        foreach (LegendChip chip in _customChips)
+            chip.Value = "—";
+    }
+
+    /// <summary>
     /// Bounded collection of points; LiveCharts subscribes to the
     /// ObservableCollection so every push/trim repaints without extra plumbing.
     /// </summary>
