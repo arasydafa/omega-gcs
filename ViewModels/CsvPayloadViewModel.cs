@@ -103,6 +103,8 @@ public sealed partial class CsvPayloadViewModel : ObservableObject
             foreach ((PayloadGridViewModel grid, PayloadLogRow row) in pending)
             {
                 grid.Rows.Add(row);
+                while (grid.Rows.Count > PayloadGridViewModel.MaxRows)
+                    grid.Rows.RemoveAt(0);
                 grid.RowCount = grid.Rows.Count;
                 grid.Version++; // → exactly one ScrollIntoView per dispatched append
             }
@@ -115,6 +117,9 @@ public sealed partial class CsvPayloadViewModel : ObservableObject
 /// </summary>
 public sealed partial class PayloadGridViewModel : ObservableObject
 {
+    /// <summary>Display cap; the CSV keeps every row, the grid keeps the newest window.</summary>
+    public const int MaxRows = 5000;
+
     private readonly GcsAppServices _services;
 
     public PayloadGridViewModel(GcsAppServices services, CsvLogKind kind, string label)

@@ -25,6 +25,9 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// </summary>
 public sealed partial class CsvContainerViewModel : ObservableObject
 {
+    /// <summary>Display cap; the CSV keeps every row, the grid keeps the newest window.</summary>
+    public const int MaxRows = 5000;
+
     private readonly GcsAppServices _services;
     private readonly DispatcherTimer _stateTimer;
 
@@ -101,6 +104,8 @@ public sealed partial class CsvContainerViewModel : ObservableObject
                 return;
 
             Rows.Add(row);
+            while (Rows.Count > MaxRows)
+                Rows.RemoveAt(0);
             RowCount = Rows.Count;
             RowVersion++; // → exactly one ScrollIntoView per dispatched append
         });
