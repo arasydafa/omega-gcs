@@ -614,6 +614,38 @@ public sealed class FlightSessionRecorder : IDisposable
         return points;
     }
 
+    /// <summary>
+    /// Deletes a saved session folder. Only folders named SESSION_* are accepted, so a
+    /// caller can never turn this into an arbitrary recursive delete.
+    /// </summary>
+    public static bool DeleteSession(FlightSessionEntry session, out string? error)
+    {
+        string name = Path.GetFileName(session.DirectoryPath);
+        if (!name.StartsWith("SESSION_", StringComparison.Ordinal))
+        {
+            error = "Refusing to delete a folder that is not a recorded session.";
+            return false;
+        }
+
+        try
+        {
+            if (!Directory.Exists(session.DirectoryPath))
+            {
+                error = "The session folder no longer exists.";
+                return false;
+            }
+
+            Directory.Delete(session.DirectoryPath, recursive: true);
+            error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
     /// <summary>Writes a human-readable Markdown summary; false with <paramref name="error"/> on failure.</summary>
     public static bool ExportSummary(FlightSessionEntry session, string path, out string? error)
     {

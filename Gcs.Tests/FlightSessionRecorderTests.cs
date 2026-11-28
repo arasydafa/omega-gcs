@@ -227,6 +227,27 @@ public sealed class FlightSessionRecorderTests : IDisposable
     }
 
     [Fact]
+    public void Delete_Removes_A_Recorded_Session_And_Refuses_Other_Folders()
+    {
+        using (var recorder = new FlightSessionRecorder(_dir, () => _now))
+        {
+            Assert.True(recorder.Start(new FlightSessionOptions { Directory = _dir }), recorder.LastError);
+            recorder.Stop();
+        }
+
+        FlightSessionEntry session = Assert.Single(FlightSessionRecorder.LoadSessions(_dir));
+        Assert.True(FlightSessionRecorder.DeleteSession(session, out string? error), error);
+        Assert.False(Directory.Exists(session.DirectoryPath));
+
+        string other = Path.Combine(_dir, "not-a-session");
+        Directory.CreateDirectory(other);
+        var bogus = new FlightSessionEntry(other, new FlightSessionManifest { Id = "not-a-session" });
+        Assert.False(FlightSessionRecorder.DeleteSession(bogus, out string? refused));
+        Assert.Contains("not a recorded session", refused);
+        Assert.True(Directory.Exists(other));
+    }
+
+    [Fact]
     public void Gpx_Export_Rejects_A_Session_With_No_Fixes()
     {
         using (var recorder = new FlightSessionRecorder(_dir, () => _now))

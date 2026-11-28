@@ -279,6 +279,45 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenSessionsFolder() => OpenFolder(SessionsDirectory);
 
+    [RelayCommand]
+    private void DeleteSession()
+    {
+        if (SelectedSession is not { } session)
+        {
+            Error = "Select a session before deleting it.";
+            return;
+        }
+
+        if (!_dialogs.Confirm(
+                $"Delete the saved session {session.Id}?\n\n" +
+                "The folder, manifest, track, frame log and events are removed permanently. " +
+                "This does not delete the cumulative CSV logs.",
+                "Delete flight session"))
+        {
+            return;
+        }
+
+        Playback.Load(null);
+        Review.Clear();
+
+        if (!FlightSessionRecorder.DeleteSession(session, out string? error))
+        {
+            Error = error ?? "Could not delete the session.";
+            return;
+        }
+
+        _services.EventLog.Write(
+            FlightEventKind.Session,
+            FlightEventSeverity.Warning,
+            $"Saved session deleted: {session.Id}",
+            session.DirectoryPath,
+            "session");
+
+        Error = null;
+        SelectedSession = null;
+        RefreshSessions();
+    }
+
     private void OpenFolder(string path)
     {
         try

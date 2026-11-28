@@ -617,6 +617,11 @@
                                         Style="{StaticResource Button.Toolbar}"
                                         Margin="0"
                                         ToolTip="Open this session's folder in the file explorer" />
+                                <Button Content="Delete session"
+                                        Command="{Binding DeleteSessionCommand}"
+                                        Style="{StaticResource Button.Toolbar}"
+                                        Foreground="{StaticResource Brush.Danger}"
+                                        ToolTip="Delete this session folder permanently (the cumulative CSV logs are not touched)" />
                             </WrapPanel>
                             <TextBlock Text="{Binding SelectedSession.DirectoryPath}"
                                        Style="{StaticResource Text.Mono}" FontSize="10"
