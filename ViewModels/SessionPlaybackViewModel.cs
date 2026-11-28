@@ -43,6 +43,29 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _timer.Tick += OnTick;
+        _services.LinkStateChanged += OnLinkStateChanged;
+    }
+
+    private void OnLinkStateChanged(object? sender, EventArgs e)
+    {
+        if (_disposed || !_services.LinkConnected)
+            return;
+
+        Dispatcher? dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            StopForLiveLink();
+        else
+            dispatcher.BeginInvoke(StopForLiveLink);
+    }
+
+    private void StopForLiveLink()
+    {
+        if (!IsPlaying)
+            return;
+
+        StopPlayback(rewind: false);
+        Error = "The live link came up; session review stopped so live data cannot mix with history.";
+        Status = "Review stopped: live link connected.";
     }
 
     public IReadOnlyList<double> SpeedOptions { get; } = new[] { 1.0, 2.0, 4.0, 8.0 };
@@ -140,6 +163,24 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
     {
         if (_syncingPosition || _frames.Count == 0)
             return;
+
+        if (_services.SessionRecorder.IsRecording)
+        {
+            Error = "Stop the live flight session before reviewing a saved one.";
+            return;
+        }
+
+        if (_services.LinkConnected)
+        {
+            Error = "Disconnect the live telemetry link before reviewing a session.";
+            return;
+        }
+
+        if (_services.Replay.IsRunning)
+        {
+            Error = "Stop the CSV replay before reviewing a saved session.";
+            return;
+        }
 
         _index = Math.Clamp(value, 0, _frames.Count - 1);
 
@@ -300,6 +341,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         _disposed = true;
         _timer.Stop();
         _timer.Tick -= OnTick;
+        _services.LinkStateChanged -= OnLinkStateChanged;
 
         if (_ownsReplayState)
             _state.IsReplaying = false;
