@@ -111,7 +111,9 @@
                 <Border Grid.Row="0" Style="{StaticResource Border.Card}" Padding="16">
                     <StackPanel>
                         <DockPanel>
-                            <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                    AutomationProperties.Name="Session recording status"
+                                    AutomationProperties.HelpText="{Binding ActiveStatus}">
                                 <Border.Style>
                                     <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
                                         <Style.Triggers>
@@ -122,7 +124,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="REC" FontSize="11">
+                                <TextBlock Text="{Binding SessionBadgeText}" FontSize="11">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
                                             <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />

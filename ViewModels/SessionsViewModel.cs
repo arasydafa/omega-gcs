@@ -59,6 +59,9 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
     public string SessionActionLabel => IsRecording ? "Stop session" : "Start session";
 
+    /// <summary>"REC" only while frames are being captured; "IDLE" otherwise.</summary>
+    public string SessionBadgeText => IsRecording ? "REC" : "IDLE";
+
     public string SessionActionHint => IsRecording
         ? "Close the session, stamp the summary and add it to the logbook"
         : "Start a new flight session on the live link";
@@ -70,6 +73,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SessionActionLabel))]
     [NotifyPropertyChangedFor(nameof(SessionActionHint))]
+    [NotifyPropertyChangedFor(nameof(SessionBadgeText))]
     private bool isRecording;
 
     [ObservableProperty]
