@@ -551,12 +551,19 @@ public sealed class GcsAppServices : IDisposable
     /// It never touches the live link, CSV logs, MQTT, session recording or health; it is
     /// only there to drive the map, readouts and charts during post-flight review.
     /// </summary>
-    public bool ApplyReplayLine(string line)
+    public bool ApplyReplayLine(string line, int? teamId = null)
     {
         if (_disposed || string.IsNullOrWhiteSpace(line))
             return false;
 
-        ParseResult result = _parser.Parse(line);
+        // A session recorded under another team must still parse when the station's
+        // team id has changed since then. Use the recorded team only for this line; the
+        // live parser is never reconfigured.
+        TelemetryParser parser = teamId is int team && team != Settings.TeamId
+            ? new TelemetryParser(Profile.ToParserOptions(team), Profile.ToTelemetrySchema())
+            : _parser;
+
+        ParseResult result = parser.Parse(line);
         if (!result.Success || result.Packet is null)
             return false;
 

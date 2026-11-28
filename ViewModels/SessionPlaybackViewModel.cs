@@ -226,7 +226,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         // from the same index on the next tick.
         _ownsReplayState = true;
         _state.IsReplaying = true;
-        _services.ApplyReplayLine(_frames[_index].Line);
+        _services.ApplyReplayLine(_frames[_index].Line, _session?.Manifest.TeamId);
         OnPropertyChanged(nameof(ProgressText));
     }
 
@@ -341,7 +341,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
                 }
             }
 
-            _services.ApplyReplayLine(_frames[_index].Line);
+            _services.ApplyReplayLine(_frames[_index].Line, _session?.Manifest.TeamId);
 
             _index++;
             _syncingPosition = true;
