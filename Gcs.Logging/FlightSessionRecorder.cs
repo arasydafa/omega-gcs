@@ -16,6 +16,7 @@ public sealed record FlightSessionOptions
     public string ProfileName { get; init; } = string.Empty;
     public string ProfilePath { get; init; } = string.Empty;
     public string AppVersion { get; init; } = string.Empty;
+    public string OperatorName { get; init; } = string.Empty;
 }
 
 /// <summary>On-disk summary of one flight session (session.json).</summary>
@@ -30,6 +31,7 @@ public sealed record FlightSessionManifest
     public string ProfileName { get; init; } = string.Empty;
     public string ProfilePath { get; init; } = string.Empty;
     public string AppVersion { get; init; } = string.Empty;
+    public string OperatorName { get; init; } = string.Empty;
     public long Frames { get; init; }
     public long Rejected { get; init; }
     public long TrackPoints { get; init; }
@@ -109,6 +111,10 @@ public sealed record FlightSessionEntry(string DirectoryPath, FlightSessionManif
     public string ProfileText => string.IsNullOrWhiteSpace(Manifest.ProfileName)
         ? "Legacy profile"
         : Manifest.ProfileName;
+
+    public string OperatorText => string.IsNullOrWhiteSpace(Manifest.OperatorName)
+        ? "—"
+        : Manifest.OperatorName;
 
     public string FramesText => Manifest.Frames.ToString("N0", CultureInfo.InvariantCulture);
 
@@ -284,6 +290,7 @@ public sealed class FlightSessionRecorder : IDisposable
                     ProfileName = options.ProfileName,
                     ProfilePath = options.ProfilePath,
                     AppVersion = options.AppVersion,
+                    OperatorName = options.OperatorName,
                 };
 
                 WriteManifestLocked();
@@ -664,6 +671,7 @@ public sealed class FlightSessionRecorder : IDisposable
             text.AppendLine($"| Duration | {session.DurationText} |");
             text.AppendLine($"| Team | {session.TeamText} |");
             text.AppendLine($"| Profile | {session.ProfileText} |");
+            text.AppendLine($"| Operator | {session.OperatorText} |");
             text.AppendLine($"| Frames | {session.FramesText} |");
             text.AppendLine($"| Rejected | {session.RejectsText} |");
             text.AppendLine($"| Track points | {session.TrackPointsText} |");

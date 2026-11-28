@@ -126,6 +126,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
             ProfileName = _services.Profile.Name,
             ProfilePath = _services.Settings.ProfilePath ?? string.Empty,
             AppVersion = typeof(SessionsViewModel).Assembly.GetName().Version?.ToString() ?? string.Empty,
+            OperatorName = Environment.UserName,
         };
 
         if (!_services.SessionRecorder.Start(options))

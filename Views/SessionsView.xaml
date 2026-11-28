@@ -379,6 +379,8 @@
                                         <TextBlock Text="TEAM / PROFILE" Style="{StaticResource StatLabel}" />
                                         <TextBlock Text="{Binding SelectedSession.TeamText}" Style="{StaticResource StatValue}" Margin="0,0,0,2" />
                                         <TextBlock Text="{Binding SelectedSession.ProfileText}" Style="{StaticResource Text.Muted}" Margin="0,0,0,6" />
+                                        <TextBlock Text="OPERATOR" Style="{StaticResource StatLabel}" />
+                                        <TextBlock Text="{Binding SelectedSession.OperatorText}" Style="{StaticResource StatValue}" />
                                     </StackPanel>
                                 </Grid>
 

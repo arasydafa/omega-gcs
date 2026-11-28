@@ -35,6 +35,7 @@ public sealed class FlightSessionRecorderTests : IDisposable
             ProfileName = "Demo profile",
             ProfilePath = @"C:\profiles\demo.json",
             AppVersion = "1.2.3",
+            OperatorName = "operator",
         };
 
         Assert.True(recorder.Start(options), recorder.LastError);
@@ -62,6 +63,7 @@ public sealed class FlightSessionRecorderTests : IDisposable
         Assert.Equal(2722, manifest.TeamId);
         Assert.Equal("Range", manifest.TeamName);
         Assert.Equal("Demo profile", manifest.ProfileName);
+        Assert.Equal("operator", manifest.OperatorName);
         Assert.Equal(3, manifest.Frames);
         Assert.Equal(2, manifest.Rejected);
         Assert.Equal(2, manifest.TrackPoints);
