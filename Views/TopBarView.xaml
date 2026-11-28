@@ -131,6 +131,37 @@
                     </Grid>
                 </Button>
 
+                <!-- A flight session captures accepted live-link frames into the
+                     logbook. Surface it on every workspace so the operator never
+                     leaves a session recording (or forgets to start one). -->
+                <Border VerticalAlignment="Center" Margin="0,0,10,0"
+                        AutomationProperties.Name="Flight session recording"
+                        AutomationProperties.HelpText="{Binding Sessions.ActiveStatus}"
+                        ToolTip="{Binding Sessions.ActiveStatus}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
+                            <Setter Property="Padding" Value="10,6" />
+                            <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Sessions.IsRecording}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                 Fill="{StaticResource Brush.Danger}" />
+                        <TextBlock Text="REC"
+                                   Style="{StaticResource Text.Label}"
+                                   Foreground="{StaticResource Brush.Danger}"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0,0,0" />
+                    </StackPanel>
+                </Border>
+
                 <!-- Local replay is not live telemetry: label it next to the health pill so
                      a moving map with a closed link cannot read as fresh link data. -->
                 <Border VerticalAlignment="Center" Margin="0,0,10,0"
@@ -276,7 +307,7 @@
                         <Button Content="ANALYZE"
                                 Command="{Binding ShowAnalyzeCommand}"
                                 AutomationProperties.AcceleratorKey="Ctrl+2"
-                                ToolTip="Graphs and CSV review (Ctrl+2)">
+                                ToolTip="Flight logbook, graphs and CSV review (Ctrl+2)">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Button.Segment}">
                                     <Style.Triggers>
