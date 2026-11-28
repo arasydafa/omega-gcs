@@ -1,4 +1,5 @@
 using System.IO;
+using Gcs.Core.Health;
 using Gcs.Core.Models;
 using Gcs.Core.Parsing;
 using Gcs.Core.Profile;
@@ -146,6 +147,9 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Always-on station event log plus the per-session mirror.</summary>
     public FlightEventRecorder EventLog { get; }
+
+    /// <summary>Active alarms and their history across link, limits and recording health.</summary>
+    public AlarmRegistry Alarms { get; } = new();
 
     /// <summary>Last accepted live-link frame; replay frames never overwrite it.</summary>
     public TelemetryPacket? LastLivePacket { get; private set; }

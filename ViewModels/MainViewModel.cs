@@ -34,6 +34,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // A live profile swap re-maps raw software state codes through the new profile.
         services.ProfileChanged += (_, _) => State.UseProfile(services.Profile);
         Telemetry = new TelemetryHealthViewModel(services);
+        Alarms = new AlarmCenterViewModel(services);
         Serial = new SerialViewModel(services, dialogs);
         FlightData = new FlightDataViewModel(services, State);
         Cmd = new CmdViewModel(services, State, dialogs);
@@ -60,6 +61,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Shared freshness/reject state behind the top-bar pill and alert banner.</summary>
     public TelemetryHealthViewModel Telemetry { get; }
+
+    /// <summary>Station-wide active alarms, history, acknowledgement and audible cue.</summary>
+    public AlarmCenterViewModel Alarms { get; }
 
     public SerialViewModel Serial { get; }
 
@@ -205,6 +209,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Telemetry.Dispose();
+        Alarms.Dispose();
         Map.Dispose();
         PayloadTwin.Dispose();
         Graph.Dispose();

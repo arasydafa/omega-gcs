@@ -54,16 +54,7 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
     [ObservableProperty]
     private string detailText = "No telemetry frames received yet.";
 
-    [ObservableProperty]
-    private bool bannerVisible;
-
-    [ObservableProperty]
-    private string bannerText = string.Empty;
-
-    /// <summary>warn / danger; info is reserved for future notices.</summary>
-    [ObservableProperty]
-    private string bannerSeverity = "warn";
-
+    /// <summary>True while the link is fresh; other view models dim stale readouts.</summary>
     [ObservableProperty]
     private bool isLive;
 
@@ -141,31 +132,73 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
 
         DetailText = BuildDetail(snapshot, age);
 
+        // Link health is one alarm family. The registry dedupes repeated polls and the
+        // alarm center decides how the banner/audio/history present it.
         if (snapshot.LinkFaulted)
         {
-            ShowBanner($"TELEMETRY LINK LOST — {snapshot.LinkFaultMessage}. " +
-                       "Values on screen may be stale.", "danger");
-        }
-        else if (snapshot.RejectsSinceAccept > 0)
-        {
-            ShowBanner($"FRAME REJECTED ×{snapshot.RejectsSinceAccept} — {snapshot.LastRejectReason}. " +
-                       "Showing the last accepted values.", "danger");
+            Raise(
+                "telemetry.fault",
+                AlarmSeverity.Danger,
+                "TELEMETRY LINK LOST",
+                $"{snapshot.LinkFaultMessage}. Values on screen may be stale.");
+            Clear("telemetry.lost", "telemetry.stale", "telemetry.rejected");
+            ClearLimitAlarms();
         }
         else if (snapshot.State == TelemetryHealthState.Lost)
         {
-            ShowBanner($"TELEMETRY LOST — no frame for {age}. " +
-                       "Values on screen are stale.", "danger");
+            Raise(
+                "telemetry.lost",
+                AlarmSeverity.Danger,
+                "TELEMETRY LOST",
+                "No frame for more than 10 s. Values on screen are stale.");
+            Clear("telemetry.fault", "telemetry.stale");
+            RaiseRejects(snapshot);
+            ClearLimitAlarms();
         }
         else if (snapshot.State == TelemetryHealthState.Stale)
         {
-            ShowBanner($"TELEMETRY STALE — no frame for {age}. " +
-                       "Values on screen may be outdated.", "warn");
+            Raise(
+                "telemetry.stale",
+                AlarmSeverity.Warning,
+                "TELEMETRY STALE",
+                "No frame for more than 3 s. Values on screen may be outdated.");
+            Clear("telemetry.fault", "telemetry.lost");
+            RaiseRejects(snapshot);
         }
         else
         {
-            BannerVisible = false;
+            Clear("telemetry.fault", "telemetry.lost", "telemetry.stale");
+            RaiseRejects(snapshot);
         }
     }
+
+    private void RaiseRejects(TelemetryHealthSnapshot snapshot)
+    {
+        if (snapshot.RejectsSinceAccept > 0)
+        {
+            Raise(
+                "telemetry.rejected",
+                AlarmSeverity.Danger,
+                "FRAME REJECTED",
+                $"Last reason: {snapshot.LastRejectReason}. Showing the last accepted values.");
+        }
+        else
+        {
+            Clear("telemetry.rejected");
+        }
+    }
+
+    private void Raise(string key, AlarmSeverity severity, string title, string message)
+        => _services.Alarms.Raise(key, severity, title, message);
+
+    private void Clear(params string[] keys)
+    {
+        foreach (string key in keys)
+            _services.Alarms.Clear(key);
+    }
+
+    /// <summary>Without a live reading the last breached limit is no longer current.</summary>
+    private void ClearLimitAlarms() => _services.Alarms.ClearByPrefix("limit.");
 
     private string BuildDetail(TelemetryHealthSnapshot snapshot, string age)
     {
@@ -181,13 +214,6 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
             ? $" · {snapshot.RejectedFrames} rejected"
             : string.Empty;
         return $"Last frame {age} ago · {snapshot.AcceptedFrames} accepted{rejects}.";
-    }
-
-    private void ShowBanner(string text, string severity)
-    {
-        BannerText = text;
-        BannerSeverity = severity;
-        BannerVisible = true;
     }
 
     private static string FormatAge(TimeSpan? age)

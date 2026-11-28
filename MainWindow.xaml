@@ -26,41 +26,158 @@
     <DockPanel>
         <views:TopBarView DockPanel.Dock="Top" />
 
-        <!-- Link/freshness alert: shown on every workspace, not just Operate. -->
-        <Border DockPanel.Dock="Top"
-                Padding="16,8"
-                BorderThickness="0,0,0,1"
-                AutomationProperties.Name="Telemetry alert"
-                Visibility="{Binding Telemetry.BannerVisible, Converter={StaticResource BoolToVisibility}}">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Background" Value="{StaticResource Brush.WarningBg}" />
-                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Warning}" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Telemetry.BannerSeverity}" Value="danger">
-                            <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
-                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <TextBlock Text="{Binding Telemetry.BannerText}"
-                       FontWeight="SemiBold"
-                       TextWrapping="Wrap"
-                       AutomationProperties.LiveSetting="Assertive"
-                       services:LiveRegion.Text="{Binding Telemetry.BannerText}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+        <!-- Station-wide alarm banner + history: link health, profile limits and
+             recording health all share one active/history list, so a breach is never
+             hidden just because another workspace is open. -->
+        <StackPanel DockPanel.Dock="Top">
+            <Border Padding="16,8"
+                    BorderThickness="0,0,0,1"
+                    AutomationProperties.Name="Station alarms"
+                    Visibility="{Binding Alarms.BannerVisible, Converter={StaticResource BoolToVisibility}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource Brush.InfoBg}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Info}" />
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Telemetry.BannerSeverity}" Value="danger">
-                                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                            <DataTrigger Binding="{Binding Alarms.BannerSeverity}" Value="warn">
+                                <Setter Property="Background" Value="{StaticResource Brush.WarningBg}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Warning}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Alarms.BannerSeverity}" Value="danger">
+                                <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </TextBlock.Style>
-            </TextBlock>
-        </Border>
+                </Border.Style>
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                Margin="12,0,0,0">
+                        <TextBlock Text="{Binding Alarms.ActiveSummary}"
+                                   Style="{StaticResource Text.Muted}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,0" />
+                        <Button Content="Acknowledge"
+                                Command="{Binding Alarms.AcknowledgeCommand}"
+                                Style="{StaticResource Button.Toolbar}"
+                                Padding="10,4"
+                                Margin="0,0,6,0"
+                                AutomationProperties.Name="Acknowledge active alarms"
+                                ToolTip="Mark every active alarm as seen; it stays visible until it clears" />
+                        <Button Content="{Binding Alarms.MuteText}"
+                                Command="{Binding Alarms.ToggleMuteCommand}"
+                                Style="{StaticResource Button.Toolbar}"
+                                Padding="10,4"
+                                Margin="0,0,6,0"
+                                ToolTip="Mute or unmute the audible alarm cue" />
+                        <Button Content="History"
+                                Command="{Binding Alarms.ToggleHistoryCommand}"
+                                Style="{StaticResource Button.Toolbar}"
+                                Padding="10,4"
+                                Margin="0"
+                                ToolTip="Show or hide the alarm history" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Alarms.BannerText}"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center"
+                               AutomationProperties.LiveSetting="Assertive"
+                               services:LiveRegion.Text="{Binding Alarms.BannerText}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Default}">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Info}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Alarms.BannerSeverity}" Value="warn">
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Alarms.BannerSeverity}" Value="danger">
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
+            <Border Background="{StaticResource Brush.Panel}"
+                    BorderBrush="{StaticResource Brush.Border}"
+                    BorderThickness="0,0,0,1"
+                    Padding="16,8"
+                    Visibility="{Binding Alarms.IsHistoryOpen, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right"
+                                Content="Close"
+                                Command="{Binding Alarms.ToggleHistoryCommand}"
+                                Style="{StaticResource Button.Toolbar}"
+                                Padding="10,4"
+                                Margin="0"
+                                ToolTip="Hide the alarm history" />
+                        <TextBlock Text="Alarm history" Style="{StaticResource Text.Label}"
+                                   Foreground="{StaticResource Brush.Navy}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Alarms.HistorySummary}"
+                                   Style="{StaticResource Text.Muted}"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Row="1" MaxHeight="220" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Alarms.History}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Ellipse Grid.Column="0" Width="8" Height="8" VerticalAlignment="Top"
+                                                 Margin="0,5,0,0">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{StaticResource Brush.Info}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Severity}" Value="warn">
+                                                            <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Severity}" Value="danger">
+                                                            <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+
+                                        <TextBlock Grid.Column="1" Text="{Binding TimeText}"
+                                                   Style="{StaticResource Text.Mono}" FontSize="11"
+                                                   Foreground="{StaticResource Brush.Muted}"
+                                                   Margin="8,0,10,0" />
+
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Label}" />
+                                            <TextBlock Text="{Binding Message}" Style="{StaticResource Text.Muted}"
+                                                       FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="3" Text="{Binding StateText}"
+                                                   Style="{StaticResource Text.Mono}" FontSize="10"
+                                                   Foreground="{StaticResource Brush.Muted}"
+                                                   Margin="10,0,0,0" VerticalAlignment="Top" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </StackPanel>
 
         <views:StatusRailView DockPanel.Dock="Left"
                               Visibility="{Binding IsRailVisible, Converter={StaticResource BoolToVisibility}}" />

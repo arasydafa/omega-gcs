@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gcs.Core.Health;
 using Gcs.Logging;
 using Omega_Ground_Control_Station.Services;
 
@@ -172,7 +173,15 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         SelectedSession = Sessions.FirstOrDefault(s => s.Id == manifest.Id) ?? SelectedSession;
         ActiveStatus =
             $"Saved {manifest.Id} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points.";
+        ClearSessionAlarms();
         return manifest;
+    }
+
+    private void ClearSessionAlarms()
+    {
+        _services.Alarms.Clear("session.write");
+        _services.Alarms.Clear("session.link");
+        _services.Alarms.Clear("session.idle");
     }
 
     [RelayCommand]
@@ -268,6 +277,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         if (manifest is null)
         {
             IsRecording = false;
+            ClearSessionAlarms();
             return;
         }
 
@@ -276,9 +286,52 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
             duration = TimeSpan.Zero;
 
         IsRecording = true;
+
+        string? writeError = _services.SessionRecorder.LastError;
+        if (writeError is not null)
+        {
+            _services.Alarms.Raise(
+                "session.write",
+                AlarmSeverity.Danger,
+                "SESSION LOG WRITE FAILED",
+                writeError);
+        }
+        else
+        {
+            _services.Alarms.Clear("session.write");
+        }
+
+        if (!_services.LinkConnected)
+        {
+            _services.Alarms.Raise(
+                "session.link",
+                AlarmSeverity.Warning,
+                "SESSION RECORDING WITHOUT A LINK",
+                "The flight session is open but the telemetry link is closed.");
+        }
+        else
+        {
+            _services.Alarms.Clear("session.link");
+        }
+
+        TimeSpan? age = _services.LastLiveFrameAge;
+        if (_services.LinkConnected && age is { } lastFrame && lastFrame > TimeSpan.FromSeconds(10))
+        {
+            _services.Alarms.Raise(
+                "session.idle",
+                AlarmSeverity.Warning,
+                "SESSION IDLE",
+                "No live frame for more than 10 s; the session keeps recording.");
+        }
+        else
+        {
+            _services.Alarms.Clear("session.idle");
+        }
+
+        string suffix = writeError is not null ? " · WRITE ERROR" : string.Empty;
         ActiveStatus = string.Create(
             CultureInfo.InvariantCulture,
-            $"RECORDING · {duration:hh\\:mm\\:ss} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points");
+            $"RECORDING · {duration:hh\\:mm\\:ss} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points{suffix}");
     }
 
     public void Dispose()

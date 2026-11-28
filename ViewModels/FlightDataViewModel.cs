@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Geo;
+using Gcs.Core.Health;
 using Gcs.Core.Models;
 using Gcs.Core.Profile;
 using Omega_Ground_Control_Station.Services;
@@ -24,6 +25,7 @@ namespace Omega_Ground_Control_Station.ViewModels;
 public sealed partial class FlightDataViewModel : ObservableObject
 {
     private readonly GcsAppServices _services;
+    private readonly HashSet<string> _activeLimitAlarmKeys = new(StringComparer.Ordinal);
     private double _maxAltitude;
 
     public FlightDataViewModel(GcsAppServices services, FlightState state)
@@ -225,6 +227,83 @@ public sealed partial class FlightDataViewModel : ObservableObject
 
         foreach (PayloadCardViewModel card in Payloads)
             card.ApplyLimits(alarms);
+
+        if (packet.Origin == TelemetryOrigin.Link)
+            PublishLimitAlarms(alarms);
+    }
+
+    /// <summary>
+    /// Mirrors the limit alarms into the station alarm registry so a breach is visible
+    /// from every workspace, not only as a coloured tile on Operate. Replay frames keep
+    /// their colours but never raise live alarms.
+    /// </summary>
+    private void PublishLimitAlarms(IReadOnlyList<LimitAlarm> alarms)
+    {
+        var current = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (LimitAlarm alarm in alarms)
+        {
+            string key = $"limit.{alarm.Scope}.{alarm.Field}";
+            current.Add(key);
+
+            string scope = Humanize(alarm.Scope);
+            string field = Humanize(alarm.Field);
+            string range = RangeFor(alarm.Scope, alarm.Field);
+
+            _services.Alarms.Raise(
+                key,
+                string.Equals(alarm.Severity, "danger", StringComparison.OrdinalIgnoreCase)
+                    ? AlarmSeverity.Danger
+                    : AlarmSeverity.Warning,
+                $"LIMIT · {scope} {field}",
+                $"Outside {range}");
+        }
+
+        foreach (string stale in _activeLimitAlarmKeys.Except(current))
+            _services.Alarms.Clear(stale);
+
+        _activeLimitAlarmKeys.Clear();
+        _activeLimitAlarmKeys.UnionWith(current);
+    }
+
+    private string RangeFor(string scope, string field)
+    {
+        FieldLimit? limit = _services.Profile.Limits.FirstOrDefault(entry =>
+            string.Equals(entry.Scope, scope, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(entry.Field, field, StringComparison.OrdinalIgnoreCase));
+
+        if (limit is null)
+            return "the configured limit";
+
+        string unit = UnitFor(field);
+        if (limit is { Min: double min, Max: double max })
+            return $"{min.ToString("0.##", CultureInfo.InvariantCulture)}{unit} – {max.ToString("0.##", CultureInfo.InvariantCulture)}{unit}";
+
+        if (limit.Min is double lower)
+            return $"≥ {lower.ToString("0.##", CultureInfo.InvariantCulture)}{unit}";
+
+        if (limit.Max is double upper)
+            return $"≤ {upper.ToString("0.##", CultureInfo.InvariantCulture)}{unit}";
+
+        return "the configured limit";
+    }
+
+    private static string UnitFor(string field) => field switch
+    {
+        "temperature" => " °C",
+        "voltage" => " V",
+        "altitude" or "gpsAltitude" => " m",
+        "rotationRate" => " rpm",
+        _ => string.Empty,
+    };
+
+    private static string Humanize(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "—";
+
+        string first = char.ToUpperInvariant(value[0]).ToString();
+        return value.Length == 1 ? first : first + value[1..];
     }
 
     /// <summary>Severity of the scope+field pair, or "ok" when nothing was breached.</summary>
@@ -252,6 +331,10 @@ public sealed partial class FlightDataViewModel : ObservableObject
         GpsLongitudeSeverity = FieldLimits.OkSeverity;
         GpsAltitudeSeverity = FieldLimits.OkSeverity;
         GpsSatellitesSeverity = FieldLimits.OkSeverity;
+
+        foreach (string key in _activeLimitAlarmKeys)
+            _services.Alarms.Clear(key);
+        _activeLimitAlarmKeys.Clear();
     }
 
     /// <summary>Keeps one card's release chip in sync with the container's R/N flag.</summary>
