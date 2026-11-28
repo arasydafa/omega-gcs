@@ -206,6 +206,78 @@
                 </DockPanel>
             </Border>
 
+            <!-- Session review transport: the controls live in Analyze, but the map is
+                 here. Shown while a saved session owns the station so the operator can
+                 pause/stop without leaving Operate. -->
+            <Border Grid.Row="1"
+                    Padding="12,6"
+                    Margin="0,0,0,8"
+                    AutomationProperties.Name="Session review transport">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Border.Card}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Sessions.Playback.IsPlaying}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <ContentControl Style="{StaticResource Icon.Clock}" Width="16" Height="16"
+                                        Foreground="{StaticResource Brush.Info}" />
+                        <TextBlock Text="SESSION REVIEW"
+                                   Style="{StaticResource Text.Label}"
+                                   Foreground="{StaticResource Brush.Info}"
+                                   VerticalAlignment="Center"
+                                   Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock Text="{Binding Sessions.Playback.ProgressText}"
+                                   Style="{StaticResource Text.Muted}" FontSize="12"
+                                   VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox ItemsSource="{Binding Sessions.Playback.SpeedOptions}"
+                                  SelectedItem="{Binding Sessions.Playback.Speed}"
+                                  Width="72" MinHeight="30" Padding="6,2"
+                                  AutomationProperties.Name="Session replay speed"
+                                  ToolTip="Playback speed"
+                                  Margin="0,0,8,0">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StringFormat={}{0:0.#}×}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <CheckBox Content="Loop"
+                                  IsChecked="{Binding Sessions.Playback.Loop}"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.Name="Loop session replay"
+                                  Margin="0,0,8,0" />
+                        <Button Style="{StaticResource Button.CtaSecondary}"
+                                Command="{Binding Sessions.Playback.TogglePlayCommand}"
+                                Content="{Binding Sessions.Playback.PlayLabel}"
+                                AutomationProperties.Name="{Binding Sessions.Playback.PlayLabel, StringFormat='{}{0} session replay'}"
+                                Margin="0,0,6,0" />
+                        <Button Style="{StaticResource Button.CtaSecondary}"
+                                Command="{Binding Sessions.Playback.StopCommand}"
+                                Content="Stop"
+                                AutomationProperties.Name="Stop session replay" />
+                    </StackPanel>
+
+                    <Slider Minimum="0"
+                            Maximum="{Binding Sessions.Playback.MaxPosition}"
+                            Value="{Binding Sessions.Playback.Position, Mode=TwoWay}"
+                            SmallChange="1"
+                            LargeChange="10"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Session replay position"
+                            ToolTip="Scrub the saved session" />
+                </DockPanel>
+            </Border>
+
             <views:MapView Grid.Row="2" DataContext="{Binding Map}" />
         </Grid>
 
