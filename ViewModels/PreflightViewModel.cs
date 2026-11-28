@@ -1,0 +1,331 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Gcs.Core.Geo;
+using Gcs.Core.Models;
+using Gcs.Logging;
+using Omega_Ground_Control_Station.Services;
+
+namespace Omega_Ground_Control_Station.ViewModels;
+
+/// <summary>
+/// Operate readiness strip and the one-action flight lifecycle.
+///
+/// <see cref="ToggleFlightCommand"/> starts the session, arms every CSV stream and starts
+/// MQTT when configured; the same action ends the flight and closes everything again. The
+/// checklist is deliberately explicit: link, live data, GPS and disk are required; logs
+/// and the session are shown as "will start" so the operator can see what the action does.
+/// </summary>
+public sealed partial class PreflightViewModel : ObservableObject, IDisposable
+{
+    private const long MinimumFreeBytes = 200L * 1024 * 1024;
+    private const int MinimumSatellites = 3;
+
+    private readonly GcsAppServices _services;
+    private readonly TelemetryHealthViewModel _telemetry;
+    private readonly SessionsViewModel _sessions;
+    private readonly LogViewModel _logs;
+    private readonly IAppDialogs _dialogs;
+    private readonly DispatcherTimer _timer;
+    private bool _disposed;
+
+    public PreflightViewModel(
+        GcsAppServices services,
+        TelemetryHealthViewModel telemetry,
+        SessionsViewModel sessions,
+        LogViewModel logs,
+        IAppDialogs dialogs)
+    {
+        _services = services;
+        _telemetry = telemetry;
+        _sessions = sessions;
+        _logs = logs;
+        _dialogs = dialogs;
+
+        LinkCheck = new PreflightCheckViewModel("Link", required: true);
+        DataCheck = new PreflightCheckViewModel("Telemetry", required: true);
+        GpsCheck = new PreflightCheckViewModel("GPS", required: true);
+        LogsCheck = new PreflightCheckViewModel("Logs", required: false);
+        SessionCheck = new PreflightCheckViewModel("Session", required: false);
+        DiskCheck = new PreflightCheckViewModel("Disk", required: true);
+
+        Checks = new ObservableCollection<PreflightCheckViewModel>
+        {
+            LinkCheck,
+            DataCheck,
+            GpsCheck,
+            LogsCheck,
+            SessionCheck,
+            DiskCheck,
+        };
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer.Tick += OnTick;
+        _timer.Start();
+
+        Refresh();
+    }
+
+    private void OnTick(object? sender, EventArgs e) => Refresh();
+
+    public ObservableCollection<PreflightCheckViewModel> Checks { get; }
+
+    public PreflightCheckViewModel LinkCheck { get; }
+
+    public PreflightCheckViewModel DataCheck { get; }
+
+    public PreflightCheckViewModel GpsCheck { get; }
+
+    public PreflightCheckViewModel LogsCheck { get; }
+
+    public PreflightCheckViewModel SessionCheck { get; }
+
+    public PreflightCheckViewModel DiskCheck { get; }
+
+    [ObservableProperty]
+    private string status = "Checking readiness…";
+
+    [ObservableProperty]
+    private bool canAct;
+
+    [ObservableProperty]
+    private bool isBusy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActionLabel))]
+    private bool isFlightActive;
+
+    public string ActionLabel => IsFlightActive ? "End flight" : "Start flight";
+
+    /// <summary>Starts or ends the flight; one button, one explicit action.</summary>
+    [RelayCommand]
+    private async Task ToggleFlightAsync()
+    {
+        if (IsBusy)
+            return;
+
+        if (IsFlightActive)
+        {
+            await EndFlightAsync();
+            return;
+        }
+
+        await StartFlightAsync();
+    }
+
+    private async Task StartFlightAsync()
+    {
+        if (!CanAct)
+        {
+            Status = $"Not ready: {FirstBlocker()}";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            if (!_logs.ArmAll())
+            {
+                Status = $"Could not open every CSV log: {_services.CsvLogger.LastError}";
+                _services.EventLog.Write(
+                    FlightEventKind.Session,
+                    FlightEventSeverity.Danger,
+                    "Flight start aborted: logging could not be armed",
+                    _services.CsvLogger.LastError,
+                    "session");
+                return;
+            }
+
+            if (!_sessions.StartSession())
+            {
+                _logs.DisarmAll();
+                Status = _sessions.Error ?? "The flight session could not start.";
+                return;
+            }
+
+            bool mqtt = _logs.StartMqttForFlight();
+            _services.EventLog.Write(
+                FlightEventKind.Session,
+                FlightEventSeverity.Info,
+                "Flight started",
+                mqtt ? "Logs armed; MQTT running" : "Logs armed; MQTT not started",
+                "session");
+
+            Status = mqtt
+                ? "Flight started: session recording, logs armed, MQTT running."
+                : "Flight started: session recording and logs armed.";
+            Refresh();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task EndFlightAsync()
+    {
+        if (!_dialogs.Confirm(
+                "End the flight?\n\nThe flight session closes, CSV logs stop and MQTT publishing stops.",
+                "End flight"))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            _services.EventLog.Write(
+                FlightEventKind.Session,
+                FlightEventSeverity.Info,
+                "Flight ending",
+                source: "session");
+
+            await _logs.StopMqttForFlightAsync();
+            FlightSessionManifest? manifest = _sessions.StopSession();
+            _logs.DisarmAll();
+
+            Status = manifest is null
+                ? "Flight ended; no session manifest was available."
+                : $"Flight ended: {manifest.Id} · {manifest.Frames:N0} frames saved.";
+            Refresh();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>Re-samples every readiness check and the action state.</summary>
+    public void Refresh()
+    {
+        bool link = _services.LinkConnected;
+        LinkCheck.Set(link ? "ok" : "bad", link
+            ? $"Connected ({_services.Settings.Link.Kind})"
+            : "Telemetry link closed");
+
+        TimeSpan? age = _services.LastLiveFrameAge;
+        bool data = link && (age is { } liveAge ? liveAge <= TimeSpan.FromSeconds(3) : false);
+        DataCheck.Set(data ? "ok" : "bad", data
+            ? $"Live · last frame {age!.Value.TotalSeconds:0.0} s ago"
+            : link ? "No live frame in the last 3 s" : "Waiting for the link");
+
+        ContainerTelemetry? container = _services.LastLivePacket?.Container;
+        bool gps = data
+            && container is not null
+            && GeoDistance.HasFix(container.Latitude, container.Longitude)
+            && container.GpsSatellites >= MinimumSatellites;
+        GpsCheck.Set(gps ? "ok" : "bad", container is null
+            ? "No GPS frame yet"
+            : $"{container.GpsSatellites} satellites"
+              + (GeoDistance.HasFix(container.Latitude, container.Longitude) ? " · fix" : " · no fix"));
+
+        int streams = _logs.Switches.Count;
+        int armed = _logs.Switches.Count(item => item.LogOn);
+        bool logs = streams > 0 && armed == streams;
+        LogsCheck.Set(
+            logs ? "ok" : "warn",
+            logs ? $"{armed}/{streams} streams armed" : $"Will arm {streams} stream(s)");
+
+        bool recording = _sessions.IsRecording;
+        SessionCheck.Set(
+            recording ? "ok" : "warn",
+            recording ? "Recording" : "Will start a new session");
+
+        (bool disk, string diskText) = CheckDisk();
+        DiskCheck.Set(disk ? "ok" : "bad", diskText);
+
+        bool replaying = _services.Replay.IsRunning;
+        bool required = link && data && gps && disk;
+        IsFlightActive = recording;
+        CanAct = !IsBusy && (recording || (required && !replaying));
+
+        if (recording)
+        {
+            Status = _sessions.ActiveStatus;
+        }
+        else if (replaying)
+        {
+            Status = "A replay owns the station. Close it before starting a flight.";
+        }
+        else if (required)
+        {
+            Status = $"Ready. Start flight arms {streams} log stream(s) and opens a session.";
+        }
+        else
+        {
+            Status = $"Not ready: {FirstBlocker()}";
+        }
+    }
+
+    private (bool Ok, string Text) CheckDisk()
+    {
+        try
+        {
+            string directory = _sessions.SessionsDirectory;
+            string? root = Path.GetPathRoot(Path.GetFullPath(directory));
+            if (string.IsNullOrWhiteSpace(root))
+                return (false, "Cannot resolve the session drive");
+
+            var drive = new DriveInfo(root);
+            long free = drive.AvailableFreeSpace;
+            string text = $"{free / (1024.0 * 1024.0 * 1024.0):0.0} GB free";
+            return (free >= MinimumFreeBytes, text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return (false, "Session drive is not readable");
+        }
+    }
+
+    private string FirstBlocker()
+    {
+        foreach (PreflightCheckViewModel check in Checks)
+        {
+            if (check.Required && check.State != "ok")
+                return $"{check.Label} — {check.Detail}";
+        }
+
+        return "required checks are still pending";
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _timer.Stop();
+        _timer.Tick -= OnTick;
+    }
+}
+
+/// <summary>One readiness row: label, current detail and ok/warn/bad state.</summary>
+public sealed partial class PreflightCheckViewModel : ObservableObject
+{
+    public PreflightCheckViewModel(string label, bool required)
+    {
+        Label = label;
+        Required = required;
+    }
+
+    public string Label { get; }
+
+    /// <summary>Required checks can block Start flight; advisory checks only explain.</summary>
+    public bool Required { get; }
+
+    [ObservableProperty]
+    private string detail = "Checking…";
+
+    /// <summary>ok / warn / bad — the view maps it onto the palette.</summary>
+    [ObservableProperty]
+    private string state = "warn";
+
+    public void Set(string state, string detail)
+    {
+        State = state;
+        Detail = detail;
+    }
+}

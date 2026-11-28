@@ -35,12 +35,94 @@
               Margin="0,0,8,8">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
+            <!-- Preflight: the required checks are explicit and the one action arms
+                 logs, opens the session and starts MQTT when configured. -->
+            <Border Grid.Row="0"
+                    Padding="12,8"
+                    Margin="0,0,0,8"
+                    AutomationProperties.Name="Flight readiness">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Border.Card}" />
+                </Border.Style>
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right"
+                            Content="{Binding Preflight.ActionLabel}"
+                            Command="{Binding Preflight.ToggleFlightCommand}"
+                            Style="{StaticResource Button.Cta}"
+                            IsEnabled="{Binding Preflight.CanAct}"
+                            VerticalAlignment="Center"
+                            Margin="12,0,0,0"
+                            ToolTip="{Binding Preflight.Status}"
+                            AutomationProperties.Name="{Binding Preflight.ActionLabel}" />
+
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="FLIGHT READINESS"
+                                       Style="{StaticResource Text.Label}"
+                                       Foreground="{StaticResource Brush.Navy}"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Preflight.Status}"
+                                       Style="{StaticResource Text.Muted}"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="12,0,0,0"
+                                       VerticalAlignment="Center"
+                                       ToolTip="{Binding Preflight.Status}" />
+                        </DockPanel>
+
+                        <ItemsControl ItemsSource="{Binding Preflight.Checks}" Margin="0,6,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="8,4"
+                                            Margin="0,0,6,0"
+                                            ToolTip="{Binding Detail}">
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
+                                                <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding State}" Value="ok">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
+                                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Success}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State}" Value="warn">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.WarningBg}" />
+                                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Warning}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State}" Value="bad">
+                                                        <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Label}"
+                                                       FontSize="10" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Muted}"
+                                                       FontSize="10" MaxWidth="150"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <!-- Replay transport: visible only while a replay owns the station, so a
                  paused or running recording can be scrubbed without leaving the map. -->
-            <Border Grid.Row="0"
+            <Border Grid.Row="1"
                     Padding="12,6"
                     Margin="0,0,0,8"
                     AutomationProperties.Name="Replay transport">
@@ -124,7 +206,7 @@
                 </DockPanel>
             </Border>
 
-            <views:MapView Grid.Row="1" DataContext="{Binding Map}" />
+            <views:MapView Grid.Row="2" DataContext="{Binding Map}" />
         </Grid>
 
         <!-- ================= telemetry column (spans both rows) ================= -->

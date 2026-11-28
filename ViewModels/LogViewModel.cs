@@ -53,8 +53,73 @@ public sealed partial class LogViewModel : ObservableObject
         _services.ProfileChanged += OnProfileChanged;
     }
 
-    /// <summary>Container switch first, then one switch per declared payload, in profile order.</summary>
+    /// <summary>Groups the CSV switches in profile order: container, then each payload.</summary>
     public ObservableCollection<LogSwitchViewModel> Switches { get; }
+
+    /// <summary>
+    /// Arms every CSV stream (container + all payloads) for a flight start. Returns false
+    /// when any stream could not open; the successfully opened streams stay open so the
+    /// operator can see exactly which one failed.
+    /// </summary>
+    public bool ArmAll()
+    {
+        bool all = true;
+
+        foreach (LogSwitchViewModel item in Switches)
+        {
+            if (item.LogOn)
+                continue;
+
+            bool started = _services.CsvLogger.Start(item.Kind);
+            item.SyncFromLogger(started);
+            all &= started;
+        }
+
+        SetStatus(
+            all,
+            all
+                ? $"Flight logging armed: {Switches.Count} stream(s)."
+                : $"Some logs could not open: {_services.CsvLogger.LastError}");
+
+        return all;
+    }
+
+    /// <summary>Closes every CSV stream and reports the result.</summary>
+    public void DisarmAll()
+    {
+        foreach (LogSwitchViewModel item in Switches)
+        {
+            _services.CsvLogger.Stop(item.Kind);
+            item.SyncFromLogger(false);
+        }
+
+        SetStatus(true, "Flight logging stopped.");
+    }
+
+    /// <summary>Starts MQTT when the broker is configured; true when disabled or running.</summary>
+    public bool StartMqttForFlight()
+    {
+        if (!_services.Settings.EffectiveMqtt.Enabled)
+            return true;
+
+        if (MqttRunning)
+            return true;
+
+        _services.Mqtt.Start();
+        MqttRunning = _services.Mqtt.IsRunning;
+        HasError = !MqttRunning;
+        Status = MqttRunning
+            ? $"MQTT publishing to {_services.Settings.MqttTopic}"
+            : "MQTT failed to start; the flight can continue without it.";
+        return MqttRunning;
+    }
+
+    /// <summary>Stops MQTT if this station started it; safe when already stopped.</summary>
+    public async Task StopMqttForFlightAsync()
+    {
+        if (MqttRunning)
+            await StopMqttAsync();
+    }
 
     [ObservableProperty]
     private bool mqttRunning;
@@ -95,6 +160,9 @@ public sealed partial class LogViewModel : ObservableObject
     private void Toggle(CsvLogKind kind, bool enabled)
     {
         var ok = enabled ? _services.CsvLogger.Start(kind) : _services.CsvLogger.Stop(kind);
+
+        if (!ok && enabled)
+            Switches.FirstOrDefault(item => item.Kind == kind)?.SyncFromLogger(false);
 
         SetStatus(
             ok,
@@ -244,6 +312,9 @@ public sealed partial class LogSwitchViewModel : ObservableObject
     /// <summary>Display name: "Container", "Payload 1" or a custom profile label.</summary>
     public string Label { get; }
 
+    /// <summary>The stream this switch controls (used by the flight-arm action).</summary>
+    public CsvLogKind Kind => _kind;
+
     /// <summary>Absolute path of this stream's CSV, shown as a tooltip.</summary>
     public string FilePath => _services.CsvLogger.FilePath(_kind);
 
@@ -256,5 +327,31 @@ public sealed partial class LogSwitchViewModel : ObservableObject
     /// <summary>Raised when the operator flips the switch (never during seeding).</summary>
     public event EventHandler<bool>? Toggled;
 
-    partial void OnLogOnChanged(bool value) => Toggled?.Invoke(this, value);
+    /// <summary>
+    /// Mirrors a model-side change (flight arm/disarm, failed open) without re-entering
+    /// the operator toggle path.
+    /// </summary>
+    public void SyncFromLogger(bool on)
+    {
+        if (LogOn == on)
+            return;
+
+        _syncingFromModel = true;
+        try
+        {
+            LogOn = on;
+        }
+        finally
+        {
+            _syncingFromModel = false;
+        }
+    }
+
+    private bool _syncingFromModel;
+
+    partial void OnLogOnChanged(bool value)
+    {
+        if (!_syncingFromModel)
+            Toggled?.Invoke(this, value);
+    }
 }
