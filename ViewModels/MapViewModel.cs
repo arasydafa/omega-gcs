@@ -109,6 +109,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _containerAltitude;
 
+    /// <summary>Center the map on the first replay fix after a session review starts.</summary>
+    private bool _centerOnNextFix;
+
     /// <summary>GCS position from the Windows location service.</summary>
     [ObservableProperty]
     private double _gcsLatitude;
@@ -286,6 +289,12 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     /// </summary>
     public event EventHandler? ContainerFixChanged;
 
+    /// <summary>Ask the map host to center on the container (or the GCS when it has no fix).</summary>
+    public event EventHandler? RecenterRequested;
+
+    [RelayCommand]
+    private void Recenter() => RecenterRequested?.Invoke(this, EventArgs.Empty);
+
     [RelayCommand]
     private void SelectSatellite() => Layer = MapLayer.Satellite;
 
@@ -319,6 +328,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         ContainerLatitude = 0;
         ContainerLongitude = 0;
         ContainerAltitude = 0;
+        _centerOnNextFix = true;
         ContainerFixChanged?.Invoke(this, EventArgs.Empty);
         UpdateDistance();
     }
@@ -357,6 +367,12 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
         ContainerFixChanged?.Invoke(this, EventArgs.Empty);
         AppendTrailPoint();
+
+        if (_centerOnNextFix && HasContainerFix)
+        {
+            _centerOnNextFix = false;
+            RecenterRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>

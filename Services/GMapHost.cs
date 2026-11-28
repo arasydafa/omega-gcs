@@ -93,6 +93,7 @@ public sealed class GMapHost : IDisposable
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.ContainerFixChanged += OnContainerFix;
+        viewModel.RecenterRequested += OnRecenterRequested;
 
         // The tab drops its visual tree on every switch, so a fresh host must redraw the
         // trail the previous one was showing. Seed first, then subscribe: a point landing
@@ -221,6 +222,26 @@ public sealed class GMapHost : IDisposable
             return;
 
         OnUi(UpdateContainerMarker);
+    }
+
+    /// <summary>Moves the viewport to the container (or the GCS when there is no fix).</summary>
+    private void OnRecenterRequested(object? sender, EventArgs e)
+    {
+        if (_disposed)
+            return;
+
+        OnUi(() =>
+        {
+            if (_viewModel.HasContainerFix)
+            {
+                _centeredOnContainer = true;
+                _map.Position = new PointLatLng(_viewModel.ContainerLatitude, _viewModel.ContainerLongitude);
+            }
+            else if (_viewModel.LocationOk)
+            {
+                _map.Position = new PointLatLng(_viewModel.GcsLatitude, _viewModel.GcsLongitude);
+            }
+        });
     }
 
     private void UpdateContainerMarker()
@@ -462,6 +483,7 @@ public sealed class GMapHost : IDisposable
         _disposed = true;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.ContainerFixChanged -= OnContainerFix;
+        _viewModel.RecenterRequested -= OnRecenterRequested;
         _viewModel.TrailAppended -= OnTrailAppended;
         _viewModel.TrailTrimmed -= OnTrailTrimmed;
         _viewModel.TrailCleared -= OnTrailCleared;

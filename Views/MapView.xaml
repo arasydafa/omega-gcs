@@ -295,6 +295,14 @@
                           IsChecked="{Binding TrailVisible, Mode=TwoWay}"
                           Margin="0,2,0,0"
                           HorizontalAlignment="Left" />
+
+                <Button Style="{StaticResource Button.Toolbar}"
+                        Content="Recenter"
+                        Command="{Binding RecenterCommand}"
+                        Margin="0,4,0,0"
+                        Padding="8,4"
+                        AutomationProperties.Name="Recenter the map"
+                        ToolTip="Center on the container, or on the GCS when the container has no fix" />
             </StackPanel>
         </StackPanel>
         </ScrollViewer>
