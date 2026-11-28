@@ -118,6 +118,18 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         if (IsRecording)
             return true;
 
+        if (Playback.IsPlaying)
+        {
+            Error = "Stop the session review before starting a live session.";
+            return false;
+        }
+
+        if (_services.Replay.IsRunning)
+        {
+            Error = "Stop the CSV replay before starting a live session.";
+            return false;
+        }
+
         var options = new FlightSessionOptions
         {
             Directory = SessionsDirectory,
