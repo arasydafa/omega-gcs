@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -25,6 +26,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
 
     private IReadOnlyList<SessionFrame> _frames = Array.Empty<SessionFrame>();
     private FlightSessionEntry? _session;
+    private bool _frameFileExists;
     private int _index;
     private bool _syncingPosition;
     private bool _ownsReplayState;
@@ -102,7 +104,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
     [ObservableProperty]
     private string? error;
 
-    public bool HasFrames => Count > 0;
+    public bool HasFrames => _frameFileExists || Count > 0;
 
     public bool CanPlay => HasFrames;
 
@@ -114,14 +116,17 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         ? "—"
         : $"{Math.Min(Position + 1, Count).ToString(CultureInfo.InvariantCulture)} / {Count.ToString(CultureInfo.InvariantCulture)} frames";
 
-    /// <summary>Loads a session's frame log; stops any review already running.</summary>
+    /// <summary>Loads a session's review state; the frame log itself waits for Play.</summary>
     public void Load(FlightSessionEntry? session)
     {
         StopPlayback(rewind: true);
         _session = session;
         _frames = Array.Empty<SessionFrame>();
+        _frameFileExists = session is not null && File.Exists(session.FramesPath);
         Count = 0;
         Position = 0;
+        OnPropertyChanged(nameof(HasFrames));
+        OnPropertyChanged(nameof(CanPlay));
 
         if (session is null)
         {
@@ -130,12 +135,45 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
             return;
         }
 
-        _frames = FlightSessionRecorder.LoadFrames(session.FramesPath, out string? error);
+        if (!_frameFileExists)
+        {
+            Status = "This session has no replayable frame log.";
+            Error = "Only sessions recorded after frame capture was added can replay on the map.";
+            return;
+        }
+
+        Status = "Ready to load the saved frame log.";
+        Error = null;
+    }
+
+    /// <summary>Reads the frame log on first use; selection alone never pays this cost.</summary>
+    private bool EnsureFramesLoaded()
+    {
+        if (_frames.Count > 0)
+            return true;
+
+        if (_session is null || !_frameFileExists)
+        {
+            Error = "This session has no frame log.";
+            return false;
+        }
+
+        _frames = FlightSessionRecorder.LoadFrames(_session.FramesPath, out string? error);
         Count = _frames.Count;
-        Error = error;
-        Status = error is null
-            ? $"Ready to review {Count.ToString("N0", CultureInfo.InvariantCulture)} recorded frames."
-            : "This session has no replayable frame log.";
+
+        if (error is not null || _frames.Count == 0)
+        {
+            _frameFileExists = false;
+            Error = error ?? "The session frame log is empty.";
+            Status = "This session has no replayable frame log.";
+            OnPropertyChanged(nameof(HasFrames));
+            OnPropertyChanged(nameof(CanPlay));
+            return false;
+        }
+
+        Error = null;
+        Status = $"Loaded {Count.ToString("N0", CultureInfo.InvariantCulture)} frames.";
+        return true;
     }
 
     [RelayCommand]
@@ -194,13 +232,6 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
 
     private void StartPlayback()
     {
-        if (_frames.Count == 0)
-        {
-            Error = "This session has no frame log. Only sessions recorded after frame capture was added can replay.";
-            Status = "No replayable frames.";
-            return;
-        }
-
         if (_services.SessionRecorder.IsRecording)
         {
             Error = "Stop the live flight session before reviewing a saved one.";
@@ -218,6 +249,9 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
             Error = "Stop the CSV replay before reviewing a saved session.";
             return;
         }
+
+        if (!EnsureFramesLoaded())
+            return;
 
         if (IsPaused)
         {
