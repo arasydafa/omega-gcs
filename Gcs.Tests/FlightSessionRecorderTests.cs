@@ -83,12 +83,25 @@ public sealed class FlightSessionRecorderTests : IDisposable
         Assert.True(session.IsComplete);
         Assert.Equal("2722 · Range", session.TeamText);
         Assert.True(File.Exists(session.TrackPath));
+        Assert.True(File.Exists(session.FramesPath));
 
         string[] track = File.ReadAllLines(session.TrackPath);
         Assert.Equal(3, track.Length);
         Assert.Equal(FlightSessionRecorder.TrackHeader, track[0]);
         Assert.StartsWith("2026-10-28T12:00:00", track[1], StringComparison.Ordinal);
         Assert.Contains("-6.2", track[1], StringComparison.Ordinal);
+
+        IReadOnlyList<SessionFrame> frames =
+            FlightSessionRecorder.LoadFrames(session.FramesPath, out string? frameError);
+        Assert.Null(frameError);
+        Assert.Equal(3, frames.Count);
+        Assert.Contains("-6.2", frames[0].Line, StringComparison.Ordinal);
+
+        IReadOnlyList<SessionTrackPoint> points = FlightSessionRecorder.ReadTrack(session.TrackPath);
+        Assert.Equal(2, points.Count);
+        Assert.Equal(-6.2010, points[1].Latitude);
+        Assert.Equal(120, points[1].Altitude);
+        Assert.Equal(10, points[1].Satellites);
     }
 
     [Fact]
@@ -203,6 +216,17 @@ public sealed class FlightSessionRecorderTests : IDisposable
     }
 
     [Fact]
+    public void Missing_Frame_Log_Is_Reported()
+    {
+        IReadOnlyList<SessionFrame> frames =
+            FlightSessionRecorder.LoadFrames(Path.Combine(_dir, "missing.jsonl"), out string? error);
+
+        Assert.Empty(frames);
+        Assert.Contains("no frame log", error);
+        Assert.Empty(FlightSessionRecorder.ReadTrack(Path.Combine(_dir, "missing.csv")));
+    }
+
+    [Fact]
     public void Gpx_Export_Rejects_A_Session_With_No_Fixes()
     {
         using (var recorder = new FlightSessionRecorder(_dir, () => _now))
@@ -236,7 +260,9 @@ public sealed class FlightSessionRecorderTests : IDisposable
                 SoftwareState = softwareState,
                 PacketCount = 1,
             },
-            RawLine = string.Empty,
+            RawLine = string.Create(
+                CultureInfo.InvariantCulture,
+                $"RAW,{latitude},{longitude},{altitude}"),
             RawFields = Array.Empty<string>(),
             ReceivedAt = DateTimeOffset.Parse("2026-10-28T12:00:00Z", CultureInfo.InvariantCulture),
         };

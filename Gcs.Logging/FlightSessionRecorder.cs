@@ -50,12 +50,18 @@ public sealed record FlightSessionEntry(string DirectoryPath, FlightSessionManif
 {
     public const string ManifestFileName = "session.json";
     public const string TrackFileName = "track.csv";
+    public const string FramesFileName = "frames.jsonl";
+    public const string EventsFileName = "events.jsonl";
 
     public string Id => string.IsNullOrWhiteSpace(Manifest.Id)
         ? Path.GetFileName(DirectoryPath)
         : Manifest.Id;
 
     public string TrackPath => Path.Combine(DirectoryPath, TrackFileName);
+
+    public string FramesPath => Path.Combine(DirectoryPath, FramesFileName);
+
+    public string EventsPath => Path.Combine(DirectoryPath, EventsFileName);
 
     public string ManifestPath => Path.Combine(DirectoryPath, ManifestFileName);
 
@@ -129,6 +135,20 @@ public sealed record FlightSessionEntry(string DirectoryPath, FlightSessionManif
     public string LastStateText => string.IsNullOrWhiteSpace(Manifest.LastSoftwareState) ? "—" : Manifest.LastSoftwareState;
 }
 
+/// <summary>One timestamped raw wire line recorded during a flight session.</summary>
+public sealed record SessionFrame(DateTimeOffset At, string Line);
+
+/// <summary>One GPS fix from a session track, ready for review UI and charts.</summary>
+public sealed record SessionTrackPoint(
+    DateTimeOffset At,
+    double Latitude,
+    double Longitude,
+    double Altitude,
+    int PacketCount,
+    string Mode,
+    int Satellites,
+    string SoftwareState);
+
 /// <summary>
 /// Records one flight session: a profile-snapshotted manifest plus a track CSV for the
 /// valid GPS fixes. It is deliberately independent of the CSV telemetry logs: those are
@@ -150,10 +170,16 @@ public sealed class FlightSessionRecorder : IDisposable
         PropertyNameCaseInsensitive = true,
     };
 
+    private static readonly JsonSerializerOptions FrameWriteOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     private readonly object _gate = new();
     private readonly Func<DateTimeOffset> _clock;
 
     private StreamWriter? _track;
+    private StreamWriter? _frames;
     private FlightSessionManifest? _manifest;
     private string? _directory;
     private double? _lastLatitude;
@@ -236,6 +262,13 @@ public sealed class FlightSessionRecorder : IDisposable
                 };
                 _track.WriteLine(TrackHeader);
 
+                string framesPath = Path.Combine(directory, FlightSessionEntry.FramesFileName);
+                var frameStream = new FileStream(framesPath, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite);
+                _frames = new StreamWriter(frameStream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
+                {
+                    AutoFlush = true,
+                };
+
                 _directory = directory;
                 _lastLatitude = null;
                 _lastLongitude = null;
@@ -260,7 +293,9 @@ public sealed class FlightSessionRecorder : IDisposable
             catch (Exception ex)
             {
                 _track?.Dispose();
+                _frames?.Dispose();
                 _track = null;
+                _frames = null;
                 _manifest = null;
                 _directory = null;
                 return Fail($"Cannot start flight session: {ex.Message}");
@@ -279,6 +314,15 @@ public sealed class FlightSessionRecorder : IDisposable
             try
             {
                 ContainerTelemetry c = packet.Container;
+
+                // The full wire line is what makes a session replayable: the track CSV
+                // only carries the GPS fixes, not the telemetry the charts need.
+                if (!string.IsNullOrWhiteSpace(packet.RawLine))
+                {
+                    _frames?.WriteLine(JsonSerializer.Serialize(
+                        new SessionFrame(packet.ReceivedAt, packet.RawLine),
+                        FrameWriteOptions));
+                }
 
                 double? minAltitude = _manifest.MinAltitude is double min
                     ? Math.Min(min, c.Altitude)
@@ -367,6 +411,10 @@ public sealed class FlightSessionRecorder : IDisposable
 
             try
             {
+                _frames?.Flush();
+                _frames?.Dispose();
+                _frames = null;
+
                 _track.Flush();
                 _track.Dispose();
                 _track = null;
@@ -399,6 +447,13 @@ public sealed class FlightSessionRecorder : IDisposable
             _disposed = true;
             try
             {
+                if (_frames is not null)
+                {
+                    _frames.Flush();
+                    _frames.Dispose();
+                    _frames = null;
+                }
+
                 if (_track is not null && _manifest is not null)
                 {
                     _track.Flush();
@@ -421,6 +476,7 @@ public sealed class FlightSessionRecorder : IDisposable
             }
 
             _track = null;
+            _frames = null;
         }
     }
 
@@ -460,6 +516,102 @@ public sealed class FlightSessionRecorder : IDisposable
         return sessions
             .OrderByDescending(session => session.Manifest.StartedAt)
             .ToArray();
+    }
+
+    /// <summary>Reads the timestamped raw frame log; empty with <paramref name="error"/> on failure.</summary>
+    public static IReadOnlyList<SessionFrame> LoadFrames(string path, out string? error)
+    {
+        error = null;
+
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            error = "The session has no frame log.";
+            return Array.Empty<SessionFrame>();
+        }
+
+        var frames = new List<SessionFrame>();
+
+        try
+        {
+            foreach (string line in File.ReadLines(path))
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                try
+                {
+                    SessionFrame? frame = JsonSerializer.Deserialize<SessionFrame>(line, ReadOptions);
+                    if (frame is not null && !string.IsNullOrWhiteSpace(frame.Line))
+                        frames.Add(frame);
+                }
+                catch (JsonException)
+                {
+                    // One torn line must not hide the rest of the flight.
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+            return Array.Empty<SessionFrame>();
+        }
+
+        if (frames.Count == 0)
+        {
+            error = "The session frame log is empty.";
+            return Array.Empty<SessionFrame>();
+        }
+
+        return frames;
+    }
+
+    /// <summary>Reads the GPS track CSV without requiring a manifest.</summary>
+    public static IReadOnlyList<SessionTrackPoint> ReadTrack(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return Array.Empty<SessionTrackPoint>();
+
+        var points = new List<SessionTrackPoint>();
+
+        try
+        {
+            foreach (string line in File.ReadLines(path).Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                string[] cells = line.Split(',');
+                if (cells.Length < 8)
+                    continue;
+
+                if (!TryParseUtc(cells[0], out DateTimeOffset at)
+                    || !double.TryParse(cells[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double latitude)
+                    || !double.TryParse(cells[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double longitude)
+                    || !double.TryParse(cells[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double altitude))
+                {
+                    continue;
+                }
+
+                _ = int.TryParse(cells[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int packets);
+                _ = int.TryParse(cells[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out int satellites);
+
+                points.Add(new SessionTrackPoint(
+                    at,
+                    latitude,
+                    longitude,
+                    altitude,
+                    packets,
+                    cells[5],
+                    satellites,
+                    cells[7]));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Array.Empty<SessionTrackPoint>();
+        }
+
+        return points;
     }
 
     /// <summary>Writes a human-readable Markdown summary; false with <paramref name="error"/> on failure.</summary>
