@@ -86,24 +86,16 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     private void ToggleSession()
     {
         if (IsRecording)
-        {
-            FlightSessionManifest? manifest = _services.SessionRecorder.Stop();
-            IsRecording = false;
+            StopSession();
+        else
+            StartSession();
+    }
 
-            if (manifest is null)
-            {
-                Error = _services.SessionRecorder.LastError ?? "No session was recording.";
-                UpdateActiveStatus();
-                return;
-            }
-
-            Error = null;
-            RefreshSessions();
-            SelectedSession = Sessions.FirstOrDefault(s => s.Id == manifest.Id) ?? SelectedSession;
-            ActiveStatus =
-                $"Saved {manifest.Id} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points.";
-            return;
-        }
+    /// <summary>Starts a flight session; false with <see cref="Error"/> when it cannot.</summary>
+    public bool StartSession()
+    {
+        if (IsRecording)
+            return true;
 
         var options = new FlightSessionOptions
         {
@@ -119,12 +111,68 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         {
             Error = _services.SessionRecorder.LastError ?? "Could not start the session.";
             IsRecording = false;
-            return;
+            _services.EventLog.Write(
+                FlightEventKind.Session,
+                FlightEventSeverity.Danger,
+                "Flight session could not start",
+                _services.SessionRecorder.LastError,
+                "session");
+            return false;
         }
 
         Error = null;
         IsRecording = true;
+        ActiveStatus = "RECORDING · 00:00:00 · waiting for the first frame";
+
+        if (_services.SessionRecorder.CurrentDirectory is string directory)
+        {
+            _services.EventLog.StartSession(directory);
+            _services.EventLog.Write(
+                FlightEventKind.Session,
+                FlightEventSeverity.Info,
+                $"Flight session {_services.SessionRecorder.ActiveManifest?.Id} started",
+                $"Profile: {options.ProfileName}",
+                "session");
+        }
+
         UpdateActiveStatus();
+        return true;
+    }
+
+    /// <summary>Closes the active session and returns its final manifest.</summary>
+    public FlightSessionManifest? StopSession()
+    {
+        FlightSessionManifest? manifest = _services.SessionRecorder.Stop();
+        IsRecording = false;
+
+        if (manifest is null)
+        {
+            Error = _services.SessionRecorder.LastError ?? "No session was recording.";
+            _services.EventLog.Write(
+                FlightEventKind.Session,
+                FlightEventSeverity.Warning,
+                "Flight session stop requested with no active session",
+                _services.SessionRecorder.LastError,
+                "session");
+            _services.EventLog.EndSession();
+            UpdateActiveStatus();
+            return null;
+        }
+
+        _services.EventLog.Write(
+            FlightEventKind.Session,
+            FlightEventSeverity.Info,
+            $"Flight session {manifest.Id} saved",
+            $"{manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points · {manifest.DistanceMeters:N0} m",
+            "session");
+        _services.EventLog.EndSession();
+
+        Error = null;
+        RefreshSessions();
+        SelectedSession = Sessions.FirstOrDefault(s => s.Id == manifest.Id) ?? SelectedSession;
+        ActiveStatus =
+            $"Saved {manifest.Id} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points.";
+        return manifest;
     }
 
     [RelayCommand]
@@ -240,5 +288,19 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _clock.Stop();
+
+        // The recorder itself is finalized by GcsAppServices.Dispose; stamp the event
+        // mirror now so a station exit is explained in the session record.
+        if (_services.SessionRecorder.IsRecording)
+        {
+            _services.EventLog.Write(
+                FlightEventKind.Session,
+                FlightEventSeverity.Warning,
+                "Flight session closed by station exit",
+                _services.SessionRecorder.ActiveManifest?.Id,
+                "session");
+        }
+
+        _services.EventLog.EndSession();
     }
 }

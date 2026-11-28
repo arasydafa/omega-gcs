@@ -1,0 +1,332 @@
+<UserControl x:Class="Omega_Ground_Control_Station.Views.EventsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="820" d:DesignWidth="1200">
+    <!--
+        Station event timeline: the durable record behind incident review. The list is
+        newest first; the detail card shows the raw detail line (a command, fault reason
+        or state transition) without truncation.
+    -->
+    <UserControl.Resources>
+        <Style x:Key="EventList" TargetType="ListBox">
+            <Setter Property="Background" Value="{StaticResource Brush.Panel}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+
+        <Style x:Key="EventRow" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row"
+                                Background="Transparent"
+                                BorderBrush="{StaticResource Brush.Border}"
+                                BorderThickness="0,0,0,1"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="3" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="Accent" Grid.Column="0" Width="3"
+                                        Background="{StaticResource Brush.Navy}" Visibility="Collapsed" />
+                                <ContentPresenter Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource Brush.Surface}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource Brush.NavyBg}" />
+                                <Setter TargetName="Accent" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SeverityDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Fill" Value="{StaticResource Brush.Info}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,5,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource Space.6}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Station events" Style="{StaticResource Text.Heading}"
+                           Foreground="{StaticResource Brush.Navy}" />
+                <TextBlock Text="Link transitions, commands, state changes and alarms. The daily log is always written; an active flight session also mirrors it into its folder."
+                           Style="{StaticResource Text.Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Refresh" Style="{StaticResource Button.Toolbar}"
+                        Command="{Binding RefreshCommand}"
+                        ToolTip="Reload the current daily event log" />
+                <Button Content="Open folder" Style="{StaticResource Button.Toolbar}" Margin="0"
+                        Command="{Binding OpenEventsFolderCommand}"
+                        ToolTip="Open the Events folder in the file explorer" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="420" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="2,0,2,8">
+                    <TextBlock DockPanel.Dock="Left" Text="NEWEST FIRST" Style="{StaticResource Text.Label}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding EventsSummary}"
+                               Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" />
+                </DockPanel>
+
+                <Grid Grid.Row="1">
+                    <ListBox ItemsSource="{Binding Events}"
+                             SelectedItem="{Binding SelectedEvent}"
+                             Style="{StaticResource EventList}"
+                             ItemContainerStyle="{StaticResource EventRow}"
+                             AutomationProperties.Name="Station event log">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Ellipse Grid.Column="0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse" BasedOn="{StaticResource SeverityDot}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Severity}" Value="warn">
+                                                        <Setter Property="Fill" Value="{StaticResource Brush.Warning}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Severity}" Value="danger">
+                                                        <Setter Property="Fill" Value="{StaticResource Brush.Danger}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+
+                                    <StackPanel Grid.Column="1" Margin="9,0,0,0">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}"
+                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Foreground="{StaticResource Brush.Muted}" />
+                                            <TextBlock Text="{Binding KindText}"
+                                                       Style="{StaticResource Text.Label}" FontSize="10"
+                                                       Foreground="{StaticResource Brush.Navy}" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Message}"
+                                                   Style="{StaticResource Text.Default}"
+                                                   FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextAlignment="Center"
+                               MaxWidth="280"
+                               Text="No events yet. Link transitions, commands and alarms will appear here.">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasEvents}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Grid>
+
+            <Border Grid.Column="2" Style="{StaticResource Border.Card}" Padding="20">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="{StaticResource Brush.DangerBg}"
+                            CornerRadius="{StaticResource Radius.Sm}"
+                            Padding="10,7" Margin="0,0,0,12">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Error}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Error}" Foreground="{StaticResource Brush.Danger}"
+                                   FontSize="12" TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSelection}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="Select an event" Style="{StaticResource Text.Heading}"
+                                   Foreground="{StaticResource Brush.Muted}" HorizontalAlignment="Center" />
+                        <TextBlock Text="Its full message and detail appear here."
+                                   Style="{StaticResource Text.Muted}" Margin="0,6,0,0"
+                                   HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSelection}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0">
+                            <Border DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource Border.Chip}">
+                                        <Setter Property="Background" Value="{StaticResource Brush.InfoBg}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Info}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedEvent.Severity}" Value="warn">
+                                                <Setter Property="Background" Value="{StaticResource Brush.WarningBg}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Warning}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedEvent.Severity}" Value="danger">
+                                                <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding SelectedEvent.SeverityText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
+                                            <Setter Property="FontSize" Value="11" />
+                                            <Setter Property="Foreground" Value="{StaticResource Brush.Info}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedEvent.Severity}" Value="warn">
+                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedEvent.Severity}" Value="danger">
+                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="{Binding SelectedEvent.KindText}"
+                                           Style="{StaticResource Text.Label}"
+                                           Foreground="{StaticResource Brush.Navy}" />
+                                <TextBlock Text="{Binding SelectedEvent.AtText}"
+                                           Style="{StaticResource Text.Mono}" FontSize="12"
+                                           Foreground="{StaticResource Brush.Muted}" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <StackPanel Grid.Row="1" Margin="0,18,0,12">
+                            <TextBlock Text="{Binding SelectedEvent.Message}"
+                                       Style="{StaticResource Text.Heading}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,6,0,0">
+                                <Run Text="Source: " /><Run Text="{Binding SelectedEvent.Source, Mode=OneWay}" />
+                            </TextBlock>
+                        </StackPanel>
+
+                        <Border Grid.Row="2" Style="{StaticResource Border.Card}" Padding="14"
+                                VerticalAlignment="Top">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock Text="DETAIL" Style="{StaticResource Text.Label}" />
+                                    <TextBlock Text="{Binding SelectedEvent.Detail}"
+                                               FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedEvent.HasDetail}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="No detail recorded for this event."
+                                               Margin="0,8,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedEvent.HasDetail}" Value="False">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

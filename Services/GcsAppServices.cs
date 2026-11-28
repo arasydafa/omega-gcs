@@ -48,6 +48,12 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Path of the CSV last imported for the SIMP replay.</summary>
     private string? _simulationPath;
 
+    // Event-log edge detectors: one event per real transition, not one per frame.
+    private string? _lastMode;
+    private string? _lastSoftwareState;
+    private DateTimeOffset _lastRejectEventAt = DateTimeOffset.MinValue;
+    private int _rejectedSinceEvent;
+
     public GcsAppServices()
     {
         SettingsStore = new AppSettingsStore(new DpapiSecretProtector());
@@ -91,6 +97,15 @@ public sealed class GcsAppServices : IDisposable
         SessionRecorder = new FlightSessionRecorder(
             Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Sessions"));
 
+        EventLog = new FlightEventRecorder(
+            Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Events"));
+        EventLog.Write(
+            FlightEventKind.Note,
+            FlightEventSeverity.Info,
+            "Station started",
+            $"Profile: {Profile.Name}; team: {(Settings.TeamId is int team ? team.ToString() : "none")}; version: {typeof(GcsAppServices).Assembly.GetName().Version}",
+            "station");
+
         // Video is a transport like any other: the MJPEG reader owns the socket work and
         // hands frames to whoever subscribes (the camera panel view model).
         Camera = new MjpegClient();
@@ -128,6 +143,20 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Operator-started flight logbook: manifest, live track and exports.</summary>
     public FlightSessionRecorder SessionRecorder { get; }
+
+    /// <summary>Always-on station event log plus the per-session mirror.</summary>
+    public FlightEventRecorder EventLog { get; }
+
+    /// <summary>Last accepted live-link frame; replay frames never overwrite it.</summary>
+    public TelemetryPacket? LastLivePacket { get; private set; }
+
+    /// <summary>When the last accepted live-link frame arrived.</summary>
+    public DateTimeOffset? LastLiveFrameAt { get; private set; }
+
+    /// <summary>Age of the last live frame, or null before the first one.</summary>
+    public TimeSpan? LastLiveFrameAge => LastLiveFrameAt is { } at
+        ? DateTimeOffset.UtcNow - at
+        : null;
 
     public MqttTelemetryPublisher Mqtt { get; private set; }
 
@@ -306,18 +335,44 @@ public sealed class GcsAppServices : IDisposable
         }
 
         if (!_links.Open())
+        {
+            EventLog.Write(
+                FlightEventKind.Link,
+                FlightEventSeverity.Warning,
+                "Telemetry link could not open",
+                _links.LastError,
+                "link");
             return false;
+        }
 
         // Remember the working link for the next run.
         SettingsStore.Save(Settings);
+        EventLog.Write(
+            FlightEventKind.Link,
+            FlightEventSeverity.Info,
+            "Telemetry link opened",
+            _links.Active?.Description,
+            "link");
         return true;
     }
 
     /// <summary>Closes the active link (the configuration stays, so it can reopen).</summary>
     public void DisconnectLink()
     {
-        if (!_disposed)
-            _links.Close();
+        if (_disposed)
+            return;
+
+        bool wasOpen = LinkConnected;
+        _links.Close();
+
+        if (wasOpen)
+        {
+            EventLog.Write(
+                FlightEventKind.Link,
+                FlightEventSeverity.Warning,
+                "Telemetry link closed by the operator",
+                source: "link");
+        }
     }
 
     /// <summary>Writes a command to the telemetry link. False when nothing is connected.</summary>
@@ -523,6 +578,7 @@ public sealed class GcsAppServices : IDisposable
             return;
 
         RawRecorder.Write(RawLineKind.Fault, message);
+        EventLog.Write(FlightEventKind.Link, FlightEventSeverity.Danger, "Telemetry link fault", message, "link");
         SerialFaulted?.Invoke(this, message);
     }
 
@@ -543,6 +599,10 @@ public sealed class GcsAppServices : IDisposable
                 CsvLogger.Write(packet);
                 SessionRecorder.Record(packet);
 
+                LastLivePacket = packet;
+                LastLiveFrameAt = DateTimeOffset.UtcNow;
+                LogTelemetryTransition(packet);
+
                 if (Mqtt.Enabled)
                     Mqtt.Publish(line);
             }
@@ -554,9 +614,72 @@ public sealed class GcsAppServices : IDisposable
             // A malformed replay row is not a link reject; it must not move the live
             // health pill or clear a genuine link fault.
             SessionRecorder.RecordReject();
+            LogReject(result);
             FrameRejected?.Invoke(this, result);
         }
     }
+
+    /// <summary>
+    /// Logs mode and software-state edges once each. The first frame establishes the
+    /// baseline without an event; subsequent changes are what an incident review needs.
+    /// </summary>
+    private void LogTelemetryTransition(TelemetryPacket packet)
+    {
+        ContainerTelemetry container = packet.Container;
+
+        if (!string.Equals(_lastMode, container.Mode, StringComparison.Ordinal))
+        {
+            string? previous = _lastMode;
+            _lastMode = container.Mode;
+            if (previous is not null)
+            {
+                EventLog.Write(
+                    FlightEventKind.Telemetry,
+                    FlightEventSeverity.Info,
+                    $"Mode changed: {Display(previous)} -> {Display(container.Mode)}",
+                    source: "telemetry");
+            }
+        }
+
+        if (!string.Equals(_lastSoftwareState, container.SoftwareState, StringComparison.Ordinal))
+        {
+            string? previous = _lastSoftwareState;
+            _lastSoftwareState = container.SoftwareState;
+            if (previous is not null)
+            {
+                EventLog.Write(
+                    FlightEventKind.Telemetry,
+                    FlightEventSeverity.Info,
+                    $"Software state changed: {Display(previous)} -> {Display(container.SoftwareState)}",
+                    source: "telemetry");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Counts every reject but writes at most one event every five seconds. A noisy
+    /// mismatch would otherwise turn the event log into a copy of the raw capture.
+    /// </summary>
+    private void LogReject(ParseResult result)
+    {
+        _rejectedSinceEvent++;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (now - _lastRejectEventAt < TimeSpan.FromSeconds(5))
+            return;
+
+        int count = _rejectedSinceEvent;
+        _rejectedSinceEvent = 0;
+        _lastRejectEventAt = now;
+
+        string reason = result.Message ?? result.Error.ToString();
+        EventLog.Write(
+            FlightEventKind.Telemetry,
+            FlightEventSeverity.Warning,
+            count == 1 ? $"Frame rejected: {reason}" : $"{count} frames rejected: {reason}",
+            source: "telemetry");
+    }
+
+    private static string Display(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
     private void OnReplayFrameEmitted(object? sender, ReplayFrameEventArgs e)
     {
@@ -764,6 +887,12 @@ public sealed class GcsAppServices : IDisposable
             CsvLogger.Dispose();
             RawRecorder.Dispose();
             SessionRecorder.Dispose();
+            EventLog.Write(
+                FlightEventKind.Note,
+                FlightEventSeverity.Info,
+                "Station stopped",
+                source: "station");
+            EventLog.Dispose();
             Camera.Dispose();
 
             try

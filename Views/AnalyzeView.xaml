@@ -20,6 +20,10 @@
             <views:SessionsView DataContext="{Binding Sessions}" />
         </TabItem>
 
+        <TabItem Header="Events">
+            <views:EventsView DataContext="{Binding Events}" />
+        </TabItem>
+
         <TabItem Header="Graph">
             <views:GraphView DataContext="{Binding Graph}" />
         </TabItem>

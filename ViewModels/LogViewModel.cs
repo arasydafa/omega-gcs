@@ -183,6 +183,10 @@ public sealed partial class LogViewModel : ObservableObject
 
     private void OnFrameAccepted(object? sender, TelemetryPacket packet)
     {
+        // Historical replay must never stop a live MQTT publish or move live state.
+        if (packet.Origin != TelemetryOrigin.Link)
+            return;
+
         if (packet.Container?.SoftwareState != "LANDED")
             return;
 

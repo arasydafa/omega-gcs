@@ -138,6 +138,12 @@ public sealed partial class CmdViewModel : ObservableObject
         {
             CommandInput = typed;
             CmdConsoleText = Append(CmdConsoleText, "Telemetry link is closed - command not sent.");
+            _services.EventLog.Write(
+                Gcs.Logging.FlightEventKind.Command,
+                Gcs.Logging.FlightEventSeverity.Warning,
+                "Command not sent: link closed",
+                typed,
+                "command");
             return;
         }
 
@@ -387,6 +393,12 @@ public sealed partial class CmdViewModel : ObservableObject
             {
                 CommandInput = typed;
                 Echo("Cancelled - command not sent.");
+                _services.EventLog.Write(
+                    FlightEventKind.Command,
+                    FlightEventSeverity.Info,
+                    $"Command cancelled: {label}",
+                    Preview(command, arguments),
+                    "command");
                 return;
             }
         }
@@ -511,6 +523,15 @@ public sealed partial class CmdViewModel : ObservableObject
 
         if (!delivered)
             Echo("[link] write failed - command not delivered.");
+
+        _services.EventLog.Write(
+            FlightEventKind.Command,
+            delivered ? FlightEventSeverity.Info : FlightEventSeverity.Danger,
+            delivered
+                ? $"Command sent: {command.Label}"
+                : $"Command write failed: {command.Label}",
+            payload,
+            "command");
 
         return delivered;
     }
