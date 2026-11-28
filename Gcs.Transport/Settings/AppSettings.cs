@@ -27,6 +27,12 @@ public sealed record AppSettings
     /// <summary>Which link carries telemetry: serial (default), tcp or udp.</summary>
     public LinkOptions Link { get; init; } = new();
 
+    /// <summary>Open the saved link when the station starts; off for a deliberate cold start.</summary>
+    public bool AutoConnect { get; init; }
+
+    /// <summary>Retry the last link after a fault until the operator disconnects.</summary>
+    public bool AutoReconnect { get; init; } = true;
+
     public MqttOptions Mqtt { get; init; } = new();
 
     /// <summary>

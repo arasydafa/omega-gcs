@@ -51,6 +51,20 @@
                        Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                        Visibility="{Binding IsSerialLink, Converter={StaticResource BoolToVisibility}}" />
 
+            <StackPanel Margin="0,12,0,0">
+                <CheckBox Content="Connect on station start"
+                          IsChecked="{Binding AutoConnect, UpdateSourceTrigger=PropertyChanged}"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.Name="Auto connect telemetry link"
+                          ToolTip="Open the saved link as soon as the station starts" />
+                <CheckBox Content="Reconnect automatically after a link fault"
+                          IsChecked="{Binding AutoReconnect, UpdateSourceTrigger=PropertyChanged}"
+                          HorizontalAlignment="Left"
+                          Margin="0,8,0,0"
+                          AutomationProperties.Name="Auto reconnect telemetry link"
+                          ToolTip="Retry with backoff until the link returns or you disconnect" />
+            </StackPanel>
+
             <Grid Margin="0,12,0,0"
                   Visibility="{Binding IsTcpLink, Converter={StaticResource BoolToVisibility}}">
                 <Grid.ColumnDefinitions>

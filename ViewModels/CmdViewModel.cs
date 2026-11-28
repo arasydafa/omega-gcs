@@ -147,6 +147,37 @@ public sealed partial class CmdViewModel : ObservableObject
             return;
         }
 
+        // A connected link is not the same as current telemetry. Sending flight or
+        // release commands on a silent link is how a station commands blind data.
+        if (typed.Length == 0)
+        {
+            Process(typed);
+            return;
+        }
+
+        TimeSpan? age = _services.LastLiveFrameAge;
+        string? staleReason = age is null
+            ? "No telemetry frame has arrived yet."
+            : age > TimeSpan.FromSeconds(5)
+                ? $"The last telemetry frame was {age.Value.TotalSeconds:0} s ago."
+                : null;
+
+        if (staleReason is not null
+            && !_dialogs.Confirm(
+                $"{staleReason}\n\nSend the command anyway?\n\n{typed}",
+                "Send with stale telemetry"))
+        {
+            CommandInput = typed;
+            CmdConsoleText = Append(CmdConsoleText, "Command not sent - telemetry is stale.");
+            _services.EventLog.Write(
+                Gcs.Logging.FlightEventKind.Command,
+                Gcs.Logging.FlightEventSeverity.Warning,
+                "Command cancelled: telemetry stale",
+                typed,
+                "command");
+            return;
+        }
+
         CommandInput = string.Empty;
         Process(typed);
     }

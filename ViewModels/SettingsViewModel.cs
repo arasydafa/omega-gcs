@@ -38,6 +38,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         UdpListenPort = link.UdpListenPort;
         UdpRemoteHost = link.UdpRemoteHost;
         UdpRemotePort = link.UdpRemotePort;
+        AutoConnect = current.AutoConnect;
+        AutoReconnect = current.AutoReconnect;
 
         Status = _services.SettingsStore.LastError;
         HasError = !string.IsNullOrEmpty(Status);
@@ -89,6 +91,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private int udpRemotePort;
+
+    /// <summary>Reopen the saved link on the next station start.</summary>
+    [ObservableProperty]
+    private bool autoConnect;
+
+    /// <summary>Retry after a link fault until the operator disconnects.</summary>
+    [ObservableProperty]
+    private bool autoReconnect = true;
 
     public bool IsSerialLink => LinkKind == LinkOptions.SerialKind;
 
@@ -160,6 +170,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             TeamId = TeamId,
             TeamName = TeamName?.Trim() ?? string.Empty,
             Theme = Theme == "dark" ? "dark" : "light",
+            AutoConnect = AutoConnect,
+            AutoReconnect = AutoReconnect,
             Link = new LinkOptions
             {
                 Kind = LinkKind,

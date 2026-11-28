@@ -55,6 +55,13 @@ public sealed class GcsAppServices : IDisposable
     private DateTimeOffset _lastRejectEventAt = DateTimeOffset.MinValue;
     private int _rejectedSinceEvent;
 
+    // Link lifecycle: _wantLink distinguishes "the operator wants a link" from a manual
+    // disconnect, so a fault can trigger an automatic retry without resurrecting a
+    // connect the operator explicitly dropped.
+    private readonly object _reconnectGate = new();
+    private CancellationTokenSource? _reconnectCts;
+    private bool _wantLink;
+
     public GcsAppServices()
     {
         SettingsStore = new AppSettingsStore(new DpapiSecretProtector());
@@ -332,13 +339,22 @@ public sealed class GcsAppServices : IDisposable
         if (_disposed)
             return false;
 
+        _wantLink = true;
+
         if (serial is not null && Settings.Link.IsSerial && Settings.Serial != serial)
         {
             // Swap the adapter first so it opens exactly what the operator just picked.
             SwapLink((Settings with { Serial = serial }).Normalized());
+            _wantLink = true;
         }
 
-        if (!_links.Open())
+        bool opened;
+        lock (_reconnectGate)
+        {
+            opened = !_disposed && _links.Open();
+        }
+
+        if (!opened)
         {
             EventLog.Write(
                 FlightEventKind.Link,
@@ -346,8 +362,11 @@ public sealed class GcsAppServices : IDisposable
                 "Telemetry link could not open",
                 _links.LastError,
                 "link");
+            ScheduleReconnect("open failed");
             return false;
         }
+
+        CancelReconnect();
 
         // Remember the working link for the next run.
         SettingsStore.Save(Settings);
@@ -366,8 +385,14 @@ public sealed class GcsAppServices : IDisposable
         if (_disposed)
             return;
 
+        _wantLink = false;
+        CancelReconnect();
+
         bool wasOpen = LinkConnected;
-        _links.Close();
+        lock (_reconnectGate)
+        {
+            _links.Close();
+        }
 
         if (wasOpen)
         {
@@ -376,6 +401,137 @@ public sealed class GcsAppServices : IDisposable
                 FlightEventSeverity.Warning,
                 "Telemetry link closed by the operator",
                 source: "link");
+        }
+    }
+
+    /// <summary>
+    /// Opens the saved link after startup when the operator enabled auto-connect.
+    /// A missing serial port is not an error; the readiness strip reports it.
+    /// </summary>
+    public void StartAutoConnect()
+    {
+        if (_disposed || LinkConnected || !Settings.AutoConnect)
+            return;
+
+        if (Settings.Link.IsSerial && string.IsNullOrWhiteSpace(Settings.Serial.PortName))
+        {
+            EventLog.Write(
+                FlightEventKind.Link,
+                FlightEventSeverity.Warning,
+                "Auto-connect skipped: no serial port saved",
+                source: "link");
+            return;
+        }
+
+        EventLog.Write(
+            FlightEventKind.Link,
+            FlightEventSeverity.Info,
+            $"Auto-connecting the {Settings.Link.Kind} link",
+            source: "link");
+        ConnectLink();
+    }
+
+    private void ScheduleReconnect(string reason)
+    {
+        if (_disposed || !_wantLink || !Settings.AutoReconnect)
+            return;
+
+        lock (_reconnectGate)
+        {
+            if (_reconnectCts is not null)
+                return;
+
+            _reconnectCts = new CancellationTokenSource();
+            CancellationToken token = _reconnectCts.Token;
+            _ = Task.Run(() => ReconnectLoopAsync(reason, token));
+        }
+    }
+
+    private async Task ReconnectLoopAsync(string reason, CancellationToken token)
+    {
+        EventLog.Write(
+            FlightEventKind.Link,
+            FlightEventSeverity.Warning,
+            "Automatic reconnect armed",
+            reason,
+            "link");
+
+        int[] delays = { 1, 2, 5, 10, 20, 30 };
+
+        try
+        {
+            for (int attempt = 1; !token.IsCancellationRequested; attempt++)
+            {
+                int seconds = delays[Math.Min(attempt - 1, delays.Length - 1)];
+                await Task.Delay(TimeSpan.FromSeconds(seconds), token).ConfigureAwait(false);
+
+                if (_disposed || !_wantLink || !Settings.AutoReconnect)
+                    break;
+
+                EventLog.Write(
+                    FlightEventKind.Link,
+                    FlightEventSeverity.Info,
+                    $"Reconnect attempt {attempt}",
+                    Settings.Link.Kind,
+                    "link");
+
+                bool opened;
+                lock (_reconnectGate)
+                {
+                    opened = !_disposed && _links.Open();
+                }
+
+                if (opened)
+                {
+                    EventLog.Write(
+                        FlightEventKind.Link,
+                        FlightEventSeverity.Info,
+                        "Telemetry link restored automatically",
+                        _links.Active?.Description,
+                        "link");
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Manual disconnect, settings change or shutdown.
+        }
+        finally
+        {
+            ClearReconnectState(token);
+        }
+    }
+
+    private void CancelReconnect()
+    {
+        CancellationTokenSource? cts;
+        lock (_reconnectGate)
+        {
+            cts = _reconnectCts;
+            _reconnectCts = null;
+        }
+
+        try
+        {
+            cts?.Cancel();
+            cts?.Dispose();
+        }
+        catch
+        {
+            // Best effort.
+        }
+    }
+
+    private void ClearReconnectState(CancellationToken token)
+    {
+        lock (_reconnectGate)
+        {
+            if (_reconnectCts is { } cts && cts.Token == token)
+            {
+                _reconnectCts = null;
+                cts.Dispose();
+            }
         }
     }
 
@@ -584,6 +740,7 @@ public sealed class GcsAppServices : IDisposable
         RawRecorder.Write(RawLineKind.Fault, message);
         EventLog.Write(FlightEventKind.Link, FlightEventSeverity.Danger, "Telemetry link fault", message, "link");
         SerialFaulted?.Invoke(this, message);
+        ScheduleReconnect("fault");
     }
 
     private void ProcessLine(string line, TelemetryOrigin origin)
@@ -731,7 +888,12 @@ public sealed class GcsAppServices : IDisposable
     }
 
     private void OnActiveLinkChanged(object? sender, ITelemetryLink? link)
-        => LinkStateChanged?.Invoke(this, EventArgs.Empty);
+    {
+        if (link is null && _wantLink && !_disposed)
+            ScheduleReconnect("active link lost");
+
+        LinkStateChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private LinkManager CreateLinkManager(AppSettings settings)
     {
@@ -759,6 +921,9 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Swaps the link manager for a new configuration and updates <see cref="Settings"/>.</summary>
     private void SwapLink(AppSettings settings)
     {
+        _wantLink = false;
+        CancelReconnect();
+
         var previous = _links;
         DetachLinkManager(previous);
 
@@ -871,6 +1036,8 @@ public sealed class GcsAppServices : IDisposable
             if (_disposed)
                 return;
             _disposed = true;
+            _wantLink = false;
+            CancelReconnect();
 
             _links.LineReceived -= OnLinkLineReceived;
             _links.Faulted -= OnLinkFaulted;
