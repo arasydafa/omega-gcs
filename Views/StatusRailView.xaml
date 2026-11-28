@@ -28,7 +28,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,0,0">
                         <TextBlock Text="TEAM ID" Style="{StaticResource Text.Muted}" />
-                        <TextBlock Text="{Binding State.TeamId, StringFormat={}{0:0000}}"
+                        <TextBlock Text="{Binding State.TeamIdText}"
                                    Style="{StaticResource Text.MonoValue}"
                                    FontSize="24"
                                    Foreground="{StaticResource Brush.Navy}" />

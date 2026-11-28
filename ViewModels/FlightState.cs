@@ -29,7 +29,13 @@ public sealed partial class FlightState : ObservableObject
     public void UseProfile(MissionProfile profile) => _profile = profile;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TeamIdText))]
     private int teamId = 2722;
+
+    /// <summary>Four-digit team, or "NO TEAM" for a mission-agnostic station.</summary>
+    public string TeamIdText => TeamId > 0
+        ? TeamId.ToString("0000", System.Globalization.CultureInfo.InvariantCulture)
+        : "NO TEAM";
 
     /// <summary>Mission clock from the container frame, e.g. "15:00:10".</summary>
     [ObservableProperty]
