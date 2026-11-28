@@ -30,6 +30,10 @@ dotnet run --project "Omega Ground Control Station.csproj"
 The test project targets `net10.0` and covers parsing, profiles, logging, replay rebuilding,
 sessions, events, alarms and transport seams. The WPF layer is intentionally thin.
 
+CI (`.github/workflows/build.yml`) builds the solution and runs the suite on a clean
+Windows runner. This is also the verification path when a local machine's Smart App Control
+policy blocks freshly compiled unsigned binaries.
+
 ## Flight workflow
 
 1. Configure the link and mission profile in **Config**.

@@ -1,0 +1,29 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+
+      - name: Build
+        run: dotnet build "Omega Ground Control Station.slnx" -c Release --nologo
+
+      - name: Test
+        run: dotnet test Gcs.Tests\Gcs.Tests.csproj -c Release --no-build --nologo
