@@ -67,8 +67,11 @@ public sealed partial class LogViewModel : ObservableObject
 
         foreach (LogSwitchViewModel item in Switches)
         {
-            if (item.LogOn)
+            if (_services.CsvLogger.IsEnabled(item.Kind))
+            {
+                item.SyncFromLogger(true);
                 continue;
+            }
 
             bool started = _services.CsvLogger.Start(item.Kind);
             item.SyncFromLogger(started);
