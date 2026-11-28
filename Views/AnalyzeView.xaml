@@ -7,15 +7,19 @@
              mc:Ignorable="d"
              d:DesignHeight="900" d:DesignWidth="1490">
     <!--
-        Analyze workspace: post-flight review tools in one place - the strip charts
-        and the three CSV grids (legacy tabs Graph / CSV Container / CSV Payload /
-        CSV Data, minus live-flight tabs which moved to Operate and Config).
+        Analyze workspace: post-flight review tools in one place - the flight logbook,
+        the strip charts and the three CSV grids (legacy tabs Graph / CSV Container /
+        CSV Payload / CSV Data, minus live-flight tabs which moved to Operate and Config).
     -->
     <TabControl Style="{StaticResource Tabs.Root}"
                 ItemContainerStyle="{StaticResource Tabs.Item}"
                 Padding="{StaticResource Space.4}"
                 Background="Transparent"
                 Margin="{StaticResource Space.1}">
+        <TabItem Header="Sessions">
+            <views:SessionsView DataContext="{Binding Sessions}" />
+        </TabItem>
+
         <TabItem Header="Graph">
             <views:GraphView DataContext="{Binding Graph}" />
         </TabItem>

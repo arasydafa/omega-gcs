@@ -26,4 +26,18 @@ public sealed class WpfAppDialogs : IAppDialogs
 
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
+
+    public string? SaveFile(string title, string filter, string defaultFileName)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            FileName = defaultFileName,
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
 }

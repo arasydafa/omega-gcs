@@ -48,6 +48,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CsvContainer = new CsvContainerViewModel(services);
         CsvPayload = new CsvPayloadViewModel(services);
         CsvData = new CsvDataViewModel(services);
+        Sessions = new SessionsViewModel(services, dialogs);
     }
 
     public GcsAppServices Services { get; }
@@ -95,6 +96,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>CSV Data tab (the imported CSV, legacy BindData).</summary>
     public CsvDataViewModel CsvData { get; }
+
+    /// <summary>Flight logbook tab (sessions, summaries and GPX exports).</summary>
+    public SessionsViewModel Sessions { get; }
 
     /// <summary>Window title shown in the caption bar.</summary>
     public string Title => "Omega Ground Control Station";
@@ -201,6 +205,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PayloadTwin.Dispose();
         Graph.Dispose();
         Camera.Dispose();
+        Sessions.Dispose();
         GC.SuppressFinalize(this);
     }
 }

@@ -88,6 +88,9 @@ public sealed class GcsAppServices : IDisposable
             Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Raw"),
             Settings.TeamId);
 
+        SessionRecorder = new FlightSessionRecorder(
+            Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Sessions"));
+
         // Video is a transport like any other: the MJPEG reader owns the socket work and
         // hands frames to whoever subscribes (the camera panel view model).
         Camera = new MjpegClient();
@@ -122,6 +125,9 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Opt-in JSONL capture of every raw link/replay line for diagnostics.</summary>
     public RawSessionRecorder RawRecorder { get; }
+
+    /// <summary>Operator-started flight logbook: manifest, live track and exports.</summary>
+    public FlightSessionRecorder SessionRecorder { get; }
 
     public MqttTelemetryPublisher Mqtt { get; private set; }
 
@@ -535,6 +541,7 @@ public sealed class GcsAppServices : IDisposable
                 // Logging is a no-op while no log switch is on. Replay rows already came
                 // from a CSV; appending them to the live log would falsify that file.
                 CsvLogger.Write(packet);
+                SessionRecorder.Record(packet);
 
                 if (Mqtt.Enabled)
                     Mqtt.Publish(line);
@@ -546,6 +553,7 @@ public sealed class GcsAppServices : IDisposable
         {
             // A malformed replay row is not a link reject; it must not move the live
             // health pill or clear a genuine link fault.
+            SessionRecorder.RecordReject();
             FrameRejected?.Invoke(this, result);
         }
     }
@@ -755,6 +763,7 @@ public sealed class GcsAppServices : IDisposable
             Replay.Dispose();
             CsvLogger.Dispose();
             RawRecorder.Dispose();
+            SessionRecorder.Dispose();
             Camera.Dispose();
 
             try

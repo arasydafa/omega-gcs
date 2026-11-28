@@ -1,0 +1,240 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Gcs.Logging;
+using Omega_Ground_Control_Station.Services;
+
+namespace Omega_Ground_Control_Station.ViewModels;
+
+/// <summary>
+/// Flight logbook: one operator-started session at a time, plus the saved sessions on
+/// disk. The recorder lives in Gcs.Logging and only sees accepted live-link frames, so a
+/// replay review can never inflate a flight's summary.
+/// </summary>
+public sealed partial class SessionsViewModel : ObservableObject, IDisposable
+{
+    private const string SummaryFilter = "Markdown summary (*.md)|*.md|All files (*.*)|*.*";
+    private const string TrackFilter = "GPX track (*.gpx)|*.gpx|All files (*.*)|*.*";
+
+    private readonly GcsAppServices _services;
+    private readonly IAppDialogs _dialogs;
+    private readonly DispatcherTimer _clock;
+    private bool _disposed;
+
+    public SessionsViewModel(GcsAppServices services, IAppDialogs dialogs)
+    {
+        _services = services;
+        _dialogs = dialogs;
+
+        Sessions.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasSessions));
+            OnPropertyChanged(nameof(SessionsSummary));
+        };
+
+        _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clock.Tick += (_, _) => UpdateActiveStatus();
+        _clock.Start();
+
+        RefreshSessions();
+    }
+
+    public ObservableCollection<FlightSessionEntry> Sessions { get; } = new();
+
+    public string SessionsDirectory => _services.SessionRecorder.DefaultDirectory;
+
+    public bool HasSessions => Sessions.Count > 0;
+
+    public bool HasSelection => SelectedSession is not null;
+
+    public string SessionsSummary => Sessions.Count switch
+    {
+        0 => "No saved sessions",
+        1 => "1 saved session",
+        _ => $"{Sessions.Count.ToString(CultureInfo.InvariantCulture)} saved sessions",
+    };
+
+    public string SessionActionLabel => IsRecording ? "Stop session" : "Start session";
+
+    public string SessionActionHint => IsRecording
+        ? "Close the session, stamp the summary and add it to the logbook"
+        : "Start a new flight session on the live link";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    private FlightSessionEntry? selectedSession;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SessionActionLabel))]
+    [NotifyPropertyChangedFor(nameof(SessionActionHint))]
+    private bool isRecording;
+
+    [ObservableProperty]
+    private string activeStatus = "No session recording.";
+
+    [ObservableProperty]
+    private string? error;
+
+    [RelayCommand]
+    private void ToggleSession()
+    {
+        if (IsRecording)
+        {
+            FlightSessionManifest? manifest = _services.SessionRecorder.Stop();
+            IsRecording = false;
+
+            if (manifest is null)
+            {
+                Error = _services.SessionRecorder.LastError ?? "No session was recording.";
+                UpdateActiveStatus();
+                return;
+            }
+
+            Error = null;
+            RefreshSessions();
+            SelectedSession = Sessions.FirstOrDefault(s => s.Id == manifest.Id) ?? SelectedSession;
+            ActiveStatus =
+                $"Saved {manifest.Id} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points.";
+            return;
+        }
+
+        var options = new FlightSessionOptions
+        {
+            Directory = SessionsDirectory,
+            TeamId = _services.Settings.TeamId,
+            TeamName = _services.Settings.TeamName,
+            ProfileName = _services.Profile.Name,
+            ProfilePath = _services.Settings.ProfilePath ?? string.Empty,
+            AppVersion = typeof(SessionsViewModel).Assembly.GetName().Version?.ToString() ?? string.Empty,
+        };
+
+        if (!_services.SessionRecorder.Start(options))
+        {
+            Error = _services.SessionRecorder.LastError ?? "Could not start the session.";
+            IsRecording = false;
+            return;
+        }
+
+        Error = null;
+        IsRecording = true;
+        UpdateActiveStatus();
+    }
+
+    [RelayCommand]
+    private void RefreshSessions()
+    {
+        string? selectedId = SelectedSession?.Id;
+        string? activeId = _services.SessionRecorder.ActiveManifest?.Id;
+
+        Sessions.Clear();
+        foreach (FlightSessionEntry session in FlightSessionRecorder.LoadSessions(SessionsDirectory))
+        {
+            if (session.Id != activeId)
+                Sessions.Add(session);
+        }
+
+        if (selectedId is not null)
+            SelectedSession = Sessions.FirstOrDefault(s => s.Id == selectedId);
+
+        SelectedSession ??= Sessions.FirstOrDefault();
+        OnPropertyChanged(nameof(HasSessions));
+        OnPropertyChanged(nameof(SessionsSummary));
+    }
+
+    [RelayCommand]
+    private void ExportSummary()
+    {
+        if (SelectedSession is not { } session)
+        {
+            Error = "Select a session before exporting.";
+            return;
+        }
+
+        string? path = _dialogs.SaveFile(
+            "Export session summary",
+            SummaryFilter,
+            session.Id + ".md");
+
+        if (path is null)
+            return;
+
+        Error = FlightSessionRecorder.ExportSummary(session, path, out string? error)
+            ? null
+            : error ?? "Could not export the summary.";
+    }
+
+    [RelayCommand]
+    private void ExportTrack()
+    {
+        if (SelectedSession is not { } session)
+        {
+            Error = "Select a session before exporting a track.";
+            return;
+        }
+
+        string? path = _dialogs.SaveFile(
+            "Export session track",
+            TrackFilter,
+            session.Id + ".gpx");
+
+        if (path is null)
+            return;
+
+        Error = FlightSessionRecorder.ExportTrackGpx(session, path, out string? error)
+            ? null
+            : error ?? "Could not export the track.";
+    }
+
+    [RelayCommand]
+    private void OpenSessionFolder()
+    {
+        if (SelectedSession is { } session)
+            OpenFolder(session.DirectoryPath);
+    }
+
+    [RelayCommand]
+    private void OpenSessionsFolder() => OpenFolder(SessionsDirectory);
+
+    private void OpenFolder(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Error = $"Could not open {path}: {ex.Message}";
+        }
+    }
+
+    private void UpdateActiveStatus()
+    {
+        FlightSessionManifest? manifest = _services.SessionRecorder.ActiveManifest;
+        if (manifest is null)
+        {
+            IsRecording = false;
+            return;
+        }
+
+        TimeSpan duration = DateTimeOffset.UtcNow - manifest.StartedAt;
+        if (duration < TimeSpan.Zero)
+            duration = TimeSpan.Zero;
+
+        IsRecording = true;
+        ActiveStatus = string.Create(
+            CultureInfo.InvariantCulture,
+            $"RECORDING · {duration:hh\\:mm\\:ss} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points");
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _clock.Stop();
+    }
+}

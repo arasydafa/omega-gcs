@@ -11,4 +11,7 @@ public interface IAppDialogs
 
     /// <summary>CSV file picker. Null when cancelled. Legacy title "Import CSV File".</summary>
     string? PickCsvFile(string title = "Import CSV File");
+
+    /// <summary>Save-file picker. Null when cancelled; the default name is only a suggestion.</summary>
+    string? SaveFile(string title, string filter, string defaultFileName);
 }
