@@ -150,6 +150,14 @@ public sealed partial class SimulationViewModel : ObservableObject
     [RelayCommand]
     private void Start()
     {
+        // A session review owns the historical state while it is playing; starting the
+        // CSV replay on top would interleave two recordings in the same readouts.
+        if (_state.IsReplaying && !_services.Replay.IsRunning)
+        {
+            Error = "Stop the session review before starting the CSV replay.";
+            return;
+        }
+
         if (_services.StartSimulation())
         {
             _state.SimulationStarted();

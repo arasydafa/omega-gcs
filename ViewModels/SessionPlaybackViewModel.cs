@@ -321,7 +321,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
 
     private void OnTick(object? sender, EventArgs e)
     {
-        if (!IsPlaying || IsPaused || _frames.Count == 0)
+        if (_disposed || !IsPlaying || IsPaused || _frames.Count == 0)
             return;
 
         int batch = Math.Max(1, (int)Math.Round(Speed * 2));
