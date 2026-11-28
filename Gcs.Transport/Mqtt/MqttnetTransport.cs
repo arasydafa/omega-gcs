@@ -35,6 +35,9 @@ public sealed class MqttnetTransport : IMqttTransport
         if (!string.IsNullOrWhiteSpace(options.Username))
             builder = builder.WithCredentials(options.Username, options.Password);
 
+        if (options.UseTls)
+            builder = builder.WithTlsOptions(tls => tls.UseTls());
+
         await Client.ConnectAsync(builder.Build(), cancellationToken).ConfigureAwait(false);
     }
 

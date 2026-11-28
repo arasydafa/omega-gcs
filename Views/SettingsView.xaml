@@ -124,6 +124,13 @@
                       HorizontalAlignment="Left"
                       Margin="0,0,0,12" />
 
+            <CheckBox Content="Use TLS (usually port 8883)"
+                      IsChecked="{Binding MqttTls, UpdateSourceTrigger=PropertyChanged}"
+                      HorizontalAlignment="Left"
+                      Margin="0,-4,0,12"
+                      AutomationProperties.Name="MQTT TLS"
+                      ToolTip="Encrypt the broker connection with the system certificate trust store" />
+
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

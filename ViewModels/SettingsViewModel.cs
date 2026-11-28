@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         MqttEnabled = current.Mqtt.Enabled;
         Host = current.Mqtt.Host;
         Port = current.Mqtt.Port;
+        MqttTls = current.Mqtt.UseTls;
         Username = current.Mqtt.Username;
         Password = current.Mqtt.Password;
 
@@ -66,6 +67,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private int port;
+
+    [ObservableProperty]
+    private bool mqttTls;
 
     [ObservableProperty]
     private string username = string.Empty;
@@ -186,6 +190,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 Enabled = MqttEnabled,
                 Host = Host?.Trim() ?? string.Empty,
                 Port = Port,
+                UseTls = MqttTls,
                 Username = Username ?? string.Empty,
                 Password = Password ?? string.Empty,
                 TeamId = TeamId,

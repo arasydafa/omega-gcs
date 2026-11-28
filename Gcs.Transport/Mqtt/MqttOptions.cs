@@ -16,6 +16,9 @@ public sealed record MqttOptions
 
     public int Port { get; init; } = 1883;
 
+    /// <summary>Connect with TLS (usually port 8883); broker certificate validation is system default.</summary>
+    public bool UseTls { get; init; }
+
     public string Username { get; init; } = string.Empty;
 
     /// <summary>Persisted encrypted by <see cref="Gcs.Transport.Settings.AppSettingsStore"/>; never logged, never published.</summary>
