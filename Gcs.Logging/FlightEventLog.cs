@@ -244,7 +244,14 @@ public sealed class FlightEventRecorder : IDisposable
 
         try
         {
-            foreach (string line in File.ReadLines(path))
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+
+            while (reader.ReadLine() is { } line)
             {
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
