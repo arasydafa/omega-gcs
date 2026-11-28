@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Omega_Ground_Control_Station.Services;
 using Omega_Ground_Control_Station.ViewModels;
 
@@ -37,6 +38,9 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
 
         _singleInstance = new Mutex(
             initiallyOwned: true,
@@ -143,5 +147,54 @@ public partial class App : Application
         _singleInstance = null;
 
         base.OnExit(e);
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        string? path = WriteCrashReport("UI", e.Exception);
+
+        MessageBox.Show(
+            "The station hit an unexpected error and must close.\n\n" +
+            (path is null
+                ? e.Exception.Message
+                : $"A crash report was written to:\n{path}\n\n{e.Exception.Message}"),
+            "Omega GCS",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+
+        // Leave Handled false: a station that has lost its UI thread is not trusted to
+        // keep driving a link.
+    }
+
+    private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        => WriteCrashReport("background", e.ExceptionObject as Exception);
+
+    private static string? WriteCrashReport(string source, Exception? exception)
+    {
+        try
+        {
+            string directory = Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Crash");
+            Directory.CreateDirectory(directory);
+
+            string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture);
+            string path = Path.Combine(directory, $"CRASH_{stamp}_{source}.txt");
+
+            File.WriteAllText(
+                path,
+                $"Omega Ground Control Station crash report\n" +
+                $"When    : {DateTimeOffset.Now:O}\n" +
+                $"Source  : {source}\n" +
+                $"Version : {typeof(App).Assembly.GetName().Version}\n" +
+                $"OS      : {Environment.OSVersion}\n" +
+                $"Runtime : {Environment.Version}\n\n" +
+                (exception?.ToString() ?? "Unknown exception."),
+                System.Text.Encoding.UTF8);
+
+            return path;
+        }
+        catch
+        {
+            return null;
+        }
     }
 }
