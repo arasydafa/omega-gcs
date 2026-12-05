@@ -129,6 +129,10 @@ public sealed partial class CmdViewModel : ObservableObject
     [ObservableProperty]
     private string commandInput = string.Empty;
 
+    /// <summary>Local outcome of the last wire write; not a protocol acknowledgement.</summary>
+    [ObservableProperty]
+    private string lastCommandStatus = "No command sent this run.";
+
     [RelayCommand]
     private void Submit()
     {
@@ -621,6 +625,10 @@ public sealed partial class CmdViewModel : ObservableObject
                 : $"Command write failed: {command.Label}",
             payload,
             "command");
+
+        LastCommandStatus = delivered
+            ? $"Last TX {DateTime.Now:HH:mm:ss} · {command.Label}"
+            : $"Last TX failed · {command.Label}";
 
         return delivered;
     }

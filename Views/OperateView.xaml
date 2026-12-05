@@ -867,6 +867,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <DockPanel Grid.Row="0" Margin="0,0,0,8" ClipToBounds="True">
@@ -934,6 +935,13 @@
                                 AutomationProperties.Name="Send command"
                                 Command="{Binding Cmd.SubmitCommand}" Margin="8,0,0,0" />
                     </Grid>
+
+                    <TextBlock Grid.Row="3"
+                               Text="{Binding Cmd.LastCommandStatus}"
+                               Style="{StaticResource Text.Muted}"
+                               FontSize="10"
+                               Margin="0,5,0,0"
+                               TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Border>
 
