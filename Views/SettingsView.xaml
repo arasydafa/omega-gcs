@@ -119,6 +119,14 @@
                 </StackPanel>
             </Grid>
 
+            <TextBlock Text="Geofence radius (m)" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
+            <TextBox Text="{Binding GeofenceRadiusMeters, UpdateSourceTrigger=PropertyChanged}"
+                     FontFamily="{StaticResource Font.Mono}"
+                     AutomationProperties.Name="Geofence radius"
+                     ToolTip="Alarm when the container is farther than this from the GCS; 0 disables" />
+            <TextBlock Text="0 disables the radial geofence. The alarm uses the same GCS position and display units."
+                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+
             <Grid Margin="0,12,0,0"
                   Visibility="{Binding IsTcpLink, Converter={StaticResource BoolToVisibility}}">
                 <Grid.ColumnDefinitions>

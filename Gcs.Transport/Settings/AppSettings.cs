@@ -46,6 +46,9 @@ public sealed record AppSettings
     /// <summary>Optional manual GCS longitude; both coordinates are required to use it.</summary>
     public double? GcsLongitude { get; init; }
 
+    /// <summary>Optional radial geofence around the GCS in metres; 0 disables it.</summary>
+    public double GeofenceRadiusMeters { get; init; }
+
     public MqttOptions Mqtt { get; init; } = new();
 
     /// <summary>
@@ -102,6 +105,9 @@ public sealed record AppSettings
                 ? "dark"
                 : "light";
         var units = Gcs.Core.Units.Units.FromSetting(Units);
+        double geofence = GeofenceRadiusMeters is > 0 and <= 1_000_000
+            ? GeofenceRadiusMeters
+            : 0;
         double? gcsLatitude = GcsLatitude is >= -90 and <= 90 ? GcsLatitude : null;
         double? gcsLongitude = GcsLongitude is >= -180 and <= 180 ? GcsLongitude : null;
         if (gcsLatitude is null || gcsLongitude is null)
@@ -119,6 +125,7 @@ public sealed record AppSettings
             Units = Gcs.Core.Units.Units.ToSetting(units),
             GcsLatitude = gcsLatitude,
             GcsLongitude = gcsLongitude,
+            GeofenceRadiusMeters = geofence,
             Mqtt = mqtt,
             Serial = serial,
             Link = Link.Normalized(),

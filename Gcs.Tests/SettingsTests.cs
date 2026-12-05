@@ -87,6 +87,7 @@ public class SettingsTests : IDisposable
             Units = "imperial",
             GcsLatitude = -6.2,
             GcsLongitude = 106.8,
+            GeofenceRadiusMeters = 500,
             BackupLink = new LinkOptions
             {
                 Kind = LinkOptions.TcpKind,
@@ -116,6 +117,7 @@ public class SettingsTests : IDisposable
         Assert.Equal("imperial", loaded.Units);
         Assert.Equal(-6.2, loaded.GcsLatitude);
         Assert.Equal(106.8, loaded.GcsLongitude);
+        Assert.Equal(500, loaded.GeofenceRadiusMeters);
         Assert.NotNull(loaded.BackupLink);
         Assert.Equal(LinkOptions.TcpKind, loaded.BackupLink!.Kind);
         Assert.Equal("backup.example.org", loaded.BackupLink.TcpHost);
@@ -152,6 +154,7 @@ public class SettingsTests : IDisposable
             GcsLongitude = 200,
             BackupLink = new LinkOptions { Kind = LinkOptions.SerialKind },
             Units = "wat",
+            GeofenceRadiusMeters = -1,
         };
 
         var fixedSettings = settings.Normalized();
@@ -162,6 +165,7 @@ public class SettingsTests : IDisposable
         Assert.Null(fixedSettings.GcsLongitude);
         Assert.Null(fixedSettings.BackupLink);
         Assert.Equal("metric", fixedSettings.Units);
+        Assert.Equal(0, fixedSettings.GeofenceRadiusMeters);
         Assert.Equal(1883, fixedSettings.Mqtt.Port);
         Assert.Equal("broker.hivemq.com", fixedSettings.Mqtt.Host);
         Assert.Equal(115200, fixedSettings.Serial.BaudRate);

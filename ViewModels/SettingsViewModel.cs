@@ -53,6 +53,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         BackupPort = current.BackupLink?.TcpPort ?? 5000;
         GcsLatitudeText = current.GcsLatitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
         GcsLongitudeText = current.GcsLongitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
+        GeofenceRadiusMeters = current.GeofenceRadiusMeters;
 
         Status = _services.SettingsStore.LastError;
         HasError = !string.IsNullOrEmpty(Status);
@@ -185,6 +186,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string gcsLongitudeText = string.Empty;
 
+    /// <summary>Radial geofence around the GCS in metres; 0 disables it.</summary>
+    [ObservableProperty]
+    private double geofenceRadiusMeters;
+
     public bool IsSerialLink => LinkKind == LinkOptions.SerialKind;
 
     public bool IsTcpLink => LinkKind == LinkOptions.TcpKind;
@@ -262,6 +267,13 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        if (GeofenceRadiusMeters is < 0 or > 1_000_000)
+        {
+            HasError = true;
+            Status = "Geofence radius must be between 0 (off) and 1,000,000 metres.";
+            return;
+        }
+
         bool latitudeEmpty = string.IsNullOrWhiteSpace(GcsLatitudeText);
         bool longitudeEmpty = string.IsNullOrWhiteSpace(GcsLongitudeText);
         if (latitudeEmpty != longitudeEmpty)
@@ -298,6 +310,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             AutoReconnect = AutoReconnect,
             GcsLatitude = gcsLatitude,
             GcsLongitude = gcsLongitude,
+            GeofenceRadiusMeters = GeofenceRadiusMeters,
             Link = new LinkOptions
             {
                 Kind = LinkKind,

@@ -226,6 +226,9 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Raised when the operator changes metric/imperial display units.</summary>
     public event EventHandler? UnitsChanged;
 
+    /// <summary>Raised when the radial geofence radius changes.</summary>
+    public event EventHandler? GeofenceChanged;
+
     /// <summary>Replay started, stopped or ran out of rows.</summary>
     public event EventHandler? ReplayStateChanged;
 
@@ -272,6 +275,7 @@ public sealed class GcsAppServices : IDisposable
                 || Settings.GcsLongitude != settings.GcsLongitude;
             bool unitsChanged = !string.Equals(
                 Settings.Units, settings.Units, StringComparison.OrdinalIgnoreCase);
+            bool geofenceChanged = Settings.GeofenceRadiusMeters != settings.GeofenceRadiusMeters;
 
             Settings = settings;
 
@@ -279,6 +283,8 @@ public sealed class GcsAppServices : IDisposable
                 GcsLocationChanged?.Invoke(this, EventArgs.Empty);
             if (unitsChanged)
                 UnitsChanged?.Invoke(this, EventArgs.Empty);
+            if (geofenceChanged)
+                GeofenceChanged?.Invoke(this, EventArgs.Empty);
         }
 
         return SettingsStore.Save(settings);

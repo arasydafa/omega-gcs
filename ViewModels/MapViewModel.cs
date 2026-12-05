@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Geo;
+using Gcs.Core.Health;
 using Gcs.Core.Models;
 using Gcs.Core.Units;
 using Omega_Ground_Control_Station.Services;
@@ -91,6 +92,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services.LinkStateChanged += OnLinkStateChanged;
         _services.GcsLocationChanged += OnGcsLocationChanged;
         _services.UnitsChanged += OnUnitsChanged;
+        _services.GeofenceChanged += OnUnitsChanged;
 
         // Seed the empty state from the link that is already configured, so a cold
         // start explains the blank map instead of leaving the operator to guess.
@@ -560,6 +562,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         {
             DistanceText = "Unknown";
             DistanceUnit = string.Empty;
+            _services.Alarms.Clear("geofence.radius");
             return;
         }
 
@@ -568,6 +571,20 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
         DistanceText = Units.FormatDistance(metres, _services.UnitSystem);
         DistanceUnit = Units.DistanceUnit(_services.UnitSystem);
+
+        double radius = _services.Settings.GeofenceRadiusMeters;
+        if (radius > 0 && metres > radius)
+        {
+            _services.Alarms.Raise(
+                "geofence.radius",
+                AlarmSeverity.Warning,
+                "GEOFENCE BREACH",
+                "Container is outside the configured geofence radius.");
+        }
+        else
+        {
+            _services.Alarms.Clear("geofence.radius");
+        }
     }
 
     public void Dispose()
@@ -576,6 +593,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services.LinkStateChanged -= OnLinkStateChanged;
         _services.GcsLocationChanged -= OnGcsLocationChanged;
         _services.UnitsChanged -= OnUnitsChanged;
+        _services.GeofenceChanged -= OnUnitsChanged;
         GC.SuppressFinalize(this);
     }
 }
