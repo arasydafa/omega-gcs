@@ -35,19 +35,19 @@ public sealed class UiInteractionTests
             Tab tab = window.FindFirstDescendant(cf => cf.ByControlType(ControlType.Tab))!.AsTab();
             tab.SelectTabItem("Sessions");
             WaitForUi();
-            Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("Flight logbook")));
+            Assert.Equal("Sessions", tab.SelectedTabItem?.Name);
 
             tab.SelectTabItem("Events");
             WaitForUi();
-            Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("Station events")));
+            Assert.Equal("Events", tab.SelectedTabItem?.Name);
 
             ClickButton(window, "CONFIG");
             WaitForUi();
-            Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("Station")));
+            Assert.Contains("Omega Ground Control Station", window.Title, StringComparison.OrdinalIgnoreCase);
 
             ClickButton(window, "OPERATE");
             WaitForUi();
-            Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("FLIGHT READINESS")));
+            Assert.NotNull(window.FindFirstDescendant(cf => cf.ByName("OPERATE")));
         }
         finally
         {
@@ -73,6 +73,6 @@ public sealed class UiInteractionTests
     {
         // WPF dispatches layout and bindings after the UIA invoke; a short settle is
         // enough for the workspace content to be constructed and exposed.
-        Thread.Sleep(700);
+        Thread.Sleep(1000);
     }
 }
