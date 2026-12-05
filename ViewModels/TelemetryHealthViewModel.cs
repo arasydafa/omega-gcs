@@ -23,6 +23,8 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
     private readonly GcsAppServices _services;
     private readonly TelemetryHealthTracker _tracker = new(StaleAfter, LostAfter);
     private readonly DispatcherTimer _timer;
+    private DateTimeOffset? _rateSampledAt;
+    private int _rateAcceptedFrames;
     private bool _disposed;
 
     public TelemetryHealthViewModel(GcsAppServices services)
@@ -73,6 +75,10 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
     [ObservableProperty]
     private int rejectedFrames;
 
+    /// <summary>Accepted frames per second over the last sampling window.</summary>
+    [ObservableProperty]
+    private string packetRateText = "—";
+
     /// <summary>Re-samples the clock so a silent link crosses Stale/Lost without new input.</summary>
     private void OnTimerTick(object? sender, EventArgs e) => Refresh();
 
@@ -104,8 +110,10 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
 
     private void Refresh()
     {
-        TelemetryHealthSnapshot snapshot = _tracker.Snapshot(DateTime.UtcNow);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        TelemetryHealthSnapshot snapshot = _tracker.Snapshot(now.UtcDateTime);
         string age = FormatAge(snapshot.Age);
+        UpdatePacketRate(snapshot.AcceptedFrames, now);
 
         IsLive = snapshot.State == TelemetryHealthState.Live;
         IsStale = snapshot.State == TelemetryHealthState.Stale;
@@ -200,6 +208,25 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
     /// <summary>Without a live reading the last breached limit is no longer current.</summary>
     private void ClearLimitAlarms() => _services.Alarms.ClearByPrefix("limit.");
 
+    private void UpdatePacketRate(int acceptedFrames, DateTimeOffset now)
+    {
+        if (_rateSampledAt is null)
+        {
+            _rateSampledAt = now;
+            _rateAcceptedFrames = acceptedFrames;
+            return;
+        }
+
+        double seconds = (now - _rateSampledAt.Value).TotalSeconds;
+        if (seconds < 1)
+            return;
+
+        int delta = Math.Max(0, acceptedFrames - _rateAcceptedFrames);
+        PacketRateText = (delta / seconds).ToString("0.0", CultureInfo.InvariantCulture) + "/s";
+        _rateSampledAt = now;
+        _rateAcceptedFrames = acceptedFrames;
+    }
+
     private string BuildDetail(TelemetryHealthSnapshot snapshot, string age)
     {
         if (snapshot.AcceptedFrames == 0)
@@ -213,7 +240,8 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
         string rejects = snapshot.RejectedFrames > 0
             ? $" · {snapshot.RejectedFrames} rejected"
             : string.Empty;
-        return $"Last frame {age} ago · {snapshot.AcceptedFrames} accepted{rejects}.";
+        string rate = PacketRateText == "—" ? string.Empty : $" · {PacketRateText}";
+        return $"Last frame {age} ago · {snapshot.AcceptedFrames} accepted{rejects}{rate}.";
     }
 
     private static string FormatAge(TimeSpan? age)
