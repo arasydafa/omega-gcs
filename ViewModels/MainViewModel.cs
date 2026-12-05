@@ -230,6 +230,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         Telemetry.Dispose();
         Alarms.Dispose();
+        Cmd.Dispose();
         Map.Dispose();
         PayloadTwin.Dispose();
         Graph.Dispose();

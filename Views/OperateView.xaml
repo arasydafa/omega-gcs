@@ -936,12 +936,57 @@
                                 Command="{Binding Cmd.SubmitCommand}" Margin="8,0,0,0" />
                     </Grid>
 
-                    <TextBlock Grid.Row="3"
-                               Text="{Binding Cmd.LastCommandStatus}"
-                               Style="{StaticResource Text.Muted}"
-                               FontSize="10"
-                               Margin="0,5,0,0"
-                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Row="3" Margin="0,5,0,0">
+                        <TextBlock Text="{Binding Cmd.LastCommandStatus}"
+                                   Style="{StaticResource Text.Muted}"
+                                   FontSize="10"
+                                   TextTrimming="CharacterEllipsis" />
+                        <ItemsControl ItemsSource="{Binding Cmd.RecentCommands}" Margin="0,4,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Border.Chip}"
+                                            Padding="6,3"
+                                            Margin="0,0,5,3"
+                                            ToolTip="{Binding Evidence}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding StatusText}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
+                                                        <Setter Property="FontSize" Value="9" />
+                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="ok">
+                                                                <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="pending">
+                                                                <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="warn">
+                                                                <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="danger">
+                                                                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Label}"
+                                                       Style="{StaticResource Text.Label}"
+                                                       FontSize="10"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="140" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </Grid>
             </Border>
 

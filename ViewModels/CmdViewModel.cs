@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using System.Windows;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gcs.Core.Commands;
 using Gcs.Core.Profile;
 using Gcs.Logging;
 using Omega_Ground_Control_Station.Services;
@@ -29,7 +31,7 @@ namespace Omega_Ground_Control_Station.ViewModels;
 ///   palette chips draft a line into the input — they never send on their own.
 /// Sounds (.wav per command) are not ported.
 /// </summary>
-public sealed partial class CmdViewModel : ObservableObject
+public sealed partial class CmdViewModel : ObservableObject, IDisposable
 {
     /// <summary>
     /// Structured transcript limit. The legacy monitor wiped itself every 50 packets;
@@ -47,6 +49,9 @@ public sealed partial class CmdViewModel : ObservableObject
     private readonly List<string> _commandHistory = new();
     private int _historyIndex = -1;
     private string _historyDraft = string.Empty;
+    private readonly DispatcherTimer _commandClock;
+    private readonly Dictionary<long, CommandOutcomeState> _seenCommandStates = new();
+    private bool _disposed;
 
     public CmdViewModel(GcsAppServices services, FlightState state, IAppDialogs dialogs)
     {
@@ -67,10 +72,18 @@ public sealed partial class CmdViewModel : ObservableObject
 
         IsRawRecording = _services.RawRecorder.IsRecording;
         RawRecordingPath = _services.RawRecorder.CurrentPath;
+
+        _services.Commands.Changed += OnCommandLedgerChanged;
+        _commandClock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _commandClock.Tick += OnCommandClockTick;
+        _commandClock.Start();
     }
 
     /// <summary>Quick-send palette: every command the mission profile declares.</summary>
     public ObservableCollection<CommandChip> Palette { get; } = new();
+
+    /// <summary>Newest four command-ledger entries with local delivery state.</summary>
+    public ObservableCollection<CommandLedgerRow> RecentCommands { get; } = new();
 
     /// <summary>Rebuilds the palette from the active profile (startup and live swap).</summary>
     private void RebuildPalette()
@@ -630,6 +643,19 @@ public sealed partial class CmdViewModel : ObservableObject
             ? $"Last TX {DateTime.Now:HH:mm:ss} · {command.Label}"
             : $"Last TX failed · {command.Label}";
 
+        int baseline = _services.LastLivePacket?.Container.PacketCount ?? 0;
+        string label = string.IsNullOrWhiteSpace(command.Label) ? command.Id : command.Label;
+        if (delivered)
+        {
+            _services.Commands.RecordSent(
+                label, payload, command.SendCount, baseline, DateTimeOffset.UtcNow);
+        }
+        else
+        {
+            _services.Commands.RecordWriteFailure(
+                label, payload, command.SendCount, baseline, DateTimeOffset.UtcNow);
+        }
+
         return delivered;
     }
 
@@ -682,8 +708,70 @@ public sealed partial class CmdViewModel : ObservableObject
             LinkEntries.RemoveAt(0);
     }
 
+    private void OnCommandLedgerChanged(object? sender, EventArgs e) => OnUi(RefreshRecentCommands);
+
+    private void RefreshRecentCommands()
+    {
+        if (_disposed)
+            return;
+
+        IReadOnlyList<CommandLedgerEntry> entries = _services.Commands.Entries;
+
+        RecentCommands.Clear();
+        foreach (CommandLedgerEntry entry in entries.Take(4))
+            RecentCommands.Add(new CommandLedgerRow(entry));
+
+        foreach (CommandLedgerEntry entry in entries)
+        {
+            if (!_seenCommandStates.TryGetValue(entry.Id, out CommandOutcomeState previous))
+            {
+                _seenCommandStates[entry.Id] = entry.State;
+                continue;
+            }
+
+            if (previous == entry.State)
+                continue;
+
+            _seenCommandStates[entry.Id] = entry.State;
+
+            if (entry.State is CommandOutcomeState.Confirmed
+                or CommandOutcomeState.Unconfirmed
+                or CommandOutcomeState.WriteFailed)
+            {
+                _services.EventLog.Write(
+                    FlightEventKind.Command,
+                    entry.State == CommandOutcomeState.Confirmed
+                        ? FlightEventSeverity.Info
+                        : FlightEventSeverity.Warning,
+                    entry.State switch
+                    {
+                        CommandOutcomeState.Confirmed => $"Command confirmed: {entry.Label}",
+                        CommandOutcomeState.Unconfirmed => $"Command unconfirmed: {entry.Label}",
+                        _ => $"Command write failed: {entry.Label}",
+                    },
+                    entry.Evidence,
+                    "command");
+            }
+        }
+    }
+
+    private void OnCommandClockTick(object? sender, EventArgs e)
+        => _services.Commands.Sweep(DateTimeOffset.UtcNow);
+
     private static void OnUi(Action action)
         => System.Windows.Application.Current?.Dispatcher.BeginInvoke(action);
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _commandClock.Stop();
+        _commandClock.Tick -= OnCommandClockTick;
+        _services.Commands.Changed -= OnCommandLedgerChanged;
+        GC.SuppressFinalize(this);
+    }
 
     /// <summary>
     /// Appends one legacy banner/line: '\r' is the WinForms line break and becomes a real
@@ -711,6 +799,33 @@ public sealed partial class CmdViewModel : ObservableObject
 /// button, the raw template as the tooltip syntax hint.
 /// </summary>
 public sealed record CommandChip(CommandDefinition Command, string Label, string Hint);
+
+/// <summary>Display projection of one command-ledger entry.</summary>
+public sealed record CommandLedgerRow(CommandLedgerEntry Entry)
+{
+    public string Label => Entry.Label;
+
+    public string Status => Entry.State switch
+    {
+        CommandOutcomeState.Confirmed => "ok",
+        CommandOutcomeState.Pending => "pending",
+        CommandOutcomeState.Unconfirmed => "warn",
+        _ => "danger",
+    };
+
+    public string StatusText => Entry.State switch
+    {
+        CommandOutcomeState.Confirmed => "CONFIRMED",
+        CommandOutcomeState.Pending => "PENDING",
+        CommandOutcomeState.Unconfirmed => "UNCONFIRMED",
+        _ => "WRITE FAILED",
+    };
+
+    public string TimeText => Entry.SentAt.ToLocalTime()
+        .ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+
+    public string Evidence => Entry.Evidence ?? string.Empty;
+}
 
 /// <summary>One line in the structured link transcript.</summary>
 public sealed record LinkConsoleEntry(DateTimeOffset At, string Kind, string Text)

@@ -1,8 +1,8 @@
 using System.IO;
 using Gcs.Core.Health;
+using Gcs.Core.Commands;
 using Gcs.Core.Models;
-using Gcs.Core.Parsing;
-using Gcs.Core.Profile;
+using Gcs.Core.Parsing;using Gcs.Core.Profile;
 using Gcs.Core.Units;
 using Gcs.Logging;
 using Gcs.Simulation;
@@ -161,6 +161,9 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Active alarms and their history across link, limits and recording health.</summary>
     public AlarmRegistry Alarms { get; } = new();
+
+    /// <summary>Local command delivery ledger correlated with telemetry echoes.</summary>
+    public CommandLedger Commands { get; } = new();
 
     /// <summary>Last accepted live-link frame; replay frames never overwrite it.</summary>
     public TelemetryPacket? LastLivePacket { get; private set; }
@@ -814,6 +817,7 @@ public sealed class GcsAppServices : IDisposable
 
                 LastLivePacket = packet;
                 LastLiveFrameAt = DateTimeOffset.UtcNow;
+                Commands.Observe(packet.Container, LastLiveFrameAt.Value);
                 LogTelemetryTransition(packet);
 
                 if (Mqtt.Enabled)
@@ -1126,6 +1130,7 @@ public sealed class GcsAppServices : IDisposable
                 "Station stopped",
                 source: "station");
             EventLog.Dispose();
+            Commands.Dispose();
             Camera.Dispose();
 
             try
