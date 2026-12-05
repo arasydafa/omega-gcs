@@ -241,6 +241,29 @@
                         AutomationProperties.Name="Save settings"
                         Command="{Binding SaveCommand}" />
             </StackPanel>
+
+            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
+
+            <TextBlock Text="Station data" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,8" />
+            <TextBlock Text="CSV logs, raw captures, sessions, events and crash reports live here."
+                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding DataDirectory}"
+                       Style="{StaticResource Text.Mono}" FontSize="11"
+                       Foreground="{StaticResource Brush.Muted}"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,6,0,8"
+                       ToolTip="{Binding DataDirectory}" />
+            <Button Content="Open data folder"
+                    Command="{Binding OpenDataFolderCommand}"
+                    Style="{StaticResource Button.Toolbar}"
+                    HorizontalAlignment="Left"
+                    Margin="0"
+                    AutomationProperties.Name="Open station data folder"
+                    ToolTip="Open the folder that holds logs, sessions and crash reports" />
+            <TextBlock Text="{Binding VersionText, StringFormat='Omega GCS version {0}'}"
+                       Style="{StaticResource Text.Muted}" FontSize="11"
+                       Margin="0,10,0,0" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

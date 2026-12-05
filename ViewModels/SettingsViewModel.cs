@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Transport.Links;
@@ -51,6 +53,26 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Kept for the window title / validation messages.</summary>
     public AppSettings Current => _services.Settings;
+
+    /// <summary>Where CSV logs, raw captures, sessions, events and crash reports live.</summary>
+    public string DataDirectory => Path.Combine(AppContext.BaseDirectory, "LogDataFile");
+
+    public string VersionText => typeof(SettingsViewModel).Assembly.GetName().Version?.ToString() ?? "unknown";
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDirectory);
+            Process.Start(new ProcessStartInfo(DataDirectory) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            HasError = true;
+            Status = $"Could not open {DataDirectory}: {ex.Message}";
+        }
+    }
 
     [ObservableProperty]
     private int? teamId;
