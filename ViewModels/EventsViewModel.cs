@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Windows.Data;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -29,10 +31,13 @@ public sealed partial class EventsViewModel : ObservableObject, IDisposable
         _services = services;
         _services.EventLog.Written += OnEventWritten;
 
+        EventsView = CollectionViewSource.GetDefaultView(Events);
+        EventsView.Filter = FilterEvent;
+
         Events.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(HasEvents));
-            OnPropertyChanged(nameof(EventsSummary));
+            RefreshView();
         };
 
         Refresh();
@@ -40,18 +45,85 @@ public sealed partial class EventsViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<FlightEventRow> Events { get; } = new();
 
+    /// <summary>The filtered view bound by the timeline.</summary>
+    public ICollectionView EventsView { get; }
+
     public string EventsDirectory => _services.EventLog.DirectoryPath;
 
     public bool HasEvents => Events.Count > 0;
 
     public bool HasSelection => SelectedEvent is not null;
 
-    public string EventsSummary => Events.Count switch
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EventsSummary))]
+    [NotifyPropertyChangedFor(nameof(EmptyEventsText))]
+    [NotifyPropertyChangedFor(nameof(HasVisibleEvents))]
+    private string searchText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EventsSummary))]
+    [NotifyPropertyChangedFor(nameof(EmptyEventsText))]
+    [NotifyPropertyChangedFor(nameof(HasVisibleEvents))]
+    private bool onlyAlerts;
+
+    public bool HasVisibleEvents => EventsView is not null && EventsView.Cast<object>().Any();
+
+    public string EmptyEventsText => !HasEvents
+        ? "No events yet. Link transitions, commands and alarms will appear here."
+        : "No events match this filter.";
+
+    public string EventsSummary
     {
-        0 => "No events yet",
-        1 => "1 event",
-        _ => $"{Events.Count.ToString(CultureInfo.InvariantCulture)} events (newest first)",
-    };
+        get
+        {
+            int total = Events.Count;
+            int visible = EventsView is null ? total : EventsView.Cast<object>().Count();
+
+            if (!string.IsNullOrWhiteSpace(SearchText) || OnlyAlerts)
+                return $"{visible} of {total} events";
+
+            return total switch
+            {
+                0 => "No events yet",
+                1 => "1 event",
+                _ => $"{total.ToString(CultureInfo.InvariantCulture)} events (newest first)",
+            };
+        }
+    }
+
+    partial void OnSearchTextChanged(string value) => RefreshView();
+
+    partial void OnOnlyAlertsChanged(bool value) => RefreshView();
+
+    private bool FilterEvent(object item)
+    {
+        if (item is not FlightEventRow row)
+            return false;
+
+        if (OnlyAlerts && row.Severity == "info")
+            return false;
+
+        string query = (SearchText ?? string.Empty).Trim();
+        if (query.Length == 0)
+            return true;
+
+        return row.Message.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || row.KindText.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || row.Source.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || (row.Detail?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
+    private void RefreshView()
+    {
+        EventsView.Refresh();
+
+        if (SelectedEvent is not null && !EventsView.Contains(SelectedEvent))
+            SelectedEvent = EventsView.Cast<FlightEventRow>().FirstOrDefault();
+
+        OnPropertyChanged(nameof(EventsSummary));
+        OnPropertyChanged(nameof(HasVisibleEvents));
+        OnPropertyChanged(nameof(EmptyEventsText));
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
