@@ -9,8 +9,8 @@ The app has three workspaces:
 | Workspace | Purpose |
 | --- | --- |
 | **Operate** | Flight readiness, map/trail, live telemetry, payload twin, camera, CSV switches, CMD console and link transcript |
-| **Analyze** | Flight logbook, session replay, altitude/event review, station event log, live graphs, CSV grids and CSV import |
-| **Config** | Team identity, serial/TCP/UDP link, MQTT, mission profile editor and appearance |
+| **Analyze** | Flight logbook with search/notes/bundle export, session replay, altitude/temperature/voltage profile, event markers, station event log, live graphs, CSV grids and CSV import |
+| **Config** | Team identity, serial/TCP/UDP link, MQTT/TLS, station position, mission profile editor, data folder and appearance |
 
 ## Build and run
 
@@ -24,29 +24,36 @@ Requirements:
 ```powershell
 dotnet build "Omega Ground Control Station.slnx"
 dotnet test Gcs.Tests\Gcs.Tests.csproj
+dotnet test Gcs.UiTests\Gcs.UiTests.csproj
 dotnet run --project "Omega Ground Control Station.csproj"
 ```
 
-The test project targets `net10.0` and covers parsing, profiles, logging, replay rebuilding,
-sessions, events, alarms and transport seams. The WPF layer is intentionally thin.
+The domain suite targets `net10.0` and covers parsing, profiles, logging, replay rebuilding,
+sessions, events, alarms and transport seams. `Gcs.UiTests` targets Windows, constructs every
+workspace view with the real theme and view-model graph, and catches missing resources and
+construction-time binding failures.
 
-CI (`.github/workflows/build.yml`) builds the solution and runs the suite on a clean
-Windows runner. This is also the verification path when a local machine's Smart App Control
-policy blocks freshly compiled unsigned binaries.
+CI (`.github/workflows/build.yml`) builds the solution, runs the domain suite and runs the
+WPF smoke test on a clean Windows runner. This is also the verification path when a local
+machine's Smart App Control policy blocks freshly compiled unsigned binaries.
 
 ## Flight workflow
 
-1. Configure the link and mission profile in **Config**.
+1. Configure the link, station position and mission profile in **Config**.
 2. Connect the link in Operate or enable **Connect on station start** in settings.
 3. The **Flight readiness** strip checks link, live data, GPS, disk, CSV streams and the
    session. **Start flight** arms every CSV stream, opens a flight session and starts MQTT
    when configured. **End flight** closes the same set.
 4. Watch the station-wide alarm banner. It covers link loss/staleness, parser rejects,
    profile limit breaches and session write/link health. Acknowledge, mute or open history
-   from the banner.
-5. Use **Analyze → Sessions** for the logbook, altitude profile, event markers and map
-   playback of the recorded frame stream.
-6. Use **Analyze → Events** for the durable command/link/state/alarm timeline.
+   from the banner; recent history is restored from the event log after a restart.
+5. Use **Analyze → Sessions** for the logbook, search, notes, the altitude/temperature/
+   voltage profile, event markers and map playback of the recorded frame stream. Export a
+   summary, GPX track or a complete ZIP bundle for handoff.
+6. Use **Analyze → Events** for the durable command/link/state/alarm timeline; filter it by
+   text or warnings/alarms only.
+7. CMD input keeps the last 100 submitted lines (Up/Down), and the camera panel can save a
+   JPEG snapshot.
 
 ## Data locations
 
@@ -62,14 +69,15 @@ policy blocks freshly compiled unsigned binaries.
 
 A session folder contains:
 
-- `session.json` — profile snapshot, counters, distance, altitude/satellite range and last state
-- `track.csv` — the accepted GPS fixes
+- `session.json` — schema version, operator, notes, profile snapshot, counters, distance, altitude/satellite range and last state
+- `track.csv` — the accepted GPS fixes with voltage and temperature
 - `frames.jsonl` — every accepted live wire line, for map/chart replay
 - `events.jsonl` — commands, link transitions, state changes and alarms during the session
 
 CSV logs are cumulative and append-only, matching the legacy station. The session files are
-the portable per-flight record. The app never deletes logs automatically; keep an eye on
-free disk space (readiness requires at least 200 MB).
+the portable per-flight record; **Export bundle** zips the whole folder. The app never
+deletes logs automatically; keep an eye on free disk space (readiness requires at least
+200 MB). Settings has an **Open data folder** shortcut.
 
 ## Safety and replay invariants
 
@@ -78,18 +86,28 @@ free disk space (readiness requires at least 200 MB).
 - Commands require an open link and, when telemetry is older than five seconds (or has not
   arrived yet), a confirmation that the operator is sending blind.
 - Critical profile commands always confirm, even if an older profile says otherwise.
-- Session review is blocked while the live link is connected or a live session is recording.
+- Session review is blocked while the live link is connected or a live session is recording;
+  scrubbing counts as review, and stopping/finishing clears the historical map and graphs
+  before live data resumes.
 - Only one station instance may run per desktop session; two processes must not share the
-  same log and session folders.
+  same log and session folders. A restart waits for the previous instance to release the
+  single-instance mutex.
 
 ## Smart App Control
 
 Recent Windows builds can block newly compiled unsigned DLLs with
 `0x800711C7` / “An Application Control policy has blocked this file.” The project keeps
 assembly identities stable where possible (`Directory.Build.props`) and pins the SDK, but
-any changed assembly gets a new hash. To develop on such a machine, use a build environment
-where Smart App Control is off or sign the build outputs with a trusted code-signing
-certificate. Do not disable a security control just to run an unsigned build.
+any changed assembly gets a new hash.
+
+- **CI is authoritative**: the Windows runner builds and runs the domain and UI smoke suites.
+- **WSL2** can run the `net10.0` domain tests locally; it cannot run WPF.
+- **A separate Windows 11 VM** (or a physical dev PC) is the practical place to run the WPF
+  app with Smart App Control off in the guest.
+- **Self-signed certificates do not satisfy Smart App Control.** Only a CA-issued code-signing
+  certificate (or Microsoft cloud reputation) is accepted, and every loaded unsigned
+  third-party DLL would also need trust. Do not disable Smart App Control on a working host
+  just to run an unsigned build.
 
 ## Repository layout
 
@@ -98,4 +116,5 @@ certificate. Do not disable a security control just to run an unsigned build.
 - `Gcs.Logging` — CSV logging, raw captures, flight sessions and the event log
 - `Gcs.Simulation` — replay engine, CSV loading and flight-log frame rebuilding
 - `Gcs.Tests` — xUnit tests for the libraries
+- `Gcs.UiTests` — Windows WPF construction smoke test
 - WPF app — services composition, view models and views
