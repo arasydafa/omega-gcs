@@ -634,6 +634,10 @@
                                         Command="{Binding ExportTrackCommand}"
                                         Style="{StaticResource Button.CtaSecondary}"
                                         ToolTip="Write the recorded fixes as a GPX 1.1 track" />
+                                <Button Content="Export bundle"
+                                        Command="{Binding ExportBundleCommand}"
+                                        Style="{StaticResource Button.CtaSecondary}"
+                                        ToolTip="Zip the manifest, track, frames, events and notes for handoff" />
                                 <Button Content="Open session folder"
                                         Command="{Binding OpenSessionFolderCommand}"
                                         Style="{StaticResource Button.Toolbar}"

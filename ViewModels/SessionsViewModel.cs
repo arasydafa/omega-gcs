@@ -19,6 +19,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 {
     private const string SummaryFilter = "Markdown summary (*.md)|*.md|All files (*.*)|*.*";
     private const string TrackFilter = "GPX track (*.gpx)|*.gpx|All files (*.*)|*.*";
+    private const string BundleFilter = "ZIP archive (*.zip)|*.zip|All files (*.*)|*.*";
 
     private readonly GcsAppServices _services;
     private readonly IAppDialogs _dialogs;
@@ -353,6 +354,28 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         Error = FlightSessionRecorder.ExportTrackGpx(session, path, out string? error)
             ? null
             : error ?? "Could not export the track.";
+    }
+
+    [RelayCommand]
+    private void ExportBundle()
+    {
+        if (SelectedSession is not { } session)
+        {
+            Error = "Select a session before exporting a bundle.";
+            return;
+        }
+
+        string? path = _dialogs.SaveFile(
+            "Export session bundle",
+            BundleFilter,
+            session.Id + ".zip");
+
+        if (path is null)
+            return;
+
+        Error = FlightSessionRecorder.ExportBundle(session, path, out string? error)
+            ? null
+            : error ?? "Could not export the session bundle.";
     }
 
     [RelayCommand]

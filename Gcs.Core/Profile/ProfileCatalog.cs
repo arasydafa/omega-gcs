@@ -138,7 +138,11 @@ public sealed class ProfileCatalog
         try
         {
             Directory.CreateDirectory(Folder);
-            File.WriteAllText(path, new ProfileLoader().ToJson(profile));
+
+            string json = new ProfileLoader().ToJson(profile);
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, json);
+            File.Move(temp, path, overwrite: true);
 
             return new ProfileCatalogEntry
             {

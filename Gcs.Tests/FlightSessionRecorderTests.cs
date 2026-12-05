@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.Json;
 using System.Xml.Linq;
 using Gcs.Core.Models;
@@ -226,6 +227,38 @@ public sealed class FlightSessionRecorderTests : IDisposable
         Assert.Empty(frames);
         Assert.Contains("no frame log", error);
         Assert.Empty(FlightSessionRecorder.ReadTrack(Path.Combine(_dir, "missing.csv")));
+    }
+
+    [Fact]
+    public void Bundle_Contains_The_Whole_Session_And_Refuses_An_Inside_Path()
+    {
+        using (var recorder = new FlightSessionRecorder(_dir, () => _now))
+        {
+            Assert.True(recorder.Start(new FlightSessionOptions { Directory = _dir }), recorder.LastError);
+            recorder.Record(Packet(-6.2, 106.8, 100, 8, "F", "REPLAY_OK"));
+            recorder.Stop();
+        }
+
+        FlightSessionEntry session = Assert.Single(FlightSessionRecorder.LoadSessions(_dir));
+        File.WriteAllText(Path.Combine(session.DirectoryPath, FlightSessionEntry.EventsFileName), "{}");
+
+        string zip = Path.Combine(_dir, "session.zip");
+        Assert.True(FlightSessionRecorder.ExportBundle(session, zip, out string? error), error);
+
+        using (ZipArchive archive = ZipFile.OpenRead(zip))
+        {
+            var names = archive.Entries.Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Assert.Contains(FlightSessionEntry.ManifestFileName, names);
+            Assert.Contains(FlightSessionEntry.TrackFileName, names);
+            Assert.Contains(FlightSessionEntry.FramesFileName, names);
+            Assert.Contains(FlightSessionEntry.EventsFileName, names);
+        }
+
+        Assert.False(FlightSessionRecorder.ExportBundle(
+            session,
+            Path.Combine(session.DirectoryPath, "inside.zip"),
+            out string? insideError));
+        Assert.Contains("outside", insideError);
     }
 
     [Fact]

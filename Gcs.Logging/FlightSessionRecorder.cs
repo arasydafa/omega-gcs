@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
@@ -23,6 +24,7 @@ public sealed record FlightSessionOptions
 /// <summary>On-disk summary of one flight session (session.json).</summary>
 public sealed record FlightSessionManifest
 {
+    public int SchemaVersion { get; init; } = 1;
     public string Id { get; init; } = string.Empty;
     public string Status { get; init; } = "active";
     public DateTimeOffset StartedAt { get; init; }
@@ -681,6 +683,51 @@ public sealed class FlightSessionRecorder : IDisposable
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Zips a complete session folder (manifest, track, frames, events and notes) for
+    /// handoff. The destination may not be inside the session folder itself.
+    /// </summary>
+    public static bool ExportBundle(FlightSessionEntry session, string path, out string? error)
+    {
+        try
+        {
+            if (!Directory.Exists(session.DirectoryPath))
+            {
+                error = "The session folder no longer exists.";
+                return false;
+            }
+
+            string destination = Path.GetFullPath(path);
+            string source = Path.GetFullPath(session.DirectoryPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+
+            if (destination.StartsWith(source, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Choose a destination outside the session folder.";
+                return false;
+            }
+
+            EnsureParent(path);
+            if (File.Exists(path))
+                File.Delete(path);
+
+            ZipFile.CreateFromDirectory(
+                session.DirectoryPath,
+                path,
+                CompressionLevel.Optimal,
+                includeBaseDirectory: false);
+
+            error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             error = ex.Message;
             return false;
