@@ -47,14 +47,19 @@ public sealed class MqttTelemetryPublisher : IAsyncDisposable
                 return _options.Enabled && IsRunning;
 
             _cts = new CancellationTokenSource();
-            _channel = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
+            var channel = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
             {
                 SingleReader = true,
                 SingleWriter = false,
             });
+            _channel = channel;
+            CancellationToken token = _cts.Token;
 
             IsRunning = true;
-            _worker = Task.Run(() => RunAsync(_channel, _cts.Token));
+
+            // Capture the channel/token in locals. StopAsync clears the fields as part of
+            // its handshake; the worker must not read them again after the task starts.
+            _worker = Task.Run(() => RunAsync(channel, token));
             return true;
         }
     }
