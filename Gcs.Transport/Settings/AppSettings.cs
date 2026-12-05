@@ -27,6 +27,13 @@ public sealed record AppSettings
     /// <summary>Which link carries telemetry: serial (default), tcp or udp.</summary>
     public LinkOptions Link { get; init; } = new();
 
+    /// <summary>
+    /// Optional lower-priority link. LinkManager opens it when the primary cannot open or
+    /// faults. Null means no backup. The settings UI configures a TCP backup; the model
+    /// accepts any non-serial LinkOptions.
+    /// </summary>
+    public LinkOptions? BackupLink { get; init; }
+
     /// <summary>Open the saved link when the station starts; off for a deliberate cold start.</summary>
     public bool AutoConnect { get; init; }
 
@@ -84,6 +91,9 @@ public sealed record AppSettings
                 : 115200,
             PortName = Serial.PortName.Trim(),
         };
+        LinkOptions? backup = BackupLink?.Normalized();
+        if (backup is not null && backup.IsSerial)
+            backup = null;
         var theme = Theme is not null
             && string.Equals(Theme.Trim(), "dark", StringComparison.OrdinalIgnoreCase)
                 ? "dark"
@@ -107,6 +117,7 @@ public sealed record AppSettings
             Mqtt = mqtt,
             Serial = serial,
             Link = Link.Normalized(),
+            BackupLink = backup,
         };
     }
 

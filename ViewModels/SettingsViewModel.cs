@@ -44,6 +44,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         UdpRemotePort = link.UdpRemotePort;
         AutoConnect = current.AutoConnect;
         AutoReconnect = current.AutoReconnect;
+        BackupEnabled = current.BackupLink is not null;
+        BackupHost = current.BackupLink?.TcpHost ?? "127.0.0.1";
+        BackupPort = current.BackupLink?.TcpPort ?? 5000;
         GcsLatitudeText = current.GcsLatitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
         GcsLongitudeText = current.GcsLongitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
 
@@ -129,6 +132,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool autoReconnect = true;
 
+    /// <summary>Enable the optional backup TCP link.</summary>
+    [ObservableProperty]
+    private bool backupEnabled;
+
+    [ObservableProperty]
+    private string backupHost = "127.0.0.1";
+
+    [ObservableProperty]
+    private int backupPort = 5000;
+
     /// <summary>Manual GCS latitude; empty uses the Windows location service.</summary>
     [ObservableProperty]
     private string gcsLatitudeText = string.Empty;
@@ -202,6 +215,14 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        if (BackupEnabled
+            && (string.IsNullOrWhiteSpace(BackupHost) || BackupPort is < 1 or > 65535))
+        {
+            HasError = true;
+            Status = "The backup TCP link needs a host and a port between 1 and 65535.";
+            return;
+        }
+
         bool latitudeEmpty = string.IsNullOrWhiteSpace(GcsLatitudeText);
         bool longitudeEmpty = string.IsNullOrWhiteSpace(GcsLongitudeText);
         if (latitudeEmpty != longitudeEmpty)
@@ -246,6 +267,14 @@ public sealed partial class SettingsViewModel : ObservableObject
                 UdpRemoteHost = UdpRemoteHost?.Trim() ?? string.Empty,
                 UdpRemotePort = UdpRemotePort,
             },
+            BackupLink = BackupEnabled
+                ? new LinkOptions
+                {
+                    Kind = LinkOptions.TcpKind,
+                    TcpHost = BackupHost?.Trim() ?? string.Empty,
+                    TcpPort = BackupPort,
+                }
+                : null,
             Mqtt = new MqttOptions
             {
                 Enabled = MqttEnabled,

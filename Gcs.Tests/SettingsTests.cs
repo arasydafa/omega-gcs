@@ -86,6 +86,12 @@ public class SettingsTests : IDisposable
             AutoReconnect = false,
             GcsLatitude = -6.2,
             GcsLongitude = 106.8,
+            BackupLink = new LinkOptions
+            {
+                Kind = LinkOptions.TcpKind,
+                TcpHost = "backup.example.org",
+                TcpPort = 6000,
+            },
             Serial = new SerialPortOptions { PortName = "COM7", BaudRate = 57600 },
             Mqtt = new MqttOptions
             {
@@ -108,6 +114,10 @@ public class SettingsTests : IDisposable
         Assert.False(loaded.AutoReconnect);
         Assert.Equal(-6.2, loaded.GcsLatitude);
         Assert.Equal(106.8, loaded.GcsLongitude);
+        Assert.NotNull(loaded.BackupLink);
+        Assert.Equal(LinkOptions.TcpKind, loaded.BackupLink!.Kind);
+        Assert.Equal("backup.example.org", loaded.BackupLink.TcpHost);
+        Assert.Equal(6000, loaded.BackupLink.TcpPort);
         Assert.Equal("COM7", loaded.Serial.PortName);
         Assert.Equal(57600, loaded.Serial.BaudRate);
         Assert.True(loaded.Mqtt.Enabled);
@@ -138,6 +148,7 @@ public class SettingsTests : IDisposable
             Serial = new SerialPortOptions { BaudRate = 12345 },
             GcsLatitude = 100,
             GcsLongitude = 200,
+            BackupLink = new LinkOptions { Kind = LinkOptions.SerialKind },
         };
 
         var fixedSettings = settings.Normalized();
@@ -146,6 +157,7 @@ public class SettingsTests : IDisposable
         Assert.Null(fixedSettings.Mqtt.TeamId);
         Assert.Null(fixedSettings.GcsLatitude);
         Assert.Null(fixedSettings.GcsLongitude);
+        Assert.Null(fixedSettings.BackupLink);
         Assert.Equal(1883, fixedSettings.Mqtt.Port);
         Assert.Equal("broker.hivemq.com", fixedSettings.Mqtt.Host);
         Assert.Equal(115200, fixedSettings.Serial.BaudRate);

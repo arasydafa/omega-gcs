@@ -65,6 +65,35 @@
                           ToolTip="Retry with backoff until the link returns or you disconnect" />
             </StackPanel>
 
+            <StackPanel Margin="0,12,0,0">
+                <CheckBox Content="Enable a backup TCP link"
+                          IsChecked="{Binding BackupEnabled, UpdateSourceTrigger=PropertyChanged}"
+                          HorizontalAlignment="Left"
+                          AutomationProperties.Name="Enable backup telemetry link"
+                          ToolTip="Fail over to this TCP endpoint when the primary link faults" />
+                <Grid Margin="0,8,0,0"
+                      Visibility="{Binding BackupEnabled, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="110" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Backup host" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding BackupHost, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Backup telemetry host"
+                                 ToolTip="Host that receives the failover link, e.g. 10.0.0.5" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Text="Port" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding BackupPort, UpdateSourceTrigger=PropertyChanged}"
+                                 FontFamily="{StaticResource Font.Mono}"
+                                 AutomationProperties.Name="Backup telemetry TCP port" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="When the primary link cannot open or faults, the station opens this endpoint and keeps the same pipeline."
+                           Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+
             <TextBlock Text="Station position" Style="{StaticResource Text.Heading}"
                        Foreground="{StaticResource Brush.Navy}" Margin="0,20,0,12" />
             <TextBlock Text="Optional manual GCS coordinates. Leave both empty to use the Windows location service."

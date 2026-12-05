@@ -932,9 +932,20 @@ public sealed class GcsAppServices : IDisposable
 
     private LinkManager CreateLinkManager(AppSettings settings)
     {
-        var options = settings.Link;
+        var links = new List<ITelemetryLink>
+        {
+            CreateLink(settings.Link, settings.Serial),
+        };
 
-        ITelemetryLink link = options.Kind switch
+        if (settings.BackupLink is { } backup && !backup.IsSerial)
+            links.Add(CreateLink(backup, settings.Serial));
+
+        return new LinkManager(links);
+    }
+
+    private ITelemetryLink CreateLink(LinkOptions options, SerialPortOptions serial)
+    {
+        return options.Kind switch
         {
             LinkOptions.TcpKind => new TcpTelemetryLink(options.TcpHost, options.TcpPort),
             LinkOptions.UdpKind => new UdpTelemetryLink(
@@ -942,15 +953,14 @@ public sealed class GcsAppServices : IDisposable
 
             // Serial wraps the shared source, so the port picker in the status rail
             // and the pipeline see exactly the same connection.
-            _ => new SerialTelemetryLink(Serial, settings.Serial),
+            _ => new SerialTelemetryLink(Serial, serial),
         };
-
-        return new LinkManager([link]);
     }
 
     /// <summary>True when the link kind or its live endpoint would change.</summary>
     private bool LinkConfigChanged(AppSettings next)
         => Settings.Link != next.Link
+        || Settings.BackupLink != next.BackupLink
         || (next.Link.IsSerial && Settings.Serial != next.Serial);
 
     /// <summary>Swaps the link manager for a new configuration and updates <see cref="Settings"/>.</summary>
