@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Transport.Links;
@@ -41,6 +42,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         UdpRemotePort = link.UdpRemotePort;
         AutoConnect = current.AutoConnect;
         AutoReconnect = current.AutoReconnect;
+        GcsLatitudeText = current.GcsLatitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
+        GcsLongitudeText = current.GcsLongitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
 
         Status = _services.SettingsStore.LastError;
         HasError = !string.IsNullOrEmpty(Status);
@@ -103,6 +106,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Retry after a link fault until the operator disconnects.</summary>
     [ObservableProperty]
     private bool autoReconnect = true;
+
+    /// <summary>Manual GCS latitude; empty uses the Windows location service.</summary>
+    [ObservableProperty]
+    private string gcsLatitudeText = string.Empty;
+
+    /// <summary>Manual GCS longitude; empty uses the Windows location service.</summary>
+    [ObservableProperty]
+    private string gcsLongitudeText = string.Empty;
 
     public bool IsSerialLink => LinkKind == LinkOptions.SerialKind;
 
@@ -169,6 +180,32 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        bool latitudeEmpty = string.IsNullOrWhiteSpace(GcsLatitudeText);
+        bool longitudeEmpty = string.IsNullOrWhiteSpace(GcsLongitudeText);
+        if (latitudeEmpty != longitudeEmpty)
+        {
+            HasError = true;
+            Status = "Enter both GCS coordinates, or leave both empty to use Windows location.";
+            return;
+        }
+
+        double? gcsLatitude = null;
+        double? gcsLongitude = null;
+
+        if (!latitudeEmpty)
+        {
+            if (!TryCoordinate(GcsLatitudeText, -90, 90, out double latitude)
+                || !TryCoordinate(GcsLongitudeText, -180, 180, out double longitude))
+            {
+                HasError = true;
+                Status = "GCS latitude must be -90..90 and longitude -180..180.";
+                return;
+            }
+
+            gcsLatitude = latitude;
+            gcsLongitude = longitude;
+        }
+
         var updated = _services.Settings with
         {
             TeamId = TeamId,
@@ -176,6 +213,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             Theme = Theme == "dark" ? "dark" : "light",
             AutoConnect = AutoConnect,
             AutoReconnect = AutoReconnect,
+            GcsLatitude = gcsLatitude,
+            GcsLongitude = gcsLongitude,
             Link = new LinkOptions
             {
                 Kind = LinkKind,
@@ -209,4 +248,9 @@ public sealed partial class SettingsViewModel : ObservableObject
                 : $"Saved. Topic {updated.MqttTopic}.{themeNote}"
             : $"Applied, but the file could not be written: {_services.SettingsStore.LastError}";
     }
+
+    private static bool TryCoordinate(string? text, double minimum, double maximum, out double value)
+        => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            && value >= minimum
+            && value <= maximum;
 }

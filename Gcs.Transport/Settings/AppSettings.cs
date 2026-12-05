@@ -33,6 +33,12 @@ public sealed record AppSettings
     /// <summary>Retry the last link after a fault until the operator disconnects.</summary>
     public bool AutoReconnect { get; init; } = true;
 
+    /// <summary>Optional manual GCS latitude; both coordinates are required to use it.</summary>
+    public double? GcsLatitude { get; init; }
+
+    /// <summary>Optional manual GCS longitude; both coordinates are required to use it.</summary>
+    public double? GcsLongitude { get; init; }
+
     public MqttOptions Mqtt { get; init; } = new();
 
     /// <summary>
@@ -82,12 +88,22 @@ public sealed record AppSettings
             && string.Equals(Theme.Trim(), "dark", StringComparison.OrdinalIgnoreCase)
                 ? "dark"
                 : "light";
+        double? gcsLatitude = GcsLatitude is >= -90 and <= 90 ? GcsLatitude : null;
+        double? gcsLongitude = GcsLongitude is >= -180 and <= 180 ? GcsLongitude : null;
+        if (gcsLatitude is null || gcsLongitude is null)
+        {
+            gcsLatitude = null;
+            gcsLongitude = null;
+        }
+
         return this with
         {
             TeamId = teamId,
             TeamName = TeamName.Trim(),
             ProfilePath = string.IsNullOrWhiteSpace(ProfilePath) ? null : ProfilePath.Trim(),
             Theme = theme,
+            GcsLatitude = gcsLatitude,
+            GcsLongitude = gcsLongitude,
             Mqtt = mqtt,
             Serial = serial,
             Link = Link.Normalized(),

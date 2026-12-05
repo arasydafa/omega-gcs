@@ -88,14 +88,54 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services = services;
         _services.FrameAccepted += OnFrameAccepted;
         _services.LinkStateChanged += OnLinkStateChanged;
+        _services.GcsLocationChanged += OnGcsLocationChanged;
 
         // Seed the empty state from the link that is already configured, so a cold
         // start explains the blank map instead of leaving the operator to guess.
         IsLinkConnected = _services.LinkConnected;
         RefreshEmptyState();
 
-        // Legacy started a GeoCoordinateWatcher in Form1_Load (L236-238).
+        // A configured station position wins; otherwise ask Windows once.
+        if (!TryApplyConfiguredLocation())
+            _ = ResolveGcsLocationAsync();
+    }
+
+    private void OnGcsLocationChanged(object? sender, EventArgs e)
+    {
+        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher
+            && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() => ApplyLocationChange());
+            return;
+        }
+
+        ApplyLocationChange();
+    }
+
+    private void ApplyLocationChange()
+    {
+        if (TryApplyConfiguredLocation())
+            return;
+
         _ = ResolveGcsLocationAsync();
+    }
+
+    private bool TryApplyConfiguredLocation()
+    {
+        if (_services.Settings.GcsLatitude is not double latitude
+            || _services.Settings.GcsLongitude is not double longitude)
+        {
+            return false;
+        }
+
+        GcsLatitude = latitude;
+        GcsLongitude = longitude;
+        GcsLatitudeText = GeoDistance.FormatLatitude(latitude);
+        GcsLongitudeText = GeoDistance.FormatLongitude(longitude);
+        LocationOk = true;
+        LocationStatus = "Manual GCS location";
+        UpdateDistance();
+        return true;
     }
 
     /// <summary>Container (payload) position of the last frame - legacy gpsLatitude/gpsLongitude.</summary>
@@ -447,6 +487,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task ResolveGcsLocationAsync()
     {
+        if (TryApplyConfiguredLocation())
+            return;
+
         try
         {
             var locator = new Windows.Devices.Geolocation.Geolocator
@@ -455,6 +498,12 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             };
 
             var position = await locator.GetGeopositionAsync();
+
+            // The operator may have saved a manual position while the locator was
+            // resolving; the configured value must win.
+            if (TryApplyConfiguredLocation())
+                return;
+
             var point = position.Coordinate.Point.Position;
 
             GcsLatitude = point.Latitude;
@@ -466,6 +515,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         }
         catch (Exception)
         {
+            if (TryApplyConfiguredLocation())
+                return;
+
             // Legacy swallowed watcher failures too and kept the red default text.
             GcsLatitude = 0;
             GcsLongitude = 0;
@@ -508,6 +560,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     {
         _services.FrameAccepted -= OnFrameAccepted;
         _services.LinkStateChanged -= OnLinkStateChanged;
+        _services.GcsLocationChanged -= OnGcsLocationChanged;
         GC.SuppressFinalize(this);
     }
 }

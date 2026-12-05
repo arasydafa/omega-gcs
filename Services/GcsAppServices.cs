@@ -216,6 +216,9 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Raised after ApplyProfile() swaps the mission profile live.</summary>
     public event EventHandler? ProfileChanged;
 
+    /// <summary>Raised when the manual GCS position changes in settings.</summary>
+    public event EventHandler? GcsLocationChanged;
+
     /// <summary>Replay started, stopped or ran out of rows.</summary>
     public event EventHandler? ReplayStateChanged;
 
@@ -258,7 +261,13 @@ public sealed class GcsAppServices : IDisposable
             if (!RawRecorder.IsRecording)
                 RawRecorder.TeamId = settings.TeamId;
 
+            bool locationChanged = Settings.GcsLatitude != settings.GcsLatitude
+                || Settings.GcsLongitude != settings.GcsLongitude;
+
             Settings = settings;
+
+            if (locationChanged)
+                GcsLocationChanged?.Invoke(this, EventArgs.Empty);
         }
 
         return SettingsStore.Save(settings);

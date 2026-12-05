@@ -65,6 +65,31 @@
                           ToolTip="Retry with backoff until the link returns or you disconnect" />
             </StackPanel>
 
+            <TextBlock Text="Station position" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,20,0,12" />
+            <TextBlock Text="Optional manual GCS coordinates. Leave both empty to use the Windows location service."
+                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="GCS latitude" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding GcsLatitudeText, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="{StaticResource Font.Mono}"
+                             AutomationProperties.Name="GCS latitude"
+                             ToolTip="Decimal degrees, -90 to 90; empty uses Windows location" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <TextBlock Text="GCS longitude" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding GcsLongitudeText, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="{StaticResource Font.Mono}"
+                             AutomationProperties.Name="GCS longitude"
+                             ToolTip="Decimal degrees, -180 to 180; empty uses Windows location" />
+                </StackPanel>
+            </Grid>
+
             <Grid Margin="0,12,0,0"
                   Visibility="{Binding IsTcpLink, Converter={StaticResource BoolToVisibility}}">
                 <Grid.ColumnDefinitions>

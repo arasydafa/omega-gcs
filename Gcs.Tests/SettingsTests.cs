@@ -84,6 +84,8 @@ public class SettingsTests : IDisposable
             TeamName = "Omega Test Team",
             AutoConnect = true,
             AutoReconnect = false,
+            GcsLatitude = -6.2,
+            GcsLongitude = 106.8,
             Serial = new SerialPortOptions { PortName = "COM7", BaudRate = 57600 },
             Mqtt = new MqttOptions
             {
@@ -104,6 +106,8 @@ public class SettingsTests : IDisposable
         Assert.Equal("Omega Test Team", loaded.TeamName);
         Assert.True(loaded.AutoConnect);
         Assert.False(loaded.AutoReconnect);
+        Assert.Equal(-6.2, loaded.GcsLatitude);
+        Assert.Equal(106.8, loaded.GcsLongitude);
         Assert.Equal("COM7", loaded.Serial.PortName);
         Assert.Equal(57600, loaded.Serial.BaudRate);
         Assert.True(loaded.Mqtt.Enabled);
@@ -132,12 +136,16 @@ public class SettingsTests : IDisposable
             TeamId = -5,
             Mqtt = new MqttOptions { Port = 0, Host = "   " },
             Serial = new SerialPortOptions { BaudRate = 12345 },
+            GcsLatitude = 100,
+            GcsLongitude = 200,
         };
 
         var fixedSettings = settings.Normalized();
 
         Assert.Null(fixedSettings.TeamId);
         Assert.Null(fixedSettings.Mqtt.TeamId);
+        Assert.Null(fixedSettings.GcsLatitude);
+        Assert.Null(fixedSettings.GcsLongitude);
         Assert.Equal(1883, fixedSettings.Mqtt.Port);
         Assert.Equal("broker.hivemq.com", fixedSettings.Mqtt.Host);
         Assert.Equal(115200, fixedSettings.Serial.BaudRate);
