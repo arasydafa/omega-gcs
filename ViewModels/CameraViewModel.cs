@@ -22,16 +22,21 @@ namespace Omega_Ground_Control_Station.ViewModels;
 public sealed partial class CameraViewModel : ObservableObject, IDisposable
 {
     private readonly GcsAppServices _services;
+    private readonly IAppDialogs _dialogs;
 
     /// <summary>Newest undecoded frame; null when the pump has drained it.</summary>
     private byte[]? _latest;
 
+    /// <summary>Newest JPEG payload, kept for the snapshot action.</summary>
+    private byte[]? _latestJpeg;
+
     /// <summary>0 = no decode queued, 1 = one is queued (interlocked gate for the pump).</summary>
     private int _pumpQueued;
 
-    public CameraViewModel(GcsAppServices services)
+    public CameraViewModel(GcsAppServices services, IAppDialogs dialogs)
     {
         _services = services;
+        _dialogs = dialogs;
         _services.Camera.StateChanged += OnCameraStateChanged;
         _services.Camera.FrameReceived += OnCameraFrame;
 
@@ -104,6 +109,39 @@ public sealed partial class CameraViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ClosePanel() => IsVisible = false;
 
+    /// <summary>Result line for the last snapshot attempt; null hides the footer note.</summary>
+    [ObservableProperty]
+    private string? snapshotStatus;
+
+    /// <summary>Writes the newest decoded JPEG to a file chosen by the operator.</summary>
+    [RelayCommand]
+    private void SaveSnapshot()
+    {
+        if (_latestJpeg is null)
+        {
+            SnapshotStatus = "No camera frame to save yet.";
+            return;
+        }
+
+        string? path = _dialogs.SaveFile(
+            "Save camera snapshot",
+            "JPEG image (*.jpg)|*.jpg|All files (*.*)|*.*",
+            $"camera_{DateTime.Now:yyyyMMdd_HHmmss}.jpg");
+
+        if (path is null)
+            return;
+
+        try
+        {
+            File.WriteAllBytes(path, _latestJpeg);
+            SnapshotStatus = $"Saved {Path.GetFileName(path)}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SnapshotStatus = $"Snapshot failed: {ex.Message}";
+        }
+    }
+
     public void Dispose()
     {
         _services.Camera.StateChanged -= OnCameraStateChanged;
@@ -119,6 +157,7 @@ public sealed partial class CameraViewModel : ObservableObject, IDisposable
     private void OnCameraFrame(object? sender, MjpegFrameEventArgs e)
     {
         _latest = e.Jpeg;
+        _latestJpeg = e.Jpeg;
 
         // One pump on the dispatcher at a time; the re-check after draining closes the
         // race where a frame lands between the drain and the gate clearing.

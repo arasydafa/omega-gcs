@@ -54,6 +54,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="204" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Header: icon, title, live status chip, hide button. -->
@@ -210,6 +211,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal">
@@ -235,9 +237,36 @@
                                TextWrapping="NoWrap"
                                TextTrimming="CharacterEllipsis"
                                HorizontalAlignment="Right"
-                               Margin="12,0,0,0" />
+                               Margin="12,0,8,0" />
+
+                    <Button Grid.Column="2"
+                            Content="Snapshot"
+                            Command="{Binding SaveSnapshotCommand}"
+                            Style="{StaticResource Button.Toolbar}"
+                            Padding="8,4"
+                            Margin="0"
+                            IsEnabled="{Binding IsLive}"
+                            AutomationProperties.Name="Save camera snapshot"
+                            ToolTip="Save the latest camera frame as a JPEG" />
                 </Grid>
             </Border>
+
+            <TextBlock Grid.Row="3"
+                       Text="{Binding SnapshotStatus}"
+                       FontSize="10"
+                       Margin="12,0,12,7"
+                       TextTrimming="CharacterEllipsis">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SnapshotStatus}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </Grid>
     </Border>
 </UserControl>
