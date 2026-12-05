@@ -42,12 +42,7 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
 
-        _singleInstance = new Mutex(
-            initiallyOwned: true,
-            SingleInstanceName,
-            out bool createdNew);
-
-        if (!createdNew)
+        if (!TryAcquireSingleInstance(e.Args.Contains("--restart", StringComparer.OrdinalIgnoreCase)))
         {
             MessageBox.Show(
                 "Omega Ground Control Station is already running.\n\n" +
@@ -149,8 +144,42 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    /// <summary>
+    /// Acquires the station mutex. A restart waits for the previous instance to release
+    /// it; a normal launch fails immediately so the operator gets the clear message.
+    /// </summary>
+    private bool TryAcquireSingleInstance(bool waitForPrevious)
     {
+        DateTime deadline = DateTime.UtcNow
+            + (waitForPrevious ? TimeSpan.FromSeconds(30) : TimeSpan.Zero);
+
+        while (true)
+        {
+            try
+            {
+                var mutex = new Mutex(initiallyOwned: true, SingleInstanceName, out bool createdNew);
+                if (createdNew)
+                {
+                    _singleInstance = mutex;
+                    return true;
+                }
+
+                mutex.Dispose();
+            }
+            catch
+            {
+                // If the OS refuses the named mutex, do not block station startup.
+                return true;
+            }
+
+            if (DateTime.UtcNow >= deadline)
+                return false;
+
+            Thread.Sleep(250);
+        }
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)    {
         string? path = WriteCrashReport("UI", e.Exception);
 
         MessageBox.Show(

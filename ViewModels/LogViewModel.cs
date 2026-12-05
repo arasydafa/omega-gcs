@@ -99,17 +99,26 @@ public sealed partial class LogViewModel : ObservableObject
         SetStatus(true, "Flight logging stopped.");
     }
 
-    /// <summary>Starts MQTT when the broker is configured; true when disabled or running.</summary>
-    public bool StartMqttForFlight()
+    /// <summary>True when a broker is configured; the flight start reports disabled separately.</summary>
+    public bool MqttConfigured => _services.Settings.EffectiveMqtt.Enabled;
+
+    /// <summary>Starts MQTT when configured; true when disabled or started, false on failure.</summary>
+    public bool StartMqttForFlight(out bool started)
     {
-        if (!_services.Settings.EffectiveMqtt.Enabled)
+        started = false;
+
+        if (!MqttConfigured)
             return true;
 
         if (MqttRunning)
+        {
+            started = true;
             return true;
+        }
 
         _services.Mqtt.Start();
         MqttRunning = _services.Mqtt.IsRunning;
+        started = MqttRunning;
         HasError = !MqttRunning;
         Status = MqttRunning
             ? $"MQTT publishing to {_services.Settings.MqttTopic}"

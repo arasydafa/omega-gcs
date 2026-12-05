@@ -116,11 +116,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public PreflightViewModel Preflight { get; }
 
     /// <summary>True while any historical data (CSV or session) owns the station.</summary>
-    public bool IsHistoricalReplay => Simulation.IsRunning || Sessions.Playback.IsPlaying;
+    public bool IsHistoricalReplay => Simulation.IsRunning || Sessions.Playback.IsReviewActive;
 
     private void OnReplayStateChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(SimulationViewModel.IsRunning) or nameof(SessionPlaybackViewModel.IsPlaying))
+        if (e.PropertyName is nameof(SimulationViewModel.IsRunning) or nameof(SessionPlaybackViewModel.IsPlaying) or nameof(SessionPlaybackViewModel.IsReviewActive))
             OnPropertyChanged(nameof(IsHistoricalReplay));
     }
 
@@ -205,6 +205,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
             {
                 UseShellExecute = true,
+                Arguments = "--restart",
             });
         }
 

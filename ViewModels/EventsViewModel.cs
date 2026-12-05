@@ -24,6 +24,7 @@ public sealed partial class EventsViewModel : ObservableObject, IDisposable
     private const int LoadLimit = 1000;
 
     private readonly GcsAppServices _services;
+    private bool _bulkLoading;
     private bool _disposed;
 
     public EventsViewModel(GcsAppServices services)
@@ -36,8 +37,13 @@ public sealed partial class EventsViewModel : ObservableObject, IDisposable
 
         Events.CollectionChanged += (_, _) =>
         {
+            if (_bulkLoading)
+                return;
+
             OnPropertyChanged(nameof(HasEvents));
-            RefreshView();
+            OnPropertyChanged(nameof(EventsSummary));
+            OnPropertyChanged(nameof(HasVisibleEvents));
+            OnPropertyChanged(nameof(EmptyEventsText));
         };
 
         Refresh();
@@ -142,17 +148,29 @@ public sealed partial class EventsViewModel : ObservableObject, IDisposable
         IReadOnlyList<FlightEvent> entries =
             FlightEventRecorder.ReadLatestStation(EventsDirectory, LoadLimit);
 
-        Events.Clear();
-        for (int i = entries.Count - 1; i >= 0; i--)
-            Events.Add(new FlightEventRow(entries[i]));
+        _bulkLoading = true;
+        try
+        {
+            Events.Clear();
+            for (int i = entries.Count - 1; i >= 0; i--)
+                Events.Add(new FlightEventRow(entries[i]));
+        }
+        finally
+        {
+            _bulkLoading = false;
+        }
 
-        SelectedEvent = Events.FirstOrDefault(e =>
-            e.AtText == selectedAt && e.Message == selectedMessage);
-        SelectedEvent ??= Events.FirstOrDefault();
+        EventsView.Refresh();
+
+        SelectedEvent = EventsView.Cast<FlightEventRow>().FirstOrDefault(e =>
+                e.AtText == selectedAt && e.Message == selectedMessage)
+            ?? EventsView.Cast<FlightEventRow>().FirstOrDefault();
 
         Error = null;
         OnPropertyChanged(nameof(HasEvents));
         OnPropertyChanged(nameof(EventsSummary));
+        OnPropertyChanged(nameof(HasVisibleEvents));
+        OnPropertyChanged(nameof(EmptyEventsText));
     }
 
     [RelayCommand]
@@ -189,7 +207,11 @@ public sealed partial class EventsViewModel : ObservableObject, IDisposable
         while (Events.Count > VisibleLimit)
             Events.RemoveAt(Events.Count - 1);
 
-        SelectedEvent ??= row;
+        if (SelectedEvent is not null && !Events.Contains(SelectedEvent))
+            SelectedEvent = EventsView.Cast<FlightEventRow>().FirstOrDefault();
+
+        if (SelectedEvent is null && FilterEvent(row))
+            SelectedEvent = row;
     }
 
     public void Dispose()

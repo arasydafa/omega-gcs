@@ -154,18 +154,22 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            bool mqtt = _logs.StartMqttForFlight();
+            _logs.StartMqttForFlight(out bool mqttStarted);
+            string mqttText = mqttStarted
+                ? "MQTT running"
+                : _logs.MqttConfigured ? "MQTT failed to start" : "MQTT disabled";
+
             _services.EventLog.Write(
                 FlightEventKind.Session,
                 FlightEventSeverity.Info,
                 "Flight started",
-                mqtt ? "Logs armed; MQTT running" : "Logs armed; MQTT not started",
+                $"Logs armed; {mqttText}",
                 "session");
 
             Error = null;
-            Status = mqtt
+            Status = mqttStarted
                 ? "Flight started: session recording, logs armed, MQTT running."
-                : "Flight started: session recording and logs armed.";
+                : $"Flight started: session recording and logs armed; {mqttText}.";
             Refresh();
         }
         finally
@@ -249,7 +253,7 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
         (bool disk, string diskText) = CheckDisk();
         DiskCheck.Set(disk ? "ok" : "bad", diskText);
 
-        bool replaying = _services.Replay.IsRunning || _sessions.Playback.IsPlaying;
+        bool replaying = _services.Replay.IsRunning || _sessions.Playback.IsReviewActive;
         bool required = link && data && gps && disk;
         IsFlightActive = recording;
         CanAct = !IsBusy && (recording || (required && !replaying));

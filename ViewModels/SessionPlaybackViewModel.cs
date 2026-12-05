@@ -30,6 +30,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
     private int _index;
     private bool _syncingPosition;
     private bool _ownsReplayState;
+    private bool _historyOnMap;
     private bool _disposed;
 
     public SessionPlaybackViewModel(
@@ -62,18 +63,36 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
 
     private void StopForLiveLink()
     {
-        if (!IsPlaying)
+        if (!IsReviewActive && !_historyOnMap)
             return;
 
         StopPlayback(rewind: false);
+        ClearHistoricalState();
         Error = "The live link came up; session review stopped so live data cannot mix with history.";
         Status = "Review stopped: live link connected.";
+    }
+
+    /// <summary>
+    /// Drops historical map/graph/readout state before live data takes over. A stopped
+    /// review keeps its final frame on screen for reading; this is the explicit hand-back.
+    /// </summary>
+    public void ClearHistoricalState()
+    {
+        if (!_historyOnMap && !_ownsReplayState)
+            return;
+
+        _map.PrepareForReplay();
+        _graph.ResetSeries();
+        _state.ResetToBoot();
+        _historyOnMap = false;
+        SetReplayOwnership(false);
     }
 
     public IReadOnlyList<double> SpeedOptions { get; } = new[] { 1.0, 2.0, 4.0, 8.0 };
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlayLabel))]
+    [NotifyPropertyChangedFor(nameof(IsReviewActive))]
     private bool isPlaying;
 
     [ObservableProperty]
@@ -107,6 +126,21 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
     public bool HasFrames => _frameFileExists || Count > 0;
 
     public bool CanPlay => HasFrames;
+
+    /// <summary>True while a session owns the station, including a scrubbed frame.</summary>
+    public bool IsReviewActive => IsPlaying || _ownsReplayState;
+
+    /// <summary>True when the map/graphs still show historical data after playback stopped.</summary>
+    public bool HasHistoricalState => _historyOnMap;
+
+    private void SetReplayOwnership(bool owned)
+    {
+        if (_ownsReplayState == owned)
+            return;
+
+        _ownsReplayState = owned;
+        OnPropertyChanged(nameof(IsReviewActive));
+    }
 
     public string PlayLabel => IsPlaying && !IsPaused ? "Pause" : IsPaused ? "Resume" : "Play";
 
@@ -224,7 +258,8 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
 
         // Scrubbing paints the frame under the slider; playback, when running, continues
         // from the same index on the next tick.
-        _ownsReplayState = true;
+        _historyOnMap = true;
+        SetReplayOwnership(true);
         _state.IsReplaying = true;
         _services.ApplyReplayLine(_frames[_index].Line, _session?.Manifest.TeamId);
         OnPropertyChanged(nameof(ProgressText));
@@ -256,7 +291,11 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         if (IsPaused)
         {
             IsPaused = false;
+            IsPlaying = true;
             _timer.Start();
+            _state.IsReplaying = true;
+            _historyOnMap = true;
+            SetReplayOwnership(true);
             Status = $"Playing at {Speed:0.#}×.";
             return;
         }
@@ -264,15 +303,17 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         if (_index >= _frames.Count)
             _index = 0;
 
-        if (_index == 0)
+        if (!_ownsReplayState)
         {
+            _index = 0;
             _map.PrepareForReplay();
             _graph.ResetSeries();
             _state.ResetToBoot();
-            _state.IsReplaying = true;
-            _ownsReplayState = true;
         }
 
+        _state.IsReplaying = true;
+        _historyOnMap = true;
+        SetReplayOwnership(true);
         Error = null;
         IsPlaying = true;
         IsPaused = false;
@@ -304,7 +345,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         if (_ownsReplayState)
         {
             _state.IsReplaying = false;
-            _ownsReplayState = false;
+            SetReplayOwnership(false);
         }
 
         if (rewind)
@@ -314,6 +355,8 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
             Position = 0;
             _syncingPosition = false;
         }
+
+        ClearHistoricalState();
 
         if (_frames.Count > 0)
             Status = rewind ? "Review stopped." : Status;
@@ -361,9 +404,10 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         if (_ownsReplayState)
         {
             _state.IsReplaying = false;
-            _ownsReplayState = false;
+            SetReplayOwnership(false);
         }
 
+        ClearHistoricalState();
         Status = $"Review finished at frame {Count.ToString(CultureInfo.InvariantCulture)}.";
     }
 
@@ -378,6 +422,9 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
         _services.LinkStateChanged -= OnLinkStateChanged;
 
         if (_ownsReplayState)
+        {
             _state.IsReplaying = false;
+            SetReplayOwnership(false);
+        }
     }
 }

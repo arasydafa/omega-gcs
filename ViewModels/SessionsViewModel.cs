@@ -146,15 +146,24 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         if (IsRecording)
             return true;
 
-        if (Playback.IsPlaying)
+        if (Playback.IsReviewActive)
         {
             Error = "Stop the session review before starting a live session.";
             return false;
         }
 
+        if (Playback.HasHistoricalState)
+            Playback.ClearHistoricalState();
+
         if (_services.Replay.IsRunning)
         {
             Error = "Stop the CSV replay before starting a live session.";
+            return false;
+        }
+
+        if (!_services.LinkConnected)
+        {
+            Error = "Connect the telemetry link before starting a live session.";
             return false;
         }
 
@@ -377,11 +386,11 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
             Manifest = session.Manifest with { Notes = notes },
         };
 
-        int index = Sessions.IndexOf(session);
-        if (index >= 0)
-            Sessions[index] = updated;
+        int allIndex = _allSessions.FindIndex(entry => entry.Id == session.Id);
+        if (allIndex >= 0)
+            _allSessions[allIndex] = updated;
 
-        SelectedSession = updated;
+        ApplyFilter(updated.Id);
         Error = null;
         _services.EventLog.Write(
             FlightEventKind.Session,
