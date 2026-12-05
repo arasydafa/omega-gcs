@@ -17,6 +17,7 @@ public sealed record FlightSessionOptions
     public string ProfilePath { get; init; } = string.Empty;
     public string AppVersion { get; init; } = string.Empty;
     public string OperatorName { get; init; } = string.Empty;
+    public string Notes { get; init; } = string.Empty;
 }
 
 /// <summary>On-disk summary of one flight session (session.json).</summary>
@@ -32,6 +33,7 @@ public sealed record FlightSessionManifest
     public string ProfilePath { get; init; } = string.Empty;
     public string AppVersion { get; init; } = string.Empty;
     public string OperatorName { get; init; } = string.Empty;
+    public string Notes { get; init; } = string.Empty;
     public long Frames { get; init; }
     public long Rejected { get; init; }
     public long TrackPoints { get; init; }
@@ -115,6 +117,10 @@ public sealed record FlightSessionEntry(string DirectoryPath, FlightSessionManif
     public string OperatorText => string.IsNullOrWhiteSpace(Manifest.OperatorName)
         ? "—"
         : Manifest.OperatorName;
+
+    public string NotesText => string.IsNullOrWhiteSpace(Manifest.Notes)
+        ? "—"
+        : Manifest.Notes;
 
     public string FramesText => Manifest.Frames.ToString("N0", CultureInfo.InvariantCulture);
 
@@ -291,6 +297,7 @@ public sealed class FlightSessionRecorder : IDisposable
                     ProfilePath = options.ProfilePath,
                     AppVersion = options.AppVersion,
                     OperatorName = options.OperatorName,
+                    Notes = options.Notes,
                 };
 
                 WriteManifestLocked();
@@ -653,9 +660,35 @@ public sealed class FlightSessionRecorder : IDisposable
         }
     }
 
-    /// <summary>Writes a human-readable Markdown summary; false with <paramref name="error"/> on failure.</summary>
-    public static bool ExportSummary(FlightSessionEntry session, string path, out string? error)
+    /// <summary>
+    /// Rewrites a saved manifest with operator notes. The write is temp-file + replace so
+    /// a crash cannot leave a half-written session record.
+    /// </summary>
+    public static bool UpdateNotes(FlightSessionEntry session, string notes, out string? error)
     {
+        try
+        {
+            FlightSessionManifest updated = session.Manifest with
+            {
+                Notes = (notes ?? string.Empty).Trim(),
+            };
+
+            string path = session.ManifestPath;
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(updated, JsonOptions));
+            File.Move(temp, path, overwrite: true);
+            error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Writes a human-readable Markdown summary; false with <paramref name="error"/> on failure.</summary>
+    public static bool ExportSummary(FlightSessionEntry session, string path, out string? error)    {
         try
         {
             FlightSessionManifest m = session.Manifest;
@@ -672,6 +705,7 @@ public sealed class FlightSessionRecorder : IDisposable
             text.AppendLine($"| Team | {session.TeamText} |");
             text.AppendLine($"| Profile | {session.ProfileText} |");
             text.AppendLine($"| Operator | {session.OperatorText} |");
+            text.AppendLine($"| Notes | {Cell(m.Notes)} |");
             text.AppendLine($"| Frames | {session.FramesText} |");
             text.AppendLine($"| Rejected | {session.RejectsText} |");
             text.AppendLine($"| Track points | {session.TrackPointsText} |");
@@ -809,6 +843,12 @@ public sealed class FlightSessionRecorder : IDisposable
 
     private static string Sanitize(string value)
         => value.Replace(',', ';').Replace('\r', ' ').Replace('\n', ' ');
+
+    private static string Cell(string? value)
+        => (value ?? string.Empty)
+            .Replace("|", "\\|")
+            .Replace('\r', ' ')
+            .Replace('\n', ' ');
 
     private static void EnsureParent(string path)
     {

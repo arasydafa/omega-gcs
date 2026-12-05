@@ -87,6 +87,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedSessionChanged(FlightSessionEntry? value)
     {
+        SelectedNotes = value?.Manifest.Notes ?? string.Empty;
         Playback.Load(value);
         Review.Load(value);
     }
@@ -102,6 +103,10 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string? error;
+
+    /// <summary>Notes for the selected saved session; edited and saved after the flight.</summary>
+    [ObservableProperty]
+    private string selectedNotes = string.Empty;
 
     [RelayCommand]
     private void ToggleSession()
@@ -291,6 +296,41 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void OpenSessionsFolder() => OpenFolder(SessionsDirectory);
+
+    [RelayCommand]
+    private void SaveNotes()
+    {
+        if (SelectedSession is not { } session)
+        {
+            Error = "Select a session before saving notes.";
+            return;
+        }
+
+        string notes = (SelectedNotes ?? string.Empty).Trim();
+        if (!FlightSessionRecorder.UpdateNotes(session, notes, out string? error))
+        {
+            Error = error ?? "Could not save the session notes.";
+            return;
+        }
+
+        var updated = session with
+        {
+            Manifest = session.Manifest with { Notes = notes },
+        };
+
+        int index = Sessions.IndexOf(session);
+        if (index >= 0)
+            Sessions[index] = updated;
+
+        SelectedSession = updated;
+        Error = null;
+        _services.EventLog.Write(
+            FlightEventKind.Session,
+            FlightEventSeverity.Info,
+            $"Session notes updated: {session.Id}",
+            notes,
+            "session");
+    }
 
     [RelayCommand]
     private void DeleteSession()

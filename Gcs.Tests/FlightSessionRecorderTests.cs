@@ -229,6 +229,30 @@ public sealed class FlightSessionRecorderTests : IDisposable
     }
 
     [Fact]
+    public void Notes_Round_Trip_And_Export_As_A_Markdown_Cell()
+    {
+        using (var recorder = new FlightSessionRecorder(_dir, () => _now))
+        {
+            Assert.True(recorder.Start(new FlightSessionOptions { Directory = _dir }), recorder.LastError);
+            recorder.Stop();
+        }
+
+        FlightSessionEntry session = Assert.Single(FlightSessionRecorder.LoadSessions(_dir));
+        Assert.True(
+            FlightSessionRecorder.UpdateNotes(session, "Taxi | check\nline", out string? error),
+            error);
+
+        FlightSessionEntry updated = Assert.Single(FlightSessionRecorder.LoadSessions(_dir));
+        Assert.Equal("Taxi | check\nline", updated.Manifest.Notes);
+        Assert.Equal("Taxi | check\nline", updated.NotesText);
+
+        string summaryPath = Path.Combine(_dir, "notes.md");
+        Assert.True(FlightSessionRecorder.ExportSummary(updated, summaryPath, out string? summaryError), summaryError);
+        string summary = File.ReadAllText(summaryPath);
+        Assert.Contains("| Notes | Taxi \\| check line |", summary);
+    }
+
+    [Fact]
     public void Delete_Removes_A_Recorded_Session_And_Refuses_Other_Folders()
     {
         using (var recorder = new FlightSessionRecorder(_dir, () => _now))

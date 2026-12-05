@@ -381,6 +381,20 @@
                                         <TextBlock Text="{Binding SelectedSession.ProfileText}" Style="{StaticResource Text.Muted}" Margin="0,0,0,6" />
                                         <TextBlock Text="OPERATOR" Style="{StaticResource StatLabel}" />
                                         <TextBlock Text="{Binding SelectedSession.OperatorText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="NOTES" Style="{StaticResource StatLabel}" />
+                                        <TextBox Text="{Binding SelectedNotes, UpdateSourceTrigger=PropertyChanged}"
+                                                 MinHeight="54"
+                                                 AcceptsReturn="True"
+                                                 TextWrapping="Wrap"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 AutomationProperties.Name="Session notes"
+                                                 ToolTip="Post-flight notes stored in session.json" />
+                                        <Button Content="Save notes"
+                                                Command="{Binding SaveNotesCommand}"
+                                                Style="{StaticResource Button.Toolbar}"
+                                                HorizontalAlignment="Left"
+                                                Margin="0,6,0,8"
+                                                ToolTip="Write these notes into the session manifest" />
                                     </StackPanel>
                                 </Grid>
 
