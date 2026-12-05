@@ -11,6 +11,7 @@ namespace Omega_Ground_Control_Station;
 public partial class MainWindow : Window
 {
     private readonly bool _dark;
+    private GlobalHotkeys? _hotkeys;
 
     public MainWindow()
         : this(false)
@@ -28,6 +29,16 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         DwmTitleBar.Apply(this, _dark);
+
+        if (DataContext is MainViewModel viewModel)
+            _hotkeys = new GlobalHotkeys(this, viewModel);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _hotkeys?.Dispose();
+        _hotkeys = null;
+        base.OnClosed(e);
     }
 
     private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e) => ApplyViewport(e.NewSize.Width);

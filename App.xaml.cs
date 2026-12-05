@@ -15,6 +15,7 @@ public partial class App : Application
 {
     private GcsAppServices? _services;
     private MainViewModel? _viewModel;
+    private TrayIconService? _tray;
     private Mutex? _singleInstance;
 
     /// <summary>One station per desktop session; a second instance must not share log files.</summary>
@@ -58,15 +59,17 @@ public partial class App : Application
         try
         {
             _services = new GcsAppServices();
-            ApplyTheme(_services.Settings.Theme);
+            var services = _services;
+            ApplyTheme(services.Settings.Theme);
 
             var dialogs = new WpfAppDialogs();
-            var viewModel = new MainViewModel(_services, dialogs);
+            var viewModel = new MainViewModel(services, dialogs);
             _viewModel = viewModel;
             var window = new MainWindow(AppliedTheme == "dark") { DataContext = viewModel };
 
             MainWindow = window;
             window.Show();
+            _tray = new TrayIconService(window, viewModel, services);
 
             // Open the saved link once the shell is up; the readiness strip reports the
             // result and auto-reconnect takes over if the first attempt fails.
@@ -124,6 +127,8 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         // View models first (unhook service events), then the services themselves.
+        _tray?.Dispose();
+        _tray = null;
         _viewModel?.Dispose();
         _viewModel = null;
         _services?.Dispose();

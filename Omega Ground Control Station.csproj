@@ -10,11 +10,19 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
 
     <!-- Sibling projects (Gcs.*) live in this same folder; keep their sources,
          resources and build output out of the WPF app's default globs. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);Gcs.*/**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UseWindowsForms injects these as global usings, which collide with WPF's
+         Application, UserControl, Point and Color. Only TrayIconService imports them. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Domain libraries composed by the app (Services/GcsAppServices.cs). -->

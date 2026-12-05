@@ -68,6 +68,11 @@ the Smart App Control section before deploying to a SAC-enforced machine.
    text or warnings/alarms only.
 7. CMD input keeps the last 100 submitted lines (Up/Down), and the camera panel can save a
    JPEG snapshot.
+8. The tray icon can show the station, start/end a flight or exit; **Ctrl+Alt+O** brings the
+   window forward and **Ctrl+Alt+F** starts/ends the flight.
+9. Settings can switch display units between metric and imperial. Readouts, map distance,
+   payload cards, session profile and graphs convert; CSV logs, wire data and manifests stay
+   canonical metric.
 
 ## Data locations
 
