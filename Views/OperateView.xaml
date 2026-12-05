@@ -906,10 +906,12 @@
                                  FontSize="12"
                                  CaretBrush="{StaticResource Brush.Navy}"
                                  AutomationProperties.Name="Command input"
-                                 AutomationProperties.HelpText="Type a command and press Enter, e.g. CMD,2722,SIM,ENABLE."
-                                 ToolTip="Type a command and press Enter, e.g. CMD,2722,SIM,ENABLE"
+                                 AutomationProperties.HelpText="Type a command and press Enter, e.g. CMD,2722,SIM,ENABLE. Up/Down recalls sent commands."
+                                 ToolTip="Type a command and press Enter; Up/Down recalls sent commands"
                                  Text="{Binding Cmd.CommandInput, UpdateSourceTrigger=PropertyChanged}">
                             <TextBox.InputBindings>
+                                <KeyBinding Key="Up" Command="{Binding Cmd.HistoryPreviousCommand}" />
+                                <KeyBinding Key="Down" Command="{Binding Cmd.HistoryNextCommand}" />
                                 <KeyBinding Key="Return" Command="{Binding Cmd.SubmitCommand}" />
                             </TextBox.InputBindings>
                         </TextBox>

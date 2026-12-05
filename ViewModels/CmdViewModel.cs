@@ -44,6 +44,9 @@ public sealed partial class CmdViewModel : ObservableObject
     private readonly FlightState _state;
     private readonly IAppDialogs _dialogs;
     private readonly List<LinkConsoleEntry> _pausedEntries = new();
+    private readonly List<string> _commandHistory = new();
+    private int _historyIndex = -1;
+    private string _historyDraft = string.Empty;
 
     public CmdViewModel(GcsAppServices services, FlightState state, IAppDialogs dialogs)
     {
@@ -179,7 +182,62 @@ public sealed partial class CmdViewModel : ObservableObject
         }
 
         CommandInput = string.Empty;
+        AddHistory(typed);
         Process(typed);
+    }
+
+    private void AddHistory(string command)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+            return;
+
+        if (_commandHistory.Count == 0
+            || !string.Equals(_commandHistory[^1], command, StringComparison.Ordinal))
+        {
+            _commandHistory.Add(command);
+            if (_commandHistory.Count > 100)
+                _commandHistory.RemoveAt(0);
+        }
+
+        _historyIndex = -1;
+        _historyDraft = string.Empty;
+    }
+
+    /// <summary>Recalls the previous submitted command (Up).</summary>
+    [RelayCommand]
+    private void HistoryPrevious()
+    {
+        if (_commandHistory.Count == 0)
+            return;
+
+        if (_historyIndex < 0)
+        {
+            _historyDraft = CommandInput ?? string.Empty;
+            _historyIndex = _commandHistory.Count;
+        }
+
+        if (_historyIndex > 0)
+            _historyIndex--;
+
+        CommandInput = _commandHistory[_historyIndex];
+    }
+
+    /// <summary>Moves forward in the submitted-command history (Down), restoring the draft at the end.</summary>
+    [RelayCommand]
+    private void HistoryNext()
+    {
+        if (_historyIndex < 0)
+            return;
+
+        if (_historyIndex < _commandHistory.Count - 1)
+        {
+            _historyIndex++;
+            CommandInput = _commandHistory[_historyIndex];
+            return;
+        }
+
+        _historyIndex = -1;
+        CommandInput = _historyDraft;
     }
 
     [RelayCommand]
