@@ -23,6 +23,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     private readonly GcsAppServices _services;
     private readonly IAppDialogs _dialogs;
     private readonly DispatcherTimer _clock;
+    private readonly List<FlightSessionEntry> _allSessions = new();
     private bool _disposed;
 
     public SessionsViewModel(
@@ -65,12 +66,34 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
     public bool HasSelection => SelectedSession is not null;
 
-    public string SessionsSummary => Sessions.Count switch
+    /// <summary>Free-text filter across the logbook metadata.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SessionsSummary))]
+    [NotifyPropertyChangedFor(nameof(EmptySessionsText))]
+    private string searchText = string.Empty;
+
+    public string EmptySessionsText => string.IsNullOrWhiteSpace(SearchText)
+        ? "No saved sessions yet. Start one above when the live link is up."
+        : "No sessions match this search.";
+
+    public string SessionsSummary
     {
-        0 => "No saved sessions",
-        1 => "1 saved session",
-        _ => $"{Sessions.Count.ToString(CultureInfo.InvariantCulture)} saved sessions",
-    };
+        get
+        {
+            int total = _allSessions.Count;
+            if (!string.IsNullOrWhiteSpace(SearchText))
+                return $"{Sessions.Count} of {total} sessions";
+
+            return total switch
+            {
+                0 => "No saved sessions",
+                1 => "1 saved session",
+                _ => $"{total.ToString(CultureInfo.InvariantCulture)} saved sessions",
+            };
+        }
+    }
+
+    partial void OnSearchTextChanged(string value) => ApplyFilter();
 
     public string SessionActionLabel => IsRecording ? "Stop session" : "Start session";
 
@@ -228,20 +251,56 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         string? selectedId = SelectedSession?.Id;
         string? activeId = _services.SessionRecorder.ActiveManifest?.Id;
 
-        Sessions.Clear();
+        _allSessions.Clear();
         foreach (FlightSessionEntry session in FlightSessionRecorder.LoadSessions(SessionsDirectory))
         {
             if (session.Id != activeId)
+                _allSessions.Add(session);
+        }
+
+        ApplyFilter(selectedId);
+        OnPropertyChanged(nameof(HasSessions));
+        OnPropertyChanged(nameof(SessionsSummary));
+    }
+
+    private void ApplyFilter(string? preferredId = null)
+    {
+        string? selectedId = preferredId ?? SelectedSession?.Id;
+        string query = (SearchText ?? string.Empty).Trim();
+
+        Sessions.Clear();
+        foreach (FlightSessionEntry session in _allSessions)
+        {
+            if (Matches(session, query))
                 Sessions.Add(session);
         }
 
         if (selectedId is not null)
-            SelectedSession = Sessions.FirstOrDefault(s => s.Id == selectedId);
+            SelectedSession = Sessions.FirstOrDefault(session => session.Id == selectedId);
 
         SelectedSession ??= Sessions.FirstOrDefault();
         OnPropertyChanged(nameof(HasSessions));
         OnPropertyChanged(nameof(SessionsSummary));
     }
+
+    private static bool Matches(FlightSessionEntry session, string query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return true;
+
+        return Contains(session.Id, query)
+            || Contains(session.StartedText, query)
+            || Contains(session.ProfileText, query)
+            || Contains(session.TeamText, query)
+            || Contains(session.OperatorText, query)
+            || Contains(session.NotesText, query)
+            || Contains(session.StatusText, query)
+            || Contains(session.LastModeText, query)
+            || Contains(session.LastStateText, query);
+    }
+
+    private static bool Contains(string value, string query)
+        => value.Contains(query, StringComparison.OrdinalIgnoreCase);
 
     [RelayCommand]
     private void ExportSummary()

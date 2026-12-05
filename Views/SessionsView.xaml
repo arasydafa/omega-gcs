@@ -160,11 +160,17 @@
                     </StackPanel>
                 </Border>
 
-                <DockPanel Grid.Row="1" Margin="2,18,2,8">
-                    <TextBlock DockPanel.Dock="Left" Text="SAVED SESSIONS" Style="{StaticResource Text.Label}" />
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding SessionsSummary}"
-                               Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" />
-                </DockPanel>
+                <StackPanel Grid.Row="1" Margin="2,18,2,8">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="SAVED SESSIONS" Style="{StaticResource Text.Label}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SessionsSummary}"
+                                   Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,6,0,0"
+                             AutomationProperties.Name="Search saved sessions"
+                             ToolTip="Filter by session id, time, profile, team, operator, notes, mode or state" />
+                </StackPanel>
 
                 <Grid Grid.Row="2">
                     <ListBox ItemsSource="{Binding Sessions}"
@@ -206,7 +212,7 @@
                                VerticalAlignment="Center"
                                TextAlignment="Center"
                                MaxWidth="240"
-                               Text="No saved sessions yet. Start one above when the live link is up.">
+                               Text="{Binding EmptySessionsText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                                 <Setter Property="Visibility" Value="Visible" />
