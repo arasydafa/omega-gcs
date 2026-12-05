@@ -84,7 +84,11 @@ binaries and the installer with the same CA-issued certificate before deployment
    window forward and **Ctrl+Alt+F** starts/ends the flight.
 9. Settings can switch display units between metric and imperial. Readouts, map distance,
    payload cards, session profile and graphs convert; CSV logs, wire data and manifests stay
-   canonical metric.
+   canonical metric. The map also keeps a persisted **reference route** (add current position
+   or click-to-place waypoints) for planning; it is not uplinked to the vehicle.
+10. The CMD card shows the last wire-write outcome plus a local command ledger. A command is
+    confirmed when a later telemetry CMD echo or SIM mode matches it; pending commands become
+    UNCONFIRMED after five seconds. This is local correlation, not a protocol ACK.
 
 ## Data locations
 
@@ -94,6 +98,7 @@ binaries and the installer with the same CA-issued certificate before deployment
 | Cumulative CSV logs (`FLIGHT_*.csv`) | `LogDataFile\` next to the executable |
 | Raw link captures (opt-in) | `LogDataFile\Raw\` |
 | Flight sessions | `LogDataFile\Sessions\SESSION_*\` |
+| Reference route | `LogDataFile\Routes\reference-route.json` |
 | Daily station events | `LogDataFile\Events\EVENTS_*.jsonl` |
 | Crash reports | `LogDataFile\Crash\` |
 | Mission profiles | `%LOCALAPPDATA%\OmegaGCS\Profiles\` |

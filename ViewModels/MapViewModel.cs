@@ -1,9 +1,13 @@
+using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Geo;
 using Gcs.Core.Health;
 using Gcs.Core.Models;
+using Gcs.Core.Navigation;
 using Gcs.Core.Units;
+using Gcs.Logging;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -84,6 +88,8 @@ public readonly record struct TrailPoint(double Latitude, double Longitude, doub
 public sealed partial class MapViewModel : ObservableObject, IDisposable
 {
     private readonly GcsAppServices _services;
+    private readonly string _routePath = Path.Combine(
+        AppContext.BaseDirectory, "LogDataFile", "Routes", "reference-route.json");
 
     public MapViewModel(GcsAppServices services)
     {
@@ -98,6 +104,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         // start explains the blank map instead of leaving the operator to guess.
         IsLinkConnected = _services.LinkConnected;
         RefreshEmptyState();
+
+        foreach (RouteWaypoint waypoint in RouteStore.Load(_routePath))
+            Route.Add(waypoint);
 
         // A configured station position wins; otherwise ask Windows once.
         if (!TryApplyConfiguredLocation())
@@ -129,11 +138,16 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         if (System.Windows.Application.Current?.Dispatcher is { } dispatcher
             && !dispatcher.CheckAccess())
         {
-            dispatcher.BeginInvoke(UpdateDistance);
+            dispatcher.BeginInvoke(() =>
+            {
+                UpdateDistance();
+                OnPropertyChanged(nameof(RouteSummary));
+            });
             return;
         }
 
         UpdateDistance();
+        OnPropertyChanged(nameof(RouteSummary));
     }
 
     private bool TryApplyConfiguredLocation()
@@ -350,6 +364,92 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void Recenter() => RecenterRequested?.Invoke(this, EventArgs.Empty);
+
+    // ----- reference route (planning only, not an uplinked mission) ---------
+
+    public ObservableCollection<RouteWaypoint> Route { get; } = new();
+
+    public event EventHandler? RouteChanged;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WaypointPickLabel))]
+    private bool isWaypointPicking;
+
+    [ObservableProperty]
+    private string? routeError;
+
+    public string WaypointPickLabel => IsWaypointPicking ? "Cancel pick" : "Pick on map";
+
+    public int RouteCount => Route.Count;
+
+    public bool HasRoute => Route.Count > 0;
+
+    public string RouteSummary => Route.Count == 0
+        ? "No reference route"
+        : $"{Route.Count} waypoint(s) · " +
+          Units.FormatDistanceWithUnit(RoutePlan.TotalDistanceMetres(Route), _services.UnitSystem);
+
+    [RelayCommand]
+    private void ToggleWaypointPick() => IsWaypointPicking = !IsWaypointPicking;
+
+    [RelayCommand]
+    private void AddWaypointHere()
+    {
+        if (!HasContainerFix)
+        {
+            RouteError = "No container GPS fix yet.";
+            return;
+        }
+
+        AddWaypointAt(ContainerLatitude, ContainerLongitude, ContainerAltitude);
+    }
+
+    /// <summary>Adds a route point from a map click or the current container position.</summary>
+    public void AddWaypointAt(double latitude, double longitude, double altitude)
+    {
+        if (latitude is < -90 or > 90 || longitude is < -180 or > 180)
+        {
+            RouteError = "Waypoint coordinates are out of range.";
+            return;
+        }
+
+        Route.Add(new RouteWaypoint($"WP {Route.Count + 1}", latitude, longitude, altitude));
+        IsWaypointPicking = false;
+        AfterRouteChanged();
+    }
+
+    [RelayCommand]
+    private void RemoveLastWaypoint()
+    {
+        if (Route.Count == 0)
+            return;
+
+        Route.RemoveAt(Route.Count - 1);
+        AfterRouteChanged();
+    }
+
+    [RelayCommand]
+    private void ClearRoute()
+    {
+        if (Route.Count == 0)
+            return;
+
+        Route.Clear();
+        AfterRouteChanged();
+    }
+
+    private void AfterRouteChanged()
+    {
+        RouteError = null;
+
+        if (!RouteStore.Save(_routePath, Route, out string? error))
+            RouteError = $"Could not save the route: {error}";
+
+        OnPropertyChanged(nameof(RouteCount));
+        OnPropertyChanged(nameof(HasRoute));
+        OnPropertyChanged(nameof(RouteSummary));
+        RouteChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     [RelayCommand]
     private void SelectSatellite() => Layer = MapLayer.Satellite;

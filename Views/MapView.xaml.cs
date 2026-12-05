@@ -28,7 +28,7 @@ public partial class MapView : UserControl
     private void OnMapLoaded(object sender, RoutedEventArgs e)
     {
         if (_host is null && DataContext is MapViewModel viewModel)
-            _host = new GMapHost(Map, TrailLine, viewModel);
+            _host = new GMapHost(Map, TrailLine, RouteLine, viewModel);
 
         if (_scene is null && DataContext is MapViewModel sceneModel)
             _scene = new Scene3DHost(Scene3D, sceneModel);
@@ -51,6 +51,17 @@ public partial class MapView : UserControl
         _globe?.Dispose();
         _globe = null;
         _orbiting = false;
+    }
+
+    private void OnMapPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is not MapViewModel viewModel || !viewModel.IsWaypointPicking)
+            return;
+
+        Point point = e.GetPosition(Map);
+        var geo = Map.FromLocalToLatLng((int)point.X, (int)point.Y);
+        viewModel.AddWaypointAt(geo.Lat, geo.Lng, viewModel.ContainerAltitude);
+        e.Handled = true;
     }
 
     // Orbit gestures for the 3D scene - view interaction only; Scene3DHost owns the

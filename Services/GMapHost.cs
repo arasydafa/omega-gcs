@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using GMap.NET;
+using Gcs.Core.Navigation;
 using GMap.NET.MapProviders;
 using GMap.NET.WindowsPresentation;
 using Omega_Ground_Control_Station.ViewModels;
@@ -38,6 +39,7 @@ public sealed class GMapHost : IDisposable
 {
     private static readonly Color ContainerPin = Color.FromArgb(255, 234, 67, 53); // #EA4335 red
     private static readonly Color GcsPin = Color.FromArgb(255, 66, 133, 244);      // #4285F4 blue
+    private static readonly Color RoutePin = Color.FromArgb(255, 66, 133, 244);    // #4285F4 route
     private static readonly Color ToolTipFill = Color.FromRgb(255, 153, 51);        // #FF9933
     private static readonly Color ToolTipStroke = Color.FromArgb(255, 234, 67, 53); // #EA4335
 
@@ -49,16 +51,27 @@ public sealed class GMapHost : IDisposable
     /// <summary>The flight-path polyline from MapView.xaml; geometry only, styled in XAML.</summary>
     private readonly System.Windows.Shapes.Polyline _trail;
 
+    /// <summary>The reference-route polyline from MapView.xaml.</summary>
+    private readonly System.Windows.Shapes.Polyline _route;
+
     /// <summary>Geographic mirror of the polyline, so a pan/zoom can re-project every point.</summary>
     private readonly List<PointLatLng> _trailGeo = new();
+
+    private readonly List<PointLatLng> _routeGeo = new();
+    private readonly List<GMapMarker> _routeMarkers = new();
 
     private bool _centeredOnContainer;
     private bool _disposed;
 
-    public GMapHost(GMapControl map, System.Windows.Shapes.Polyline trail, MapViewModel viewModel)
+    public GMapHost(
+        GMapControl map,
+        System.Windows.Shapes.Polyline trail,
+        System.Windows.Shapes.Polyline route,
+        MapViewModel viewModel)
     {
         _map = map;
         _trail = trail;
+        _route = route;
         _viewModel = viewModel;
 
         Configure(map, viewModel);
@@ -108,10 +121,14 @@ public sealed class GMapHost : IDisposable
         }
 
         _trail.Visibility = viewModel.TrailVisible ? Visibility.Visible : Visibility.Collapsed;
+        _route.Visibility = Visibility.Visible;
 
         viewModel.TrailAppended += OnTrailAppended;
         viewModel.TrailTrimmed += OnTrailTrimmed;
         viewModel.TrailCleared += OnTrailCleared;
+        viewModel.RouteChanged += OnRouteChanged;
+
+        RebuildRoute();
 
         // Projection depends only on the viewport: re-run the whole trail whenever it moves.
         _map.OnMapDrag += OnMapGeometryChanged;
@@ -316,6 +333,46 @@ public sealed class GMapHost : IDisposable
         });
     }
 
+    private void OnRouteChanged(object? sender, EventArgs e) => OnUi(RebuildRoute);
+
+    private void RebuildRoute()
+    {
+        if (_disposed)
+            return;
+
+        foreach (GMapMarker marker in _routeMarkers)
+            _map.Markers.Remove(marker);
+
+        _routeMarkers.Clear();
+        _routeGeo.Clear();
+        _route.Points.Clear();
+
+        foreach (RouteWaypoint waypoint in _viewModel.Route)
+        {
+            var geo = new PointLatLng(waypoint.Latitude, waypoint.Longitude);
+            _routeGeo.Add(geo);
+
+            GMapMarker marker = CreateMarker(geo, RoutePin);
+            SetToolTip(marker, $"{waypoint.Name} · {waypoint.Latitude:0.00000}, {waypoint.Longitude:0.00000}");
+            _routeMarkers.Add(marker);
+            _map.Markers.Add(marker);
+        }
+
+        ReprojectRoute();
+    }
+
+    private void ReprojectRoute()
+    {
+        if (_disposed)
+            return;
+
+        var projected = new PointCollection(_routeGeo.Count);
+        foreach (PointLatLng geo in _routeGeo)
+            projected.Add(Project(geo));
+
+        _route.Points = projected;
+    }
+
     private void OnMapGeometryChanged() => OnUi(ReprojectTrail);
 
     private void OnMapPositionChanged(PointLatLng _) => OnUi(ReprojectTrail);
@@ -331,14 +388,19 @@ public sealed class GMapHost : IDisposable
     /// </summary>
     private void ReprojectTrail()
     {
-        if (_disposed || _trailGeo.Count == 0)
+        if (_disposed)
             return;
 
-        var projected = new PointCollection(_trailGeo.Count);
-        foreach (PointLatLng geo in _trailGeo)
-            projected.Add(Project(geo));
+        if (_trailGeo.Count > 0)
+        {
+            var projected = new PointCollection(_trailGeo.Count);
+            foreach (PointLatLng geo in _trailGeo)
+                projected.Add(Project(geo));
 
-        _trail.Points = projected;
+            _trail.Points = projected;
+        }
+
+        ReprojectRoute();
     }
 
     private Point Project(PointLatLng geo)
@@ -487,6 +549,11 @@ public sealed class GMapHost : IDisposable
         _viewModel.TrailAppended -= OnTrailAppended;
         _viewModel.TrailTrimmed -= OnTrailTrimmed;
         _viewModel.TrailCleared -= OnTrailCleared;
+        _viewModel.RouteChanged -= OnRouteChanged;
+
+        foreach (GMapMarker marker in _routeMarkers)
+            _map.Markers.Remove(marker);
+        _routeMarkers.Clear();
         _map.OnMapDrag -= OnMapGeometryChanged;
         _map.OnMapZoomChanged -= OnMapGeometryChanged;
         _map.OnPositionChanged -= OnMapPositionChanged;
