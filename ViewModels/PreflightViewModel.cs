@@ -95,6 +95,9 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
     private bool isBusy;
 
     [ObservableProperty]
+    private string? error;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActionLabel))]
     private bool isFlightActive;
 
@@ -106,6 +109,8 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
     {
         if (IsBusy)
             return;
+
+        Error = null;
 
         if (IsFlightActive)
         {
@@ -120,7 +125,8 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
     {
         if (!CanAct)
         {
-            Status = $"Not ready: {FirstBlocker()}";
+            Error = $"Not ready: {FirstBlocker()}";
+            Status = Error;
             return;
         }
 
@@ -129,7 +135,8 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
         {
             if (!_logs.ArmAll())
             {
-                Status = $"Could not open every CSV log: {_services.CsvLogger.LastError}";
+                Error = $"Could not open every CSV log: {_services.CsvLogger.LastError}";
+                Status = Error;
                 _services.EventLog.Write(
                     FlightEventKind.Session,
                     FlightEventSeverity.Danger,
@@ -142,7 +149,8 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
             if (!_sessions.StartSession())
             {
                 _logs.DisarmAll();
-                Status = _sessions.Error ?? "The flight session could not start.";
+                Error = _sessions.Error ?? "The flight session could not start.";
+                Status = Error;
                 return;
             }
 
@@ -154,6 +162,7 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
                 mqtt ? "Logs armed; MQTT running" : "Logs armed; MQTT not started",
                 "session");
 
+            Error = null;
             Status = mqtt
                 ? "Flight started: session recording, logs armed, MQTT running."
                 : "Flight started: session recording and logs armed.";
@@ -190,6 +199,9 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
             Status = manifest is null
                 ? "Flight ended; no session manifest was available."
                 : $"Flight ended: {manifest.Id} · {manifest.Frames:N0} frames saved.";
+            Error = manifest is null
+                ? "No session manifest was available to save."
+                : null;
             Refresh();
         }
         finally
