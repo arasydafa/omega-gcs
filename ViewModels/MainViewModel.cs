@@ -44,7 +44,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         PayloadTwin = new PayloadTwinViewModel(services, Map);
         Graph = new GraphViewModel(services);
         Camera = new CameraViewModel(services, dialogs);
-        Settings = new SettingsViewModel(services);
+        Settings = new SettingsViewModel(services, dialogs);
         ProfileManager = new ProfileManagerViewModel(services, dialogs);
         CsvContainer = new CsvContainerViewModel(services);
         CsvPayload = new CsvPayloadViewModel(services);

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gcs.Logging;
 using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Settings;
@@ -19,10 +20,12 @@ namespace Omega_Ground_Control_Station.ViewModels;
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly GcsAppServices _services;
+    private readonly IAppDialogs _dialogs;
 
-    public SettingsViewModel(GcsAppServices services)
+    public SettingsViewModel(GcsAppServices services, IAppDialogs dialogs)
     {
         _services = services;
+        _dialogs = dialogs;
 
         var current = _services.Settings;
         TeamId = current.TeamId;
@@ -61,6 +64,33 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string DataDirectory => Path.Combine(AppContext.BaseDirectory, "LogDataFile");
 
     public string VersionText => typeof(SettingsViewModel).Assembly.GetName().Version?.ToString() ?? "unknown";
+
+    [RelayCommand]
+    private void CleanDiagnostics()
+    {
+        DateTimeOffset cutoff = DateTimeOffset.UtcNow.AddDays(-90);
+        RetentionResult scan = LogRetention.ScanDiagnostics(DataDirectory, cutoff);
+
+        if (scan.Files == 0)
+        {
+            StorageStatus = "No diagnostic files older than 90 days.";
+            return;
+        }
+
+        if (!_dialogs.Confirm(
+                $"Delete {scan.Files} diagnostic files ({LogRetention.FormatBytes(scan.Bytes)}) older than 90 days?\n\n" +
+                "Raw captures, daily event logs and crash reports are removed. " +
+                "Flight sessions and CSV logs are untouched.",
+                "Clean diagnostics"))
+        {
+            return;
+        }
+
+        RetentionResult result = LogRetention.CleanDiagnostics(DataDirectory, cutoff);
+        StorageStatus = result.HasErrors
+            ? $"Deleted {result.Files} files ({LogRetention.FormatBytes(result.Bytes)}); {result.Errors.Count} could not be removed."
+            : $"Deleted {result.Files} files ({LogRetention.FormatBytes(result.Bytes)}).";
+    }
 
     [RelayCommand]
     private void OpenDataFolder()
@@ -168,6 +198,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool hasError;
+
+    /// <summary>Result of the last diagnostic retention action.</summary>
+    [ObservableProperty]
+    private string? storageStatus;
 
     /// <summary>Auto-derived topic: teams/{TeamId}; team-less stations use gcs/telemetry.</summary>
     public string Topic => new AppSettings { TeamId = TeamId }.MqttTopic;
