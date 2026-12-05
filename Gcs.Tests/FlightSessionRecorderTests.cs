@@ -105,6 +105,8 @@ public sealed class FlightSessionRecorderTests : IDisposable
         Assert.Equal(-6.2010, points[1].Latitude);
         Assert.Equal(120, points[1].Altitude);
         Assert.Equal(10, points[1].Satellites);
+        Assert.Equal(12.5, points[1].Voltage);
+        Assert.Equal(30.0, points[1].Temperature);
     }
 
     [Fact]
@@ -338,6 +340,8 @@ public sealed class FlightSessionRecorderTests : IDisposable
                 GpsSatellites = satellites,
                 Mode = mode,
                 SoftwareState = softwareState,
+                Voltage = 12.5,
+                Temperature = 30.0,
                 PacketCount = 1,
             },
             RawLine = string.Create(

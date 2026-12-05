@@ -408,17 +408,26 @@
                                 <Border Style="{StaticResource Border.Card}" Padding="12" Margin="0,8,0,0">
                                     <StackPanel>
                                         <DockPanel>
-                                            <TextBlock DockPanel.Dock="Left" Text="ALTITUDE PROFILE"
+                                            <TextBlock DockPanel.Dock="Left" Text="FLIGHT PROFILE"
                                                        Style="{StaticResource Text.Label}"
                                                        Foreground="{StaticResource Brush.Navy}" />
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Review.ChartSummary}"
-                                                       Style="{StaticResource Text.Muted}" FontSize="11" />
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <ComboBox ItemsSource="{Binding Review.MetricOptions}"
+                                                          SelectedItem="{Binding Review.SelectedMetric}"
+                                                          MinWidth="120" MinHeight="28" Padding="6,2"
+                                                          Margin="0,0,8,0"
+                                                          AutomationProperties.Name="Session profile metric"
+                                                          ToolTip="Altitude, temperature or voltage" />
+                                                <TextBlock Text="{Binding Review.ChartSummary}"
+                                                           Style="{StaticResource Text.Muted}" FontSize="11"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
                                         </DockPanel>
 
                                         <Grid Height="160" Margin="0,8,0,0">
                                             <Viewbox Stretch="Fill">
                                                 <Canvas Width="600" Height="140" Background="Transparent">
-                                                    <Polyline Points="{Binding Review.AltitudePoints}"
+                                                    <Polyline Points="{Binding Review.ProfilePoints}"
                                                               Stroke="{StaticResource Brush.Navy}"
                                                               StrokeThickness="2"
                                                               SnapsToDevicePixels="True" />
@@ -475,10 +484,10 @@
                                         </Grid>
 
                                         <DockPanel Margin="0,4,0,0">
-                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Review.MinAltitudeText}"
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Review.MinValueText}"
                                                        Style="{StaticResource Text.Mono}" FontSize="10"
                                                        Foreground="{StaticResource Brush.Muted}" />
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Review.MaxAltitudeText}"
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Review.MaxValueText}"
                                                        Style="{StaticResource Text.Mono}" FontSize="10"
                                                        Foreground="{StaticResource Brush.Muted}" />
                                         </DockPanel>

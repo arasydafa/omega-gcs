@@ -8,9 +8,9 @@ using Gcs.Logging;
 namespace Omega_Ground_Control_Station.ViewModels;
 
 /// <summary>
-/// Static post-flight review of one session: the altitude profile from track.csv and the
-/// event markers from the mirrored events.jsonl. Playback is separate so the operator can
-/// read the whole flight even when the map is paused.
+/// Static post-flight review of one session: the selected telemetry profile from
+/// track.csv and the event markers from the mirrored events.jsonl. Playback is separate
+/// so the operator can read the whole flight even when the map is paused.
 /// </summary>
 public sealed partial class SessionReviewViewModel : ObservableObject
 {
@@ -18,13 +18,21 @@ public sealed partial class SessionReviewViewModel : ObservableObject
     private const double ChartHeight = 140;
     private const double ChartPadding = 6;
 
+    private IReadOnlyList<SessionTrackPoint> _points = Array.Empty<SessionTrackPoint>();
+
     public SessionReviewViewModel() => Clear();
 
-    public PointCollection AltitudePoints { get; } = new();
+    /// <summary>Altitude, temperature or voltage points for the selected metric.</summary>
+    public PointCollection ProfilePoints { get; } = new();
+
+    public ObservableCollection<string> MetricOptions { get; } = new();
 
     public ObservableCollection<SessionMarker> Markers { get; } = new();
 
     public ObservableCollection<FlightEventRow> Events { get; } = new();
+
+    [ObservableProperty]
+    private string selectedMetric = "Altitude";
 
     [ObservableProperty]
     private bool hasChart;
@@ -33,15 +41,21 @@ public sealed partial class SessionReviewViewModel : ObservableObject
     private string chartSummary = "No track points";
 
     [ObservableProperty]
-    private string minAltitudeText = "—";
+    private string minValueText = "—";
 
     [ObservableProperty]
-    private string maxAltitudeText = "—";
+    private string maxValueText = "—";
 
     [ObservableProperty]
     private string eventsSummary = "No session events";
 
     public bool HasEvents => Events.Count > 0;
+
+    partial void OnSelectedMetricChanged(string value)
+    {
+        if (_points.Count >= 2)
+            BuildChart(_points);
+    }
 
     public void Load(FlightSessionEntry? session)
     {
@@ -49,32 +63,67 @@ public sealed partial class SessionReviewViewModel : ObservableObject
         if (session is null)
             return;
 
-        IReadOnlyList<SessionTrackPoint> points = FlightSessionRecorder.ReadTrack(session.TrackPath);
-        if (points.Count >= 2)
-            BuildChart(points);
+        _points = FlightSessionRecorder.ReadTrack(session.TrackPath);
+        PopulateMetrics();
 
-        LoadEvents(session, points);
+        if (_points.Count >= 2)
+            BuildChart(_points);
+
+        LoadEvents(session, _points);
         OnPropertyChanged(nameof(HasEvents));
     }
 
     public void Clear()
     {
-        AltitudePoints.Clear();
+        _points = Array.Empty<SessionTrackPoint>();
+        ProfilePoints.Clear();
         Markers.Clear();
         Events.Clear();
+        MetricOptions.Clear();
+        MetricOptions.Add("Altitude");
+        SelectedMetric = "Altitude";
 
         HasChart = false;
         ChartSummary = "No track points";
-        MinAltitudeText = "—";
-        MaxAltitudeText = "—";
+        MinValueText = "—";
+        MaxValueText = "—";
         EventsSummary = "No session events";
         OnPropertyChanged(nameof(HasEvents));
     }
 
+    private void PopulateMetrics()
+    {
+        MetricOptions.Clear();
+        MetricOptions.Add("Altitude");
+
+        if (_points.Any(point => point.Temperature != 0))
+            MetricOptions.Add("Temperature");
+
+        if (_points.Any(point => point.Voltage != 0))
+            MetricOptions.Add("Voltage");
+
+        if (!MetricOptions.Contains(SelectedMetric))
+            SelectedMetric = "Altitude";
+    }
+
     private void BuildChart(IReadOnlyList<SessionTrackPoint> points)
     {
-        double min = points.Min(point => point.Altitude);
-        double max = points.Max(point => point.Altitude);
+        double Value(SessionTrackPoint point) => SelectedMetric switch
+        {
+            "Temperature" => point.Temperature,
+            "Voltage" => point.Voltage,
+            _ => point.Altitude,
+        };
+
+        string unit = SelectedMetric switch
+        {
+            "Temperature" => "°C",
+            "Voltage" => "V",
+            _ => "m",
+        };
+
+        double min = points.Min(Value);
+        double max = points.Max(Value);
         if (Math.Abs(max - min) < 1.0)
         {
             min -= 1;
@@ -85,20 +134,22 @@ public sealed partial class SessionReviewViewModel : ObservableObject
         DateTimeOffset end = points[^1].At;
         double seconds = Math.Max(1, (end - start).TotalSeconds);
 
+        ProfilePoints.Clear();
+
         foreach (SessionTrackPoint point in points)
         {
             double x = Math.Clamp((point.At - start).TotalSeconds / seconds, 0, 1) * ChartWidth;
-            double normalized = (point.Altitude - min) / (max - min);
+            double normalized = (Value(point) - min) / (max - min);
             double y = ChartHeight - ChartPadding - normalized * (ChartHeight - 2 * ChartPadding);
-            AltitudePoints.Add(new Point(x, y));
+            ProfilePoints.Add(new Point(x, y));
         }
 
         HasChart = true;
         ChartSummary = string.Create(
             CultureInfo.InvariantCulture,
             $"{points.Count:N0} fixes · {FormatDuration(end - start)}");
-        MinAltitudeText = $"{min:N0} m";
-        MaxAltitudeText = $"{max:N0} m";
+        MinValueText = $"{min:0.##} {unit}";
+        MaxValueText = $"{max:0.##} {unit}";
     }
 
     private void LoadEvents(FlightSessionEntry session, IReadOnlyList<SessionTrackPoint> points)

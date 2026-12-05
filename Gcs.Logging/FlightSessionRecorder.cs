@@ -161,7 +161,9 @@ public sealed record SessionTrackPoint(
     int PacketCount,
     string Mode,
     int Satellites,
-    string SoftwareState);
+    string SoftwareState,
+    double Voltage,
+    double Temperature);
 
 /// <summary>
 /// Records one flight session: a profile-snapshotted manifest plus a track CSV for the
@@ -171,7 +173,7 @@ public sealed record SessionTrackPoint(
 /// </summary>
 public sealed class FlightSessionRecorder : IDisposable
 {
-    public const string TrackHeader = "Timestamp,Latitude,Longitude,Altitude,PacketCount,Mode,Satellites,SoftwareState";
+    public const string TrackHeader = "Timestamp,Latitude,Longitude,Altitude,PacketCount,Mode,Satellites,SoftwareState,Voltage,Temperature";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -388,7 +390,9 @@ public sealed class FlightSessionRecorder : IDisposable
                         c.PacketCount.ToString(CultureInfo.InvariantCulture),
                         Sanitize(c.Mode),
                         c.GpsSatellites.ToString(CultureInfo.InvariantCulture),
-                        Sanitize(c.SoftwareState)));
+                        Sanitize(c.SoftwareState),
+                        c.Voltage.ToString("R", CultureInfo.InvariantCulture),
+                        c.Temperature.ToString("R", CultureInfo.InvariantCulture)));
                 }
 
                 if (++_pendingWrites >= 25)
@@ -610,6 +614,12 @@ public sealed class FlightSessionRecorder : IDisposable
 
                 _ = int.TryParse(cells[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int packets);
                 _ = int.TryParse(cells[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out int satellites);
+                double voltage = 0;
+                double temperature = 0;
+                if (cells.Length > 8)
+                    _ = double.TryParse(cells[8], NumberStyles.Float, CultureInfo.InvariantCulture, out voltage);
+                if (cells.Length > 9)
+                    _ = double.TryParse(cells[9], NumberStyles.Float, CultureInfo.InvariantCulture, out temperature);
 
                 points.Add(new SessionTrackPoint(
                     at,
@@ -619,7 +629,9 @@ public sealed class FlightSessionRecorder : IDisposable
                     packets,
                     cells[5],
                     satellites,
-                    cells[7]));
+                    cells[7],
+                    voltage,
+                    temperature));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
