@@ -1,0 +1,49 @@
+; Omega Ground Control Station installer.
+; Build the publish output first:
+;   .\scripts\publish.ps1 -Runtime win-x64 -Mode framework-dependent
+; Then compile this file with Inno Setup 6:
+;   iscc installer\OmegaGCS.iss
+;
+; The result is unsigned. Sign it and the published binaries with a CA-issued
+; code-signing certificate before deploying to a Smart App Control host.
+
+#define MyAppName "Omega Ground Control Station"
+#define MyAppVersion "1.0.0"
+#define MyAppPublisher "Omega GCS"
+#define MyAppExeName "Omega Ground Control Station.exe"
+
+[Setup]
+AppId={{5E7E2F1A-4C57-4A0B-9C3D-8A7B6C5D4E3F}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppPublisher={#MyAppPublisher}
+DefaultDirName={autopf}\Omega GCS
+DefaultGroupName={#MyAppName}
+OutputDir=..\artifacts\installer
+OutputBaseFilename=OmegaGCS-Setup-{#MyAppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+UninstallDisplayIcon={app}\{#MyAppExeName}
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+
+[Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+
+[Files]
+Source: "..\artifacts\publish\win-x64-framework-dependent\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// WebView2 is required for the 3D globe. The runtime is present on most Windows 11
+// machines and is a documented prerequisite; the app still starts without the globe.

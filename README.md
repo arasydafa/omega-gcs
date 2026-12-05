@@ -51,6 +51,18 @@ policy blocks freshly compiled unsigned binaries.
 Output goes to `artifacts\publish\...` (ignored by git). The app is not code-signed; see
 the Smart App Control section before deploying to a SAC-enforced machine.
 
+### Installer
+
+After the framework-dependent publish:
+
+```powershell
+# Inno Setup 6: https://jrsoftware.org/isinfo.php
+iscc installer\OmegaGCS.iss
+```
+
+The installer lands in `artifacts\installer\`. It is unsigned; sign the published
+binaries and the installer with the same CA-issued certificate before deployment.
+
 ## Flight workflow
 
 1. Configure the link, station position and mission profile in **Config**.
