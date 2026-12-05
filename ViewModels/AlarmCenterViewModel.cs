@@ -18,6 +18,7 @@ namespace Omega_Ground_Control_Station.ViewModels;
 public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
 {
     private readonly GcsAppServices _services;
+    private readonly List<AlarmRow> _persistedHistory = new();
     private bool _disposed;
 
     public AlarmCenterViewModel(GcsAppServices services)
@@ -28,6 +29,7 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
         Active.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ActiveSummary));
         History.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HistorySummary));
 
+        LoadPersistedHistory();
         Rebuild();
     }
 
@@ -123,6 +125,41 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Seeds the history from the durable station event log. These are past alarms, not
+    /// active ones; they are shown as cleared so a restart does not resurrect an alarm
+    /// whose condition has long gone.
+    /// </summary>
+    private void LoadPersistedHistory()
+    {
+        IReadOnlyList<FlightEvent> entries =
+            FlightEventRecorder.ReadLatestStation(_services.EventLog.DirectoryPath, 1000);
+
+        foreach (FlightEvent entry in entries
+                     .Where(entry => entry.Kind == FlightEventKind.Alarm)
+                     .TakeLast(100)
+                     .Reverse())
+        {
+            AlarmSeverity severity = entry.Severity switch
+            {
+                FlightEventSeverity.Danger => AlarmSeverity.Danger,
+                FlightEventSeverity.Warning => AlarmSeverity.Warning,
+                _ => AlarmSeverity.Info,
+            };
+
+            var alarm = new Alarm(
+                $"history.{entry.At.UtcDateTime.Ticks}",
+                severity,
+                entry.Message,
+                entry.Detail ?? string.Empty,
+                entry.At,
+                Acknowledged: true,
+                ClearedAt: entry.At);
+
+            _persistedHistory.Add(new AlarmRow(alarm));
+        }
+    }
+
     private void Rebuild()
     {
         IReadOnlyList<Alarm> active = _services.Alarms.Active;
@@ -132,9 +169,15 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
         foreach (Alarm alarm in active)
             Active.Add(new AlarmRow(alarm));
 
+        var rows = _persistedHistory
+            .Concat(history.Select(alarm => new AlarmRow(alarm)))
+            .OrderByDescending(row => row.At)
+            .Take(500)
+            .ToArray();
+
         History.Clear();
-        foreach (Alarm alarm in history)
-            History.Add(new AlarmRow(alarm));
+        foreach (AlarmRow row in rows)
+            History.Add(row);
 
         ActiveCount = active.Count;
         UnacknowledgedCount = _services.Alarms.UnacknowledgedCount;
@@ -216,6 +259,8 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
 /// <summary>Display projection of one <see cref="Alarm"/>.</summary>
 public sealed record AlarmRow(Alarm Alarm)
 {
+    public DateTimeOffset At => Alarm.RaisedAt;
+
     public string Key => Alarm.Key;
 
     public string AtText => Alarm.RaisedAt.ToLocalTime()
