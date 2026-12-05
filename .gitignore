@@ -19,3 +19,6 @@ MapCache/
 
 # Local scratch
 _sactest/
+
+# Publish output
+artifacts/

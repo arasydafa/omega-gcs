@@ -33,3 +33,6 @@ jobs:
 
       - name: Test UI
         run: dotnet test Gcs.UiTests\Gcs.UiTests.csproj -c Release --no-build --nologo
+
+      - name: Publish
+        run: dotnet publish "Omega Ground Control Station.csproj" -c Release -r win-x64 --self-contained false -o artifacts\publish\ci --nologo

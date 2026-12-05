@@ -33,9 +33,23 @@ sessions, events, alarms and transport seams. `Gcs.UiTests` targets Windows, con
 workspace view with the real theme and view-model graph, and catches missing resources and
 construction-time binding failures.
 
-CI (`.github/workflows/build.yml`) builds the solution, runs the domain suite and runs the
-WPF smoke test on a clean Windows runner. This is also the verification path when a local
-machine's Smart App Control policy blocks freshly compiled unsigned binaries.
+CI (`.github/workflows/build.yml`) builds the solution, runs the domain suite, runs the
+WPF construction smoke test and the FlaUI launch/click test, then verifies a Windows
+publish. This is also the verification path when a local machine's Smart App Control
+policy blocks freshly compiled unsigned binaries.
+
+## Publish
+
+```powershell
+# Needs the .NET 10 Desktop Runtime and WebView2 on the target machine.
+.\scripts\publish.ps1 -Runtime win-x64 -Mode framework-dependent
+
+# Bundles the .NET runtime; WebView2 is still a machine prerequisite.
+.\scripts\publish.ps1 -Runtime win-x64 -Mode self-contained
+```
+
+Output goes to `artifacts\publish\...` (ignored by git). The app is not code-signed; see
+the Smart App Control section before deploying to a SAC-enforced machine.
 
 ## Flight workflow
 
