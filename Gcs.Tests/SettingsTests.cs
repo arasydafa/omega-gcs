@@ -82,12 +82,15 @@ public class SettingsTests : IDisposable
         {
             TeamId = 2723,
             TeamName = "Omega Test Team",
+            AutoConnect = true,
+            AutoReconnect = false,
             Serial = new SerialPortOptions { PortName = "COM7", BaudRate = 57600 },
             Mqtt = new MqttOptions
             {
                 Enabled = true,
                 Host = "mqtt.example.org",
                 Port = 8883,
+                UseTls = true,
                 Username = "gcs",
                 Password = "s3cret!",
                 TeamId = 2723,
@@ -99,9 +102,12 @@ public class SettingsTests : IDisposable
 
         Assert.Equal(2723, loaded.TeamId);
         Assert.Equal("Omega Test Team", loaded.TeamName);
+        Assert.True(loaded.AutoConnect);
+        Assert.False(loaded.AutoReconnect);
         Assert.Equal("COM7", loaded.Serial.PortName);
         Assert.Equal(57600, loaded.Serial.BaudRate);
         Assert.True(loaded.Mqtt.Enabled);
+        Assert.True(loaded.Mqtt.UseTls);
         Assert.Equal("mqtt.example.org", loaded.Mqtt.Host);
         Assert.Equal(8883, loaded.Mqtt.Port);
         Assert.Equal("gcs", loaded.Mqtt.Username);
