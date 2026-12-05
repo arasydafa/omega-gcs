@@ -246,6 +246,17 @@
                        Style="{StaticResource Text.Muted}"
                        Margin="0,4,0,0" />
 
+            <TextBlock Text="Units" Style="{StaticResource Text.Label}" Margin="0,14,0,0" />
+            <ComboBox SelectedValuePath="Tag"
+                      SelectedValue="{Binding Units, UpdateSourceTrigger=PropertyChanged}"
+                      AutomationProperties.Name="Display units"
+                      ToolTip="Operator-facing units; logs and manifests stay metric">
+                <ComboBoxItem Content="Metric (m, °C)" Tag="metric" />
+                <ComboBoxItem Content="Imperial (ft, °F)" Tag="imperial" />
+            </ComboBox>
+            <TextBlock Text="Readouts, map distance, session profile and charts follow this. CSV logs and manifests remain canonical metric."
+                       Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,16,0,0"
                        AutomationProperties.LiveSetting="Polite"
                        services:LiveRegion.Text="{Binding Status}">

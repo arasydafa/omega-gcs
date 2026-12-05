@@ -62,6 +62,9 @@ public sealed record AppSettings
     /// </summary>
     public string Theme { get; init; } = "light";
 
+    /// <summary>Operator-facing units: "metric" (default) or "imperial". Logs stay metric.</summary>
+    public string Units { get; init; } = Gcs.Core.Units.Units.MetricSetting;
+
     /// <summary>
     /// Single source of truth for the team id: forces <see cref="MqttOptions.TeamId"/> to
     /// match <see cref="TeamId"/> so the topic can never drift from the rest of the app.
@@ -98,6 +101,7 @@ public sealed record AppSettings
             && string.Equals(Theme.Trim(), "dark", StringComparison.OrdinalIgnoreCase)
                 ? "dark"
                 : "light";
+        var units = Gcs.Core.Units.Units.FromSetting(Units);
         double? gcsLatitude = GcsLatitude is >= -90 and <= 90 ? GcsLatitude : null;
         double? gcsLongitude = GcsLongitude is >= -180 and <= 180 ? GcsLongitude : null;
         if (gcsLatitude is null || gcsLongitude is null)
@@ -112,6 +116,7 @@ public sealed record AppSettings
             TeamName = TeamName.Trim(),
             ProfilePath = string.IsNullOrWhiteSpace(ProfilePath) ? null : ProfilePath.Trim(),
             Theme = theme,
+            Units = Gcs.Core.Units.Units.ToSetting(units),
             GcsLatitude = gcsLatitude,
             GcsLongitude = gcsLongitude,
             Mqtt = mqtt,

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Geo;
 using Gcs.Core.Models;
+using Gcs.Core.Units;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -89,6 +90,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services.FrameAccepted += OnFrameAccepted;
         _services.LinkStateChanged += OnLinkStateChanged;
         _services.GcsLocationChanged += OnGcsLocationChanged;
+        _services.UnitsChanged += OnUnitsChanged;
 
         // Seed the empty state from the link that is already configured, so a cold
         // start explains the blank map instead of leaving the operator to guess.
@@ -118,6 +120,18 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             return;
 
         _ = ResolveGcsLocationAsync();
+    }
+
+    private void OnUnitsChanged(object? sender, EventArgs e)
+    {
+        if (System.Windows.Application.Current?.Dispatcher is { } dispatcher
+            && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(UpdateDistance);
+            return;
+        }
+
+        UpdateDistance();
     }
 
     private bool TryApplyConfiguredLocation()
@@ -552,8 +566,8 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         double metres = GeoDistance.HaversineMetres(
             GcsLatitude, GcsLongitude, ContainerLatitude, ContainerLongitude);
 
-        DistanceText = GeoDistance.FormatMetres(metres);
-        DistanceUnit = "m";
+        DistanceText = Units.FormatDistance(metres, _services.UnitSystem);
+        DistanceUnit = Units.DistanceUnit(_services.UnitSystem);
     }
 
     public void Dispose()
@@ -561,6 +575,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services.FrameAccepted -= OnFrameAccepted;
         _services.LinkStateChanged -= OnLinkStateChanged;
         _services.GcsLocationChanged -= OnGcsLocationChanged;
+        _services.UnitsChanged -= OnUnitsChanged;
         GC.SuppressFinalize(this);
     }
 }

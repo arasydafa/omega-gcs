@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Health;
+using Gcs.Core.Units;
 using Gcs.Logging;
 using Omega_Ground_Control_Station.Services;
 
@@ -36,9 +37,10 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     {
         _services = services;
         _dialogs = dialogs;
+        _services.UnitsChanged += OnUnitsChanged;
 
         Playback = new SessionPlaybackViewModel(services, state, map, graph);
-        Review = new SessionReviewViewModel();
+        Review = new SessionReviewViewModel(services);
 
         Sessions.CollectionChanged += (_, _) =>
         {
@@ -66,6 +68,29 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     public bool HasSessions => Sessions.Count > 0;
 
     public bool HasSelection => SelectedSession is not null;
+
+    /// <summary>Selected session distance in the active display units.</summary>
+    public string SelectedDistanceText => SelectedSession is { } session
+        ? Units.FormatDistanceWithUnit(session.Manifest.DistanceMeters, _services.UnitSystem)
+        : "—";
+
+    /// <summary>Selected session altitude range in the active display units.</summary>
+    public string SelectedAltitudeText
+    {
+        get
+        {
+            if (SelectedSession is not { } session
+                || session.Manifest.MinAltitude is not double min
+                || session.Manifest.MaxAltitude is not double max)
+            {
+                return "—";
+            }
+
+            string unit = Units.AltitudeUnit(_services.UnitSystem);
+            return $"{Units.FormatAltitude(min, _services.UnitSystem)} – " +
+                   $"{Units.FormatAltitude(max, _services.UnitSystem)} {unit}";
+        }
+    }
 
     /// <summary>Free-text filter across the logbook metadata.</summary>
     [ObservableProperty]
@@ -107,6 +132,8 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(SelectedDistanceText))]
+    [NotifyPropertyChangedFor(nameof(SelectedAltitudeText))]
     private FlightSessionEntry? selectedSession;
 
     partial void OnSelectedSessionChanged(FlightSessionEntry? value)
@@ -235,7 +262,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
             FlightEventKind.Session,
             FlightEventSeverity.Info,
             $"Flight session {manifest.Id} saved",
-            $"{manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points · {manifest.DistanceMeters:N0} m",
+            $"{manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points · {Units.FormatDistanceWithUnit(manifest.DistanceMeters, _services.UnitSystem)}",
             "session");
         _services.EventLog.EndSession();
 
@@ -537,6 +564,12 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
             $"RECORDING · {duration:hh\\:mm\\:ss} · {manifest.Frames:N0} frames · {manifest.TrackPoints:N0} track points{suffix}");
     }
 
+    private void OnUnitsChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(SelectedDistanceText));
+        OnPropertyChanged(nameof(SelectedAltitudeText));
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -544,8 +577,10 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _clock.Stop();
+        _services.UnitsChanged -= OnUnitsChanged;
 
         Playback.Dispose();
+        Review.Dispose();
 
         // The recorder itself is finalized by GcsAppServices.Dispose; stamp the event
         // mirror now so a station exit is explained in the session record.

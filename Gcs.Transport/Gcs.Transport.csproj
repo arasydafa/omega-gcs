@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Gcs.Core\Gcs.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
     <PackageReference Include="System.IO.Ports" Version="10.0.12" />
   </ItemGroup>

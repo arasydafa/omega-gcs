@@ -361,9 +361,9 @@
                                         <TextBlock Text="FRAMES" Style="{StaticResource StatLabel}" />
                                         <TextBlock Text="{Binding SelectedSession.FramesText}" Style="{StaticResource StatValue}" />
                                         <TextBlock Text="DISTANCE" Style="{StaticResource StatLabel}" />
-                                        <TextBlock Text="{Binding SelectedSession.DistanceText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="{Binding SelectedDistanceText}" Style="{StaticResource StatValue}" />
                                         <TextBlock Text="ALTITUDE" Style="{StaticResource StatLabel}" />
-                                        <TextBlock Text="{Binding SelectedSession.AltitudeText}" Style="{StaticResource StatValue}" />
+                                        <TextBlock Text="{Binding SelectedAltitudeText}" Style="{StaticResource StatValue}" />
                                     </StackPanel>
 
                                     <StackPanel Grid.Row="0" Grid.Column="1" Margin="12,0,0,0">

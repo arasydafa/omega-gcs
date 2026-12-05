@@ -3,7 +3,9 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Gcs.Core.Units;
 using Gcs.Logging;
+using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
 
@@ -12,15 +14,33 @@ namespace Omega_Ground_Control_Station.ViewModels;
 /// track.csv and the event markers from the mirrored events.jsonl. Playback is separate
 /// so the operator can read the whole flight even when the map is paused.
 /// </summary>
-public sealed partial class SessionReviewViewModel : ObservableObject
+public sealed partial class SessionReviewViewModel : ObservableObject, IDisposable
 {
     private const double ChartWidth = 600;
     private const double ChartHeight = 140;
     private const double ChartPadding = 6;
 
+    private readonly GcsAppServices _services;
     private IReadOnlyList<SessionTrackPoint> _points = Array.Empty<SessionTrackPoint>();
 
-    public SessionReviewViewModel() => Clear();
+    public SessionReviewViewModel(GcsAppServices services)
+    {
+        _services = services;
+        _services.UnitsChanged += OnUnitsChanged;
+        Clear();
+    }
+
+    private void OnUnitsChanged(object? sender, EventArgs e)
+    {
+        if (_points.Count >= 2)
+            BuildChart(_points);
+    }
+
+    public void Dispose()
+    {
+        _services.UnitsChanged -= OnUnitsChanged;
+        GC.SuppressFinalize(this);
+    }
 
     /// <summary>Altitude, temperature or voltage points for the selected metric.</summary>
     public PointCollection ProfilePoints { get; } = new();
@@ -108,18 +128,20 @@ public sealed partial class SessionReviewViewModel : ObservableObject
 
     private void BuildChart(IReadOnlyList<SessionTrackPoint> points)
     {
+        UnitSystem units = _services.UnitSystem;
+
         double Value(SessionTrackPoint point) => SelectedMetric switch
         {
-            "Temperature" => point.Temperature,
+            "Temperature" => Units.Temperature(point.Temperature, units),
             "Voltage" => point.Voltage,
-            _ => point.Altitude,
+            _ => Units.Altitude(point.Altitude, units),
         };
 
         string unit = SelectedMetric switch
         {
-            "Temperature" => "°C",
+            "Temperature" => Units.TemperatureUnit(units),
             "Voltage" => "V",
-            _ => "m",
+            _ => Units.AltitudeUnit(units),
         };
 
         double min = points.Min(Value);

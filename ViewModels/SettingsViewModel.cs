@@ -31,6 +31,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         TeamId = current.TeamId;
         TeamName = current.TeamName;
         Theme = current.Theme;
+        Units = current.Units;
         MqttEnabled = current.Mqtt.Enabled;
         Host = current.Mqtt.Host;
         Port = current.Mqtt.Port;
@@ -116,6 +117,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Palette for the next start: "light" or "dark" (see <see cref="AppSettings.Theme"/>).</summary>
     [ObservableProperty]
     private string theme = "light";
+
+    /// <summary>Display units: "metric" or "imperial". Wire/log data stays metric.</summary>
+    [ObservableProperty]
+    private string units = Gcs.Core.Units.Units.MetricSetting;
 
     [ObservableProperty]
     private bool mqttEnabled;
@@ -288,6 +293,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             TeamId = TeamId,
             TeamName = TeamName?.Trim() ?? string.Empty,
             Theme = Theme == "dark" ? "dark" : "light",
+            Units = Gcs.Core.Units.Units.ToSetting(Gcs.Core.Units.Units.FromSetting(Units)),
             AutoConnect = AutoConnect,
             AutoReconnect = AutoReconnect,
             GcsLatitude = gcsLatitude,

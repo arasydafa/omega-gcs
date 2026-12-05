@@ -350,7 +350,7 @@
                             <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2">
                                 <TextBlock Text="Max. Altitude" Style="{StaticResource Text.Label}" Foreground="{StaticResource Brush.Muted}" />
                                 <TextBlock Text="{Binding FlightData.AltitudeMaxValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" Margin="12,0,0,0" />
-                                <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="6,0,0,4" />
+                                <TextBlock Text="{Binding FlightData.AltitudeUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="6,0,0,4" />
                             </StackPanel>
 
                             <Border Grid.Row="1" Height="1" Background="{StaticResource Brush.Border}" Margin="8,10" />
@@ -386,7 +386,7 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <TextBlock Text="m" Style="{StaticResource Text.Muted}" FontSize="16" VerticalAlignment="Bottom" Margin="8,0,0,7" />
+                                        <TextBlock Text="{Binding FlightData.AltitudeUnit}" Style="{StaticResource Text.Muted}" FontSize="16" VerticalAlignment="Bottom" Margin="8,0,0,7" />
                                     </StackPanel>
                                 </StackPanel>
                             </Grid>
@@ -458,7 +458,7 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
+                                        <TextBlock Text="{Binding FlightData.TemperatureUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
@@ -580,7 +580,7 @@
                                                 </Style>
                                             </TextBlock.Style>
                                         </TextBlock>
-                                        <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,4" />
+                                        <TextBlock Text="{Binding FlightData.GpsAltitudeUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,4" />
                                     </StackPanel>
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Margin="0,4,0,0">
@@ -764,7 +764,7 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                                <TextBlock Text="m" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
+                                                <TextBlock Text="{Binding AltitudeUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
                                             <TextBlock Text="Temperature" Style="{StaticResource Text.Muted}" Margin="0,4,0,0" />
                                             <StackPanel Orientation="Horizontal">
@@ -782,7 +782,7 @@
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                                <TextBlock Text="°C" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
+                                                <TextBlock Text="{Binding TemperatureUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="3,0,0,3" />
                                             </StackPanel>
                                         </StackPanel>
 

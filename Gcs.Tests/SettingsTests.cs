@@ -84,6 +84,7 @@ public class SettingsTests : IDisposable
             TeamName = "Omega Test Team",
             AutoConnect = true,
             AutoReconnect = false,
+            Units = "imperial",
             GcsLatitude = -6.2,
             GcsLongitude = 106.8,
             BackupLink = new LinkOptions
@@ -112,6 +113,7 @@ public class SettingsTests : IDisposable
         Assert.Equal("Omega Test Team", loaded.TeamName);
         Assert.True(loaded.AutoConnect);
         Assert.False(loaded.AutoReconnect);
+        Assert.Equal("imperial", loaded.Units);
         Assert.Equal(-6.2, loaded.GcsLatitude);
         Assert.Equal(106.8, loaded.GcsLongitude);
         Assert.NotNull(loaded.BackupLink);
@@ -149,6 +151,7 @@ public class SettingsTests : IDisposable
             GcsLatitude = 100,
             GcsLongitude = 200,
             BackupLink = new LinkOptions { Kind = LinkOptions.SerialKind },
+            Units = "wat",
         };
 
         var fixedSettings = settings.Normalized();
@@ -158,6 +161,7 @@ public class SettingsTests : IDisposable
         Assert.Null(fixedSettings.GcsLatitude);
         Assert.Null(fixedSettings.GcsLongitude);
         Assert.Null(fixedSettings.BackupLink);
+        Assert.Equal("metric", fixedSettings.Units);
         Assert.Equal(1883, fixedSettings.Mqtt.Port);
         Assert.Equal("broker.hivemq.com", fixedSettings.Mqtt.Host);
         Assert.Equal(115200, fixedSettings.Serial.BaudRate);

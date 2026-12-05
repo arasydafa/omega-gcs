@@ -3,6 +3,7 @@ using Gcs.Core.Health;
 using Gcs.Core.Models;
 using Gcs.Core.Parsing;
 using Gcs.Core.Profile;
+using Gcs.Core.Units;
 using Gcs.Logging;
 using Gcs.Simulation;
 using Gcs.Transport.Links;
@@ -125,6 +126,9 @@ public sealed class GcsAppServices : IDisposable
 
     public AppSettings Settings { get; private set; }
 
+    /// <summary>Operator-facing unit system; wire/log data stays canonical metric.</summary>
+    public UnitSystem UnitSystem => Units.FromSetting(Settings.Units);
+
     /// <summary>Active mission profile: wire format, field layout and command table.</summary>
     public MissionProfile Profile { get; private set; }
 
@@ -219,6 +223,9 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Raised when the manual GCS position changes in settings.</summary>
     public event EventHandler? GcsLocationChanged;
 
+    /// <summary>Raised when the operator changes metric/imperial display units.</summary>
+    public event EventHandler? UnitsChanged;
+
     /// <summary>Replay started, stopped or ran out of rows.</summary>
     public event EventHandler? ReplayStateChanged;
 
@@ -263,11 +270,15 @@ public sealed class GcsAppServices : IDisposable
 
             bool locationChanged = Settings.GcsLatitude != settings.GcsLatitude
                 || Settings.GcsLongitude != settings.GcsLongitude;
+            bool unitsChanged = !string.Equals(
+                Settings.Units, settings.Units, StringComparison.OrdinalIgnoreCase);
 
             Settings = settings;
 
             if (locationChanged)
                 GcsLocationChanged?.Invoke(this, EventArgs.Empty);
+            if (unitsChanged)
+                UnitsChanged?.Invoke(this, EventArgs.Empty);
         }
 
         return SettingsStore.Save(settings);

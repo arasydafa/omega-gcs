@@ -5,6 +5,7 @@ using Gcs.Core.Geo;
 using Gcs.Core.Health;
 using Gcs.Core.Models;
 using Gcs.Core.Profile;
+using Gcs.Core.Units;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -27,6 +28,10 @@ public sealed partial class FlightDataViewModel : ObservableObject
     private readonly GcsAppServices _services;
     private readonly HashSet<string> _activeLimitAlarmKeys = new(StringComparer.Ordinal);
     private double _maxAltitude;
+    private double _altitude;
+    private double _temperature;
+    private double _gpsAltitude;
+    private bool _hasFrame;
 
     public FlightDataViewModel(GcsAppServices services, FlightState state)
     {
@@ -34,6 +39,7 @@ public sealed partial class FlightDataViewModel : ObservableObject
         State = state;
         _services.FrameAccepted += OnFrameAccepted;
         _services.ProfileChanged += OnProfileChanged;
+        _services.UnitsChanged += OnUnitsChanged;
 
         Payloads = BuildPayloadCards(services);
     }
@@ -59,6 +65,15 @@ public sealed partial class FlightDataViewModel : ObservableObject
 
     [ObservableProperty]
     private string altitudeMaxValue = "—";
+
+    [ObservableProperty]
+    private string altitudeUnit = "m";
+
+    [ObservableProperty]
+    private string temperatureUnit = "°C";
+
+    [ObservableProperty]
+    private string gpsAltitudeUnit = "m";
 
     // ----- GPS ------------------------------------------------------------
 
@@ -132,7 +147,8 @@ public sealed partial class FlightDataViewModel : ObservableObject
             cards.Add(new PayloadCardViewModel(
                 services.Profile.Payloads[i].Name,
                 services.Profile.Payloads[i].DisplayLabel(i),
-                hasReleaseFlag));
+                hasReleaseFlag,
+                services.UnitSystem));
         }
 
         return cards;
@@ -166,22 +182,27 @@ public sealed partial class FlightDataViewModel : ObservableObject
     {
         if (packet.Container is { } container)
         {
+            _altitude = container.Altitude;
+            _temperature = container.Temperature;
+            _gpsAltitude = container.GpsAltitude;
+            _hasFrame = true;
+
             VoltageValue = F(container.Voltage, "0.00");
             ContainerPacketCount = F(container.PacketCount, "0000");
-            TemperatureValue = F(container.Temperature, "00.0");
-            AltitudeValue = F(container.Altitude, "000.0");
+            TemperatureValue = Units.FormatTemperature(_temperature, _services.UnitSystem);
+            AltitudeValue = Units.FormatAltitude(_altitude, _services.UnitSystem);
 
-            if (container.Altitude > _maxAltitude)
+            if (_altitude > _maxAltitude)
             {
-                _maxAltitude = container.Altitude;
-                AltitudeMaxValue = F(_maxAltitude, "000.0");
+                _maxAltitude = _altitude;
+                AltitudeMaxValue = Units.FormatAltitude(_maxAltitude, _services.UnitSystem);
             }
 
             bool hasFix = GeoDistance.HasFix(container.Latitude, container.Longitude);
             GpsLatitude = hasFix ? F(container.Latitude, "0.0000") : "—";
             GpsLongitude = hasFix ? F(container.Longitude, "000.0000") : "—";
             GpsTime = container.GpsTime;
-            GpsAltitude = F(container.GpsAltitude, "000.0");
+            GpsAltitude = Units.FormatAltitude(_gpsAltitude, _services.UnitSystem);
             GpsSatellites = F(container.GpsSatellites, "00");
 
             ApplyReleased(Payloads, 0, container.Sp1Released);
@@ -194,16 +215,38 @@ public sealed partial class FlightDataViewModel : ObservableObject
 
         for (int i = 0; i < Payloads.Count && i < packet.Payloads.Count; i++)
         {
-            PayloadTelemetry payload = packet.Payloads[i];
             PayloadCardViewModel card = Payloads[i];
-
-            card.PacketCount = F(payload.PacketCount, "0000");
-            card.Altitude = F(payload.Altitude, "000.0");
-            card.Temperature = F(payload.Temperature, "00.0");
-            card.RotationRate = F(Math.Abs(payload.RotationRate), "0000");
+            card.Apply(packet.Payloads[i], _services.UnitSystem);
         }
 
+        UpdateUnitLabels();
         ApplyLimits(packet);
+    }
+
+    private void OnUnitsChanged(object? sender, EventArgs e)
+        => System.Windows.Application.Current?.Dispatcher.BeginInvoke(ApplyUnits);
+
+    private void ApplyUnits()
+    {
+        UpdateUnitLabels();
+
+        if (_hasFrame)
+        {
+            AltitudeValue = Units.FormatAltitude(_altitude, _services.UnitSystem);
+            AltitudeMaxValue = Units.FormatAltitude(_maxAltitude, _services.UnitSystem);
+            TemperatureValue = Units.FormatTemperature(_temperature, _services.UnitSystem);
+            GpsAltitude = Units.FormatAltitude(_gpsAltitude, _services.UnitSystem);
+        }
+
+        foreach (PayloadCardViewModel card in Payloads)
+            card.ApplyUnits(_services.UnitSystem);
+    }
+
+    private void UpdateUnitLabels()
+    {
+        AltitudeUnit = Units.AltitudeUnit(_services.UnitSystem);
+        TemperatureUnit = Units.TemperatureUnit(_services.UnitSystem);
+        GpsAltitudeUnit = AltitudeUnit;
     }
 
     /// <summary>
@@ -368,13 +411,19 @@ public sealed partial class FlightDataViewModel : ObservableObject
 /// </summary>
 public sealed partial class PayloadCardViewModel : ObservableObject
 {
-    public PayloadCardViewModel(string block, string label, bool hasReleaseFlag)
+    private double _altitudeValue;
+    private double _temperatureValue;
+    private bool _hasData;
+
+    public PayloadCardViewModel(string block, string label, bool hasReleaseFlag, UnitSystem units)
     {
         Block = block;
         Label = label;
         HasReleaseFlag = hasReleaseFlag;
         Released = hasReleaseFlag ? "N" : string.Empty;
         ReleaseKnown = false;
+        AltitudeUnit = Units.AltitudeUnit(units);
+        TemperatureUnit = Units.TemperatureUnit(units);
     }
 
     /// <summary>Profile block name this card reads; a profile limit scopes to it.</summary>
@@ -399,6 +448,12 @@ public sealed partial class PayloadCardViewModel : ObservableObject
     private string rotationRate = "—";
 
     [ObservableProperty]
+    private string altitudeUnit = "m";
+
+    [ObservableProperty]
+    private string temperatureUnit = "°C";
+
+    [ObservableProperty]
     private string released = "N";
 
     /// <summary>False until the first frame carries an R/N flag; the chip stays hidden.</summary>
@@ -408,6 +463,31 @@ public sealed partial class PayloadCardViewModel : ObservableObject
     /// <summary>True → green "R" chip, false → red "N" chip.</summary>
     [ObservableProperty]
     private bool isReleased;
+
+    /// <summary>Applies one payload frame and formats it with the active units.</summary>
+    public void Apply(PayloadTelemetry payload, UnitSystem units)
+    {
+        _altitudeValue = payload.Altitude;
+        _temperatureValue = payload.Temperature;
+        _hasData = true;
+
+        PacketCount = payload.PacketCount.ToString("0000", CultureInfo.InvariantCulture);
+        RotationRate = Math.Abs(payload.RotationRate).ToString("0000", CultureInfo.InvariantCulture);
+        ApplyUnits(units);
+    }
+
+    /// <summary>Re-formats the last payload frame after a unit-system change.</summary>
+    public void ApplyUnits(UnitSystem units)
+    {
+        AltitudeUnit = Units.AltitudeUnit(units);
+        TemperatureUnit = Units.TemperatureUnit(units);
+
+        if (!_hasData)
+            return;
+
+        Altitude = Units.FormatAltitude(_altitudeValue, units);
+        Temperature = Units.FormatTemperature(_temperatureValue, units);
+    }
 
     // ----- limit alarms (see FlightDataViewModel; "ok" keeps the foreground) -----
 

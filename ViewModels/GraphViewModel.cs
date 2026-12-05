@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
 using Gcs.Core.Parsing;
 using Gcs.Core.Profile;
+using Gcs.Core.Units;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -133,10 +134,12 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         RotationRateLegend = new ObservableCollection<LegendChip>();
         CustomLegend = new ObservableCollection<LegendChip>();
 
-        _altitudeChip = new LegendChip("Altitude", "m", "Icon.Box", "#FF9933", "000.0");
-        _temperatureChip = new LegendChip("Temperature", "°C", "Icon.Box", "#FF9933", "00.0");
+        UnitSystem units = _services.UnitSystem;
+
+        _altitudeChip = new LegendChip("Altitude", Units.AltitudeUnit(units), "Icon.Box", "#FF9933", "000.0");
+        _temperatureChip = new LegendChip("Temperature", Units.TemperatureUnit(units), "Icon.Box", "#FF9933", "00.0");
         _voltageChip = new LegendChip("Voltage", "Volt", "Icon.Box", "#FF9933", "0.00");
-        _gpsChip = new LegendChip("GPS Altitude", "m", "Icon.Gps", "#34A853", "000.0");
+        _gpsChip = new LegendChip("GPS Altitude", Units.AltitudeUnit(units), "Icon.Gps", "#34A853", "000.0");
 
         // Series, payload buffers and payload legend chips follow the mission profile
         // and are rebuilt in place when the operator swaps the profile live.
@@ -145,9 +148,9 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         // One axis instance per chart: LiveCharts axes must not be shared between
         // chart controls. Legacy titles kept verbatim, including the "Celcius" typo.
         AltitudeXAxes = new[] { MakeXAxis() };
-        AltitudeYAxes = new[] { MakeYAxis("Meters") };
+        AltitudeYAxes = new[] { MakeYAxis(Units.AltitudeUnit(units)) };
         TemperatureXAxes = new[] { MakeXAxis() };
-        TemperatureYAxes = new[] { MakeYAxis("°Celcius") };
+        TemperatureYAxes = new[] { MakeYAxis(Units.TemperatureUnit(units)) };
         VoltageXAxes = new[] { MakeXAxis() };
         VoltageYAxes = new[] { MakeYAxis("Volt") };
         RotationRateXAxes = new[] { MakeXAxis() };
@@ -160,6 +163,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         _services.FrameAccepted += OnFrameAccepted;
         _services.ProfileChanged += OnProfileChanged;
+        _services.UnitsChanged += OnUnitsChanged;
     }
 
     /// <summary>
@@ -201,8 +205,8 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
             string label = _services.Profile.Payloads[i].DisplayLabel(i);
             string color = PayloadColors[i % PayloadColors.Length];
 
-            _payloadAltitudeChips[i] = new LegendChip($"{label} Altitude", "m", "Icon.Dish", color, "000.0");
-            _payloadTemperatureChips[i] = new LegendChip($"{label} Temperature", "°C", "Icon.Dish", color, "00.0");
+            _payloadAltitudeChips[i] = new LegendChip($"{label} Altitude", Units.AltitudeUnit(_services.UnitSystem), "Icon.Dish", color, "000.0");
+            _payloadTemperatureChips[i] = new LegendChip($"{label} Temperature", Units.TemperatureUnit(_services.UnitSystem), "Icon.Dish", color, "00.0");
             _payloadRotationChips[i] = new LegendChip($"{label} Rotation Rate", "rpm", "Icon.Dish", color, "0000");
 
             AltitudeLegend.Add(_payloadAltitudeChips[i]);
@@ -402,25 +406,27 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         double x = _clock.Elapsed.TotalSeconds;
         ContainerTelemetry container = packet.Container;
+        UnitSystem units = _services.UnitSystem;
 
-        // Container series + chips.
-        _containerAltitude.Push(x, container.Altitude);
-        _containerTemperature.Push(x, container.Temperature);
+        // Container series + chips. Values are converted for display; the wire and logs
+        // remain canonical metric.
+        _containerAltitude.Push(x, Units.Altitude(container.Altitude, units));
+        _containerTemperature.Push(x, Units.Temperature(container.Temperature, units));
         _containerVoltage.Push(x, container.Voltage);
-        _gpsAltitude.Push(x, container.GpsAltitude);
+        _gpsAltitude.Push(x, Units.Altitude(container.GpsAltitude, units));
 
-        _altitudeChip.Value = F(container.Altitude, "000.0");
-        _temperatureChip.Value = F(container.Temperature, "00.0");
+        _altitudeChip.Value = Units.FormatAltitude(container.Altitude, units);
+        _temperatureChip.Value = Units.FormatTemperature(container.Temperature, units);
         _voltageChip.Value = F(container.Voltage, "0.00");
-        _gpsChip.Value = F(container.GpsAltitude, "000.0");
+        _gpsChip.Value = Units.FormatAltitude(container.GpsAltitude, units);
 
         // Payload series + chips; a short payload list (should not happen — the parser
         // emits one entry per schema block) just leaves the remaining charts at zero.
         for (int i = 0; i < _payloadAltitude.Length; i++)
         {
             PayloadTelemetry? payload = i < packet.Payloads.Count ? packet.Payloads[i] : null;
-            double altitude = payload?.Altitude ?? 0;
-            double temperature = payload?.Temperature ?? 0;
+            double altitude = Units.Altitude(payload?.Altitude ?? 0, units);
+            double temperature = Units.Temperature(payload?.Temperature ?? 0, units);
 
             // The parser already stores the rotation rate as an absolute value,
             // matching base Form1.cs.
@@ -430,8 +436,8 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
             _payloadTemperature[i].Push(x, temperature);
             _payloadRotationRate[i].Push(x, rotationRate);
 
-            _payloadAltitudeChips[i].Value = F(altitude, "000.0");
-            _payloadTemperatureChips[i].Value = F(temperature, "00.0");
+            _payloadAltitudeChips[i].Value = Units.FormatAltitude(payload?.Altitude ?? 0, units);
+            _payloadTemperatureChips[i].Value = Units.FormatTemperature(payload?.Temperature ?? 0, units);
             _payloadRotationChips[i].Value = F(rotationRate, "0000");
         }
 
@@ -658,6 +664,33 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
             RebuildFromProfile();
     }
 
+    private void OnUnitsChanged(object? sender, EventArgs e)
+        => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed)
+                return;
+
+            ApplyUnitLabels();
+            ResetSeries();
+        });
+
+    private void ApplyUnitLabels()
+    {
+        UnitSystem units = _services.UnitSystem;
+
+        _altitudeChip.Unit = Units.AltitudeUnit(units);
+        _temperatureChip.Unit = Units.TemperatureUnit(units);
+        _gpsChip.Unit = Units.AltitudeUnit(units);
+
+        foreach (LegendChip chip in _payloadAltitudeChips)
+            chip.Unit = Units.AltitudeUnit(units);
+        foreach (LegendChip chip in _payloadTemperatureChips)
+            chip.Unit = Units.TemperatureUnit(units);
+
+        AltitudeYAxes[0].Name = Units.AltitudeUnit(units);
+        TemperatureYAxes[0].Name = Units.TemperatureUnit(units);
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -666,6 +699,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         _disposed = true;
         _services.FrameAccepted -= OnFrameAccepted;
         _services.ProfileChanged -= OnProfileChanged;
+        _services.UnitsChanged -= OnUnitsChanged;
         _clock.Stop();
     }
 }
@@ -691,7 +725,8 @@ public sealed partial class LegendChip : ObservableObject
     public string Label { get; }
 
     /// <summary>Unit shown in the chip's series color ("m", "°C", "Volt", "rpm").</summary>
-    public string Unit { get; }
+    [ObservableProperty]
+    private string unit = string.Empty;
 
     /// <summary>Series color as a hex string (e.g. "#EA4335").</summary>
     public string Color { get; }
