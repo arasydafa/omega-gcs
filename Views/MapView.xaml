@@ -304,6 +304,24 @@
                         AutomationProperties.Name="Recenter the map"
                         ToolTip="Center on the container, or on the GCS when the container has no fix" />
 
+                <TextBlock Text="OFFLINE MAP" Style="{StaticResource Text.Label}"
+                           Foreground="{StaticResource Brush.Navy}"
+                           Margin="0,10,0,2" />
+                <Button Content="Cache view"
+                        Command="{Binding CacheViewCommand}"
+                        Style="{StaticResource Button.Toolbar}"
+                        Margin="0,2,0,0" Padding="6,3"
+                        AutomationProperties.Name="Cache the visible map for offline use"
+                        ToolTip="Download the current viewport at this zoom and the next three levels" />
+                <Button Content="Cancel cache"
+                        Command="{Binding CancelCacheCommand}"
+                        Style="{StaticResource Button.Toolbar}"
+                        Margin="0,4,0,0" Padding="6,3"
+                        Visibility="{Binding IsMapCaching, Converter={StaticResource BoolToVisibility}}"
+                        AutomationProperties.Name="Cancel map tile cache" />
+                <TextBlock Text="{Binding MapCacheStatus}" Style="{StaticResource Text.Muted}"
+                           FontSize="10" TextWrapping="Wrap" MaxWidth="104" Margin="0,3,0,0" />
+
                 <TextBlock Text="ROUTE" Style="{StaticResource Text.Label}"
                            Foreground="{StaticResource Brush.Navy}"
                            Margin="0,10,0,2" />

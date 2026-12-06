@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using GMap.NET;
 using Gcs.Core.Navigation;
+using Gcs.Core.Storage;
 using GMap.NET.MapProviders;
 using GMap.NET.WindowsPresentation;
 using Omega_Ground_Control_Station.ViewModels;
@@ -60,6 +61,9 @@ public sealed class GMapHost : IDisposable
     private readonly List<PointLatLng> _routeGeo = new();
     private readonly List<GMapMarker> _routeMarkers = new();
 
+    /// <summary>Non-null while a tile pre-cache run is active.</summary>
+    private CancellationTokenSource? _cacheCts;
+
     private bool _centeredOnContainer;
     private bool _disposed;
 
@@ -107,6 +111,8 @@ public sealed class GMapHost : IDisposable
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.ContainerFixChanged += OnContainerFix;
         viewModel.RecenterRequested += OnRecenterRequested;
+        viewModel.CacheViewRequested += OnCacheViewRequested;
+        viewModel.CancelCacheRequested += OnCancelCacheRequested;
 
         // The tab drops its visual tree on every switch, so a fresh host must redraw the
         // trail the previous one was showing. Seed first, then subscribe: a point landing
@@ -171,11 +177,9 @@ public sealed class GMapHost : IDisposable
             map.MapProvider = GoogleSatelliteMapProvider.Instance;
 
             // Persistent per-user cache: tiles already seen stay available with no
-            // uplink at all, the folder survives rebuilds (next to the executable it
-            // was deleted every time) and needs no write access to Program Files.
-            string cache = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "OmegaGCS", "MapCache");
+            // uplink at all; the cache follows OMEGAGCS_DATA_DIR for portable installs
+            // and needs no write access to Program Files.
+            string cache = GcsDataPaths.MapCacheDirectory;
             System.IO.Directory.CreateDirectory(cache);
             map.CacheLocation = cache + System.IO.Path.DirectorySeparatorChar;
         }
@@ -382,6 +386,173 @@ public sealed class GMapHost : IDisposable
     private void OnMapSizeChanged(object? sender, SizeChangedEventArgs e) => OnUi(ReprojectTrail);
 
     /// <summary>
+    /// Downloads every tile in the visible viewport at the current zoom and the next
+    /// three levels. The provider's own cache is used by the live map, so a successful
+    /// run is what makes a site usable with no internet later.
+    /// </summary>
+    private void OnCacheViewRequested(object? sender, EventArgs e) => _ = CacheVisibleAreaAsync();
+
+    private void OnCancelCacheRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            _cacheCts?.Cancel();
+        }
+        catch
+        {
+            // Cancellation is best-effort.
+        }
+    }
+
+    private async Task CacheVisibleAreaAsync()
+    {
+        if (_disposed || _cacheCts is not null)
+            return;
+
+        GMapProvider provider;
+        RectLatLng area;
+        int firstZoom;
+        int lastZoom;
+
+        try
+        {
+            provider = _map.MapProvider;
+            area = _map.ViewArea;
+            firstZoom = Math.Clamp((int)Math.Round(_map.Zoom), _map.MinZoom, _map.MaxZoom);
+            lastZoom = Math.Min(_map.MaxZoom, firstZoom + 3);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.MapCacheStatus = $"Map cache unavailable: {ex.Message}";
+            return;
+        }
+
+        if (area.IsEmpty || area.WidthLng <= 0 || area.HeightLat <= 0)
+        {
+            _viewModel.MapCacheStatus = "Move the map to a real area before caching.";
+            return;
+        }
+
+        var tiles = new List<(GPoint Tile, int Zoom)>();
+        try
+        {
+            for (int zoom = firstZoom; zoom <= lastZoom; zoom++)
+            {
+                foreach (GPoint tile in provider.Projection.GetAreaTileList(area, zoom, padding: 1))
+                    tiles.Add((tile, zoom));
+            }
+        }
+        catch (Exception ex)
+        {
+            _viewModel.MapCacheStatus = $"Could not plan the tile cache: {ex.Message}";
+            return;
+        }
+
+        const int MaxTiles = 2000;
+        if (tiles.Count == 0)
+        {
+            _viewModel.MapCacheStatus = "No tiles in the current view.";
+            return;
+        }
+
+        if (tiles.Count > MaxTiles)
+        {
+            _viewModel.MapCacheStatus =
+                $"Area needs {tiles.Count:N0} tiles; zoom in or narrow the view (limit {MaxTiles:N0}).";
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _cacheCts = cts;
+        _viewModel.IsMapCaching = true;
+        _viewModel.MapCacheStatus =
+            $"Caching {tiles.Count:N0} tiles (zoom {firstZoom}-{lastZoom})...";
+
+        int succeeded = 0;
+        int failed = 0;
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach ((GPoint tile, int zoom) in tiles)
+                {
+                    cts.Token.ThrowIfCancellationRequested();
+
+                    try
+                    {
+                        using PureImage? image = GMaps.Instance.GetImageFrom(
+                            provider, tile, zoom, out Exception? error);
+                        if (image is null)
+                            failed++;
+                        else
+                            succeeded++;
+                    }
+                    catch
+                    {
+                        failed++;
+                    }
+
+                    int done = succeeded + failed;
+                    if (done % 10 == 0 || done == tiles.Count)
+                    {
+                        OnUi(() =>
+                        {
+                            if (!_disposed)
+                                _viewModel.MapCacheStatus =
+                                    $"Caching map... {done:N0}/{tiles.Count:N0} ({failed:N0} failed)";
+                        });
+                    }
+
+                    // Do not hammer the tile server; this is a deliberate bulk download.
+                    if (done % 20 == 0)
+                        Thread.Sleep(10);
+                }
+            }, cts.Token).ConfigureAwait(false);
+
+            OnUi(() =>
+            {
+                if (_disposed)
+                    return;
+
+                _viewModel.MapCacheStatus = failed == 0
+                    ? $"Map cached: {succeeded:N0} tiles at zoom {firstZoom}-{lastZoom}."
+                    : $"Map cache finished: {succeeded:N0} tiles, {failed:N0} failed.";
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            OnUi(() =>
+            {
+                if (!_disposed)
+                    _viewModel.MapCacheStatus =
+                        $"Map cache cancelled after {succeeded + failed:N0} tiles.";
+            });
+        }
+        catch (Exception ex)
+        {
+            OnUi(() =>
+            {
+                if (!_disposed)
+                    _viewModel.MapCacheStatus = $"Map cache failed: {ex.Message}";
+            });
+        }
+        finally
+        {
+            if (ReferenceEquals(_cacheCts, cts))
+                _cacheCts = null;
+
+            cts.Dispose();
+
+            OnUi(() =>
+            {
+                if (!_disposed)
+                    _viewModel.IsMapCaching = false;
+            });
+        }
+    }
+
+    /// <summary>
     /// Re-projects the whole trail into the current viewport. Drag, zoom and programmatic
     /// re-centres all move pixels without moving data, so the polyline (whose points are
     /// plain screen coordinates) has to follow; the container marker does this on its own.
@@ -550,6 +721,19 @@ public sealed class GMapHost : IDisposable
         _viewModel.TrailTrimmed -= OnTrailTrimmed;
         _viewModel.TrailCleared -= OnTrailCleared;
         _viewModel.RouteChanged -= OnRouteChanged;
+        _viewModel.CacheViewRequested -= OnCacheViewRequested;
+        _viewModel.CancelCacheRequested -= OnCancelCacheRequested;
+
+        try
+        {
+            _cacheCts?.Cancel();
+            _cacheCts?.Dispose();
+            _cacheCts = null;
+        }
+        catch
+        {
+            // Best effort on shutdown.
+        }
 
         foreach (GMapMarker marker in _routeMarkers)
             _map.Markers.Remove(marker);

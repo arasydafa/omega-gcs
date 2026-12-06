@@ -98,5 +98,6 @@ public sealed class DataPathsTests : IDisposable
         Assert.StartsWith(root, GcsDataPaths.RawDirectory);
         Assert.StartsWith(root, GcsDataPaths.CrashDirectory);
         Assert.StartsWith(root, GcsDataPaths.RouteFile);
+        Assert.StartsWith(root, GcsDataPaths.MapCacheDirectory);
     }
 }
