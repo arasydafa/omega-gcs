@@ -396,7 +396,12 @@ public class SimulationReplayTests : SimulationTestBase
         try
         {
             Assert.True(engine.Start(), engine.LastError);
-            await Task.Delay(300);
+
+            // The subscriber throws from the timer callback. Poll instead of a fixed
+            // 300 ms sleep: a loaded CI runner can delay the first tick past it.
+            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+            while (engine.IsRunning && DateTime.UtcNow < deadline)
+                await Task.Delay(25);
 
             Assert.False(engine.IsRunning);
             Assert.NotNull(engine.LastError);
