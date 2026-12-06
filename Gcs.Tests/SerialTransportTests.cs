@@ -22,6 +22,9 @@ public class SerialTransportTests
 
         Assert.Equal(115200, options.BaudRate);
         Assert.Equal("\n\r", options.NewLine); // base GUI: serialPort.NewLine = "\n\r"
+        Assert.Equal("\n\r", options.EffectiveFrameTerminator);
+        Assert.Equal("\n\r", new SerialPortOptions { NewLine = "" }.EffectiveFrameTerminator);
+        Assert.Equal(string.Empty, options.CommandTerminator);
         Assert.Equal(string.Empty, options.PortName);
     }
 

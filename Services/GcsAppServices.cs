@@ -1140,9 +1140,10 @@ public sealed class GcsAppServices : IDisposable
         var previous = _links;
         DetachLinkManager(previous);
 
-        // Leaving the serial link behind: drop its connection too (the adapter only
-        // unhooks — the source itself is owned by this service).
-        if (Settings.Link.IsSerial && !settings.Link.IsSerial)
+        // Any serial swap drops the old connection too: the adapter only unhooks, while
+        // the source itself is owned by this service. This prevents an orphaned COM port
+        // after a baud/terminator change and matches the "reconnect to apply" notice.
+        if (Settings.Link.IsSerial)
             Serial.Disconnect();
 
         _links = CreateLinkManager(settings);

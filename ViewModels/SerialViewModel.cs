@@ -118,7 +118,13 @@ public sealed partial class SerialViewModel : ObservableObject
 
         // The service swaps the link adapter for the picked endpoint, opens it and
         // persists the choice only on success (legacy remembered a working link).
-        var options = new SerialPortOptions { PortName = SelectedPort, BaudRate = baud };
+        var options = new SerialPortOptions
+        {
+            PortName = SelectedPort,
+            BaudRate = baud,
+            NewLine = _services.Settings.Serial.NewLine,
+            CommandTerminator = _services.Settings.Serial.CommandTerminator,
+        };
         var ok = _services.ConnectLink(options);
 
         if (ok)
@@ -186,6 +192,8 @@ public sealed partial class SerialViewModel : ObservableObject
         {
             PortName = SelectedPort ?? string.Empty,
             BaudRate = int.TryParse(SelectedBaud, out var baud) ? baud : SerialPortOptions.StandardBaudRates[^1],
+            NewLine = _services.Settings.Serial.NewLine,
+            CommandTerminator = _services.Settings.Serial.CommandTerminator,
         };
 
     private void OnSerialFaulted(object? sender, string message)
