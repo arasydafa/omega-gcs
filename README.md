@@ -88,6 +88,9 @@ binaries and the installer with the same CA-issued certificate before deployment
    payload cards, session profile and graphs convert; CSV logs, wire data and manifests stay
    canonical metric. The map also keeps a persisted **reference route** (add current position
    or click-to-place waypoints) for planning; it is not uplinked to the vehicle.
+   Before a field deployment with no internet, pan/zoom the map to the launch area and press
+   **Cache view**: it downloads the visible viewport at the current zoom and the next three
+   levels into the persistent tile cache. Cached tiles render offline afterwards.
 10. The CMD card shows the last wire-write outcome plus a local command ledger. A command
     shows ECHO SEEN when a later telemetry CMD echo (or a mode change for SIM) matches it;
     a persistent echo from before the send is not accepted, and pending commands become
@@ -117,6 +120,7 @@ reports it if the archive had to be left behind.
 | Daily station events | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\Events\EVENTS_*.jsonl` |
 | Crash reports | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\Crash\` |
 | Mission profiles | `%LOCALAPPDATA%\OmegaGCS\Profiles\` |
+| Offline map tiles | `%LOCALAPPDATA%\OmegaGCS\MapCache\` |
 
 A session folder contains:
 

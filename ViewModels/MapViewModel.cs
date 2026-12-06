@@ -361,8 +361,33 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     /// <summary>Ask the map host to center on the container (or the GCS when it has no fix).</summary>
     public event EventHandler? RecenterRequested;
 
+    /// <summary>Ask the map host to download/cache the visible area for offline use.</summary>
+    public event EventHandler? CacheViewRequested;
+
+    /// <summary>Stop a running tile pre-cache.</summary>
+    public event EventHandler? CancelCacheRequested;
+
     [RelayCommand]
     private void Recenter() => RecenterRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Download the current viewport plus three zoom levels into the tile cache.</summary>
+    [RelayCommand]
+    private void CacheView()
+    {
+        if (!IsMapCaching)
+            CacheViewRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void CancelCache() => CancelCacheRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Progress/result text for the offline map cache action.</summary>
+    [ObservableProperty]
+    private string mapCacheStatus = string.Empty;
+
+    /// <summary>True while the host is downloading tiles; drives the cancel button.</summary>
+    [ObservableProperty]
+    private bool isMapCaching;
 
     // ----- reference route (planning only, not an uplinked mission) ---------
 
