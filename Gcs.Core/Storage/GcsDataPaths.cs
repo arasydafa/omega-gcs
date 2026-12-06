@@ -45,6 +45,9 @@ public static class GcsDataPaths
 
     public static string RoutesDirectory => Path.Combine(LogDataDirectory, "Routes");
 
+    /// <summary>Persistent GMap tile cache; available offline after a pre-cache run.</summary>
+    public static string MapCacheDirectory => Path.Combine(Root, "MapCache");
+
     /// <summary>Operator reference route (planning aid, never uplinked).</summary>
     public static string RouteFile => Path.Combine(RoutesDirectory, "reference-route.json");
 
