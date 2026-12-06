@@ -1,8 +1,9 @@
 ; Omega Ground Control Station installer.
 ; Build the publish output first:
-;   .\scripts\publish.ps1 -Runtime win-x64 -Mode framework-dependent
-; Then compile this file with Inno Setup 6:
-;   iscc installer\OmegaGCS.iss
+;   .\scripts\publish.ps1 -Runtime win-x64 -Mode framework-dependent -Version 1.2.0
+; Then compile this file with the helper (recommended) or Inno Setup 6 directly:
+;   .\scripts\build-installer.ps1 -Mode framework-dependent -Version 1.2.0
+;   iscc /DMyAppVersion=1.2.0 installer\OmegaGCS.iss
 ;
 ; The station writes settings, logs, sessions, routes and crash reports under
 ; %LOCALAPPDATA%\OmegaGCS, so the install directory can stay read-only. A first run
@@ -12,7 +13,12 @@
 ; code-signing certificate before deploying to a Smart App Control host.
 
 #define MyAppName "Omega Ground Control Station"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
+#ifndef PublishDir
+  #define PublishDir "..\artifacts\publish\win-x64-framework-dependent"
+#endif
 #define MyAppPublisher "Omega GCS"
 #define MyAppExeName "Omega Ground Control Station.exe"
 
@@ -38,7 +44,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
 
 [Files]
-Source: "..\artifacts\publish\win-x64-framework-dependent\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
