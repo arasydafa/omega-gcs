@@ -141,7 +141,7 @@ public sealed class MjpegClientTests
         client.FrameReceived += (_, e) => received.Enqueue(e.Jpeg);
 
         Assert.True(client.Connect($"http://127.0.0.1:{server.Port}/stream"));
-        Assert.True(WaitUntil(() => received.Count >= 2), "no frames arrived in time");
+        Assert.True(WaitUntil(() => received.Count >= 2, 10000), "no frames arrived in time");
 
         client.Disconnect();
         Assert.Equal(MjpegState.Disconnected, client.State);

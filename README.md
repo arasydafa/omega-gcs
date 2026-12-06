@@ -42,10 +42,10 @@ policy blocks freshly compiled unsigned binaries.
 
 ```powershell
 # Needs the .NET 10 Desktop Runtime and WebView2 on the target machine.
-.\scripts\publish.ps1 -Runtime win-x64 -Mode framework-dependent
+.\scripts\publish.ps1 -Runtime win-x64 -Mode framework-dependent -Version 1.2.0
 
 # Bundles the .NET runtime; WebView2 is still a machine prerequisite.
-.\scripts\publish.ps1 -Runtime win-x64 -Mode self-contained
+.\scripts\publish.ps1 -Runtime win-x64 -Mode self-contained -Version 1.2.0
 ```
 
 Output goes to `artifacts\publish\...` (ignored by git). The app is not code-signed; see
@@ -53,15 +53,19 @@ the Smart App Control section before deploying to a SAC-enforced machine.
 
 ### Installer
 
-After the framework-dependent publish:
+After a publish:
 
 ```powershell
 # Inno Setup 6: https://jrsoftware.org/isinfo.php
-iscc installer\OmegaGCS.iss
+.\scripts\build-installer.ps1 -Mode framework-dependent -Version 1.2.0
+
+# Optional: sign the app binaries and installer with an installed CA-issued cert.
+.\scripts\build-installer.ps1 -Mode self-contained -Version 1.2.0 -SignThumbprint "THUMBPRINT"
 ```
 
-The installer lands in `artifacts\installer\`. It is unsigned; sign the published
-binaries and the installer with the same CA-issued certificate before deployment.
+The installer lands in `artifacts\installer\`. It is unsigned until `-SignThumbprint` is
+supplied. See [`docs/FIELD-HANDOFF.md`](docs/FIELD-HANDOFF.md) for the build/sign/install
+commands, pre-flight checklist and HIL/soak acceptance criteria.
 
 ## Flight workflow
 
