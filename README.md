@@ -88,9 +88,12 @@ binaries and the installer with the same CA-issued certificate before deployment
    payload cards, session profile and graphs convert; CSV logs, wire data and manifests stay
    canonical metric. The map also keeps a persisted **reference route** (add current position
    or click-to-place waypoints) for planning; it is not uplinked to the vehicle.
-10. The CMD card shows the last wire-write outcome plus a local command ledger. A command is
-    confirmed when a later telemetry CMD echo or SIM mode matches it; pending commands become
+10. The CMD card shows the last wire-write outcome plus a local command ledger. A command
+    shows ECHO SEEN when a later telemetry CMD echo (or a mode change for SIM) matches it;
+    a persistent echo from before the send is not accepted, and pending commands become
     UNCONFIRMED after five seconds. This is local correlation, not a protocol ACK.
+    Repeated writes are spaced 30 ms apart, and **Resend last** rewrites the newest payload
+    after confirmation, which helps when an echo was lost.
 11. Frame integrity is profile-driven: coordinates outside the WGS-84 range and
     non-finite numbers are rejected, a forward jump in `packetCount` is reported as lost
     frames, and a mission profile may declare an optional checksum (xor8, sum8,

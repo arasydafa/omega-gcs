@@ -937,10 +937,27 @@
                     </Grid>
 
                     <StackPanel Grid.Row="3" Margin="0,5,0,0">
-                        <TextBlock Text="{Binding Cmd.LastCommandStatus}"
-                                   Style="{StaticResource Text.Muted}"
-                                   FontSize="10"
-                                   TextTrimming="CharacterEllipsis" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding Cmd.LastCommandStatus}"
+                                       Style="{StaticResource Text.Muted}"
+                                       FontSize="10"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Content="Resend last"
+                                    Command="{Binding Cmd.ResendLastCommand}"
+                                    Style="{StaticResource Button.Toolbar}"
+                                    Padding="6,2"
+                                    Margin="6,0,0,0"
+                                    FontSize="10"
+                                    AutomationProperties.Name="Resend the last command"
+                                    ToolTip="Write the newest ledger payload again after confirmation" />
+                        </Grid>
                         <ItemsControl ItemsSource="{Binding Cmd.RecentCommands}" Margin="0,4,0,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>

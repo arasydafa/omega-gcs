@@ -47,6 +47,64 @@ public sealed class CommandLedgerTests
     }
 
     [Fact]
+    public void A_Persistent_Baseline_Echo_Does_Not_Confirm_A_Repeat()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent(
+            "Flight ON",
+            "CMD,2722,CX,ON",
+            5,
+            baselinePacketCount: 10,
+            T0,
+            baselineEcho: "CXON",
+            baselineMode: "F");
+
+        ledger.Observe(Container(cmdEcho: "CXON", packetCount: 11, mode: "F"), T0.AddSeconds(1));
+
+        Assert.Equal(CommandOutcomeState.Pending, Assert.Single(ledger.Entries).State);
+    }
+
+    [Fact]
+    public void A_Short_Echo_Does_Not_Match_Every_Command()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent("Flight ON", "CMD,2722,CX,ON", 5, 0, T0);
+
+        ledger.Observe(Container(cmdEcho: "ON", packetCount: 1, mode: "F"), T0.AddSeconds(1));
+
+        Assert.Equal(CommandOutcomeState.Pending, Assert.Single(ledger.Entries).State);
+    }
+
+    [Fact]
+    public void A_Full_Firmware_Echo_Ending_In_The_Command_Tail_Confirms()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent("Flight ON", "CMD,2722,CX,ON", 5, 0, T0);
+
+        ledger.Observe(Container(cmdEcho: "CMD2722CXON", packetCount: 1, mode: "F"), T0.AddSeconds(1));
+
+        Assert.Equal(CommandOutcomeState.Confirmed, Assert.Single(ledger.Entries).State);
+    }
+
+    [Fact]
+    public void A_Persistent_Baseline_Mode_Does_Not_Confirm_A_Sim_Command()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent(
+            "SIM ACTIVATE",
+            "CMD,2722,SIM,ACTIVATE",
+            5,
+            10,
+            T0,
+            baselineEcho: string.Empty,
+            baselineMode: "S");
+
+        ledger.Observe(Container(cmdEcho: string.Empty, packetCount: 11, mode: "S"), T0.AddSeconds(1));
+
+        Assert.Equal(CommandOutcomeState.Pending, Assert.Single(ledger.Entries).State);
+    }
+
+    [Fact]
     public void Pending_Expires_As_Unconfirmed()
     {
         var ledger = new CommandLedger();
