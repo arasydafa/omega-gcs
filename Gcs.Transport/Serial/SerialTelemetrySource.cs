@@ -13,10 +13,24 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
     private readonly object _gate = new();
     private SerialPort? _port;
     private string? _activePortName;
+    private SerialLineFramer? _framer;
+    private string _commandTerminator = string.Empty;
 
     public event EventHandler<string>? LineReceived;
 
     public event EventHandler<string>? Faulted;
+
+    /// <summary>Partial frames discarded because they went stale or exceeded the buffer cap.</summary>
+    public long PartialFrameDrops
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _framer?.PartialDrops ?? 0;
+            }
+        }
+    }
 
     public bool IsConnected
     {
@@ -68,7 +82,6 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
 
                 var port = new SerialPort(options.PortName, options.BaudRate)
                 {
-                    NewLine = options.NewLine,
                     ReadBufferSize = 4096,
                     WriteBufferSize = 4096,
                 };
@@ -77,6 +90,8 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
 
                 _port = port;
                 _activePortName = options.PortName;
+                _framer = new SerialLineFramer(options.EffectiveFrameTerminator);
+                _commandTerminator = options.CommandTerminator ?? string.Empty;
                 LastError = null;
                 return true;
             }
@@ -111,7 +126,7 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
 
             try
             {
-                _port.Write(data);
+                _port.Write(AppendCommandTerminator(data, _commandTerminator));
                 LastError = null;
                 return true;
             }
@@ -130,18 +145,21 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
 
     private void OnDataReceived(object? sender, SerialDataReceivedEventArgs e)
     {
-        string? line = null;
+        List<string>? lines = null;
         string? error = null;
 
         lock (_gate)
         {
-            if (_port is null)
+            if (_port is null || _framer is null)
                 return;
 
             try
             {
-                // ReadLine strips the configured NewLine ("\n\r") for us.
-                line = _port.ReadLine();
+                // ReadExisting returns what is already buffered and never blocks waiting
+                // for a terminator; the framer owns partial-frame state across events.
+                string chunk = _port.ReadExisting();
+                if (chunk.Length > 0)
+                    lines = _framer.Feed(chunk).ToList();
             }
             catch (Exception ex)
             {
@@ -152,9 +170,30 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
 
         // Raised outside the lock: subscribers may be slow, or call back into the transport.
         if (error is not null)
+        {
             Faulted?.Invoke(this, error);
-        else if (line is not null)
+            return;
+        }
+
+        if (lines is null)
+            return;
+
+        foreach (string line in lines)
             LineReceived?.Invoke(this, line);
+    }
+
+    /// <summary>
+    /// Appends the configured command terminator exactly once. Public so the framing
+    /// contract can be tested without a real COM port.
+    /// </summary>
+    public static string AppendCommandTerminator(string data, string? terminator)
+    {
+        if (string.IsNullOrEmpty(data) || string.IsNullOrEmpty(terminator))
+            return data ?? string.Empty;
+
+        return data.EndsWith(terminator, StringComparison.Ordinal)
+            ? data
+            : data + terminator;
     }
 
     private void CloseLocked()
@@ -177,6 +216,8 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
             _port.Dispose();
             _port = null;
             _activePortName = null;
+            _framer = null;
+            _commandTerminator = string.Empty;
         }
     }
 

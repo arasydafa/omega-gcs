@@ -12,8 +12,20 @@ public sealed record SerialPortOptions
     public int BaudRate { get; init; } = 115200;
 
     /// <summary>
-    /// Frames are terminated with LF CR, which is what the reference firmware prints
-    /// (base GUI set serialPort.NewLine = "\n\r" so ReadLine splits on that sequence).
+    /// RX frame separator. The reference firmware terminates frames with LF CR
+    /// (the base GUI set <c>serialPort.NewLine = "\n\r"</c>); an empty value falls back
+    /// to LF so a hand-edited settings file cannot wedge the reader.
     /// </summary>
     public string NewLine { get; init; } = "\n\r";
+
+    /// <summary>
+    /// Optional bytes appended to every command write (for example "\n" or "\r\n").
+    /// Empty keeps the legacy behaviour: the profile footer (usually '~') is the only
+    /// terminator. The station never appends the RX separator to commands implicitly.
+    /// </summary>
+    public string CommandTerminator { get; init; } = string.Empty;
+
+    /// <summary>Returns the RX separator that should actually be used.</summary>
+    public string EffectiveFrameTerminator
+        => string.IsNullOrEmpty(NewLine) ? "\n" : NewLine;
 }

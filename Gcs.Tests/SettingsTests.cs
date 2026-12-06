@@ -96,7 +96,13 @@ public class SettingsTests : IDisposable
                 TcpHost = "backup.example.org",
                 TcpPort = 6000,
             },
-            Serial = new SerialPortOptions { PortName = "COM7", BaudRate = 57600 },
+            Serial = new SerialPortOptions
+            {
+                PortName = "COM7",
+                BaudRate = 57600,
+                NewLine = "\r\n",
+                CommandTerminator = "\n",
+            },
             Mqtt = new MqttOptions
             {
                 Enabled = true,
@@ -127,6 +133,8 @@ public class SettingsTests : IDisposable
         Assert.Equal(6000, loaded.BackupLink.TcpPort);
         Assert.Equal("COM7", loaded.Serial.PortName);
         Assert.Equal(57600, loaded.Serial.BaudRate);
+        Assert.Equal("\r\n", loaded.Serial.NewLine);
+        Assert.Equal("\n", loaded.Serial.CommandTerminator);
         Assert.True(loaded.Mqtt.Enabled);
         Assert.True(loaded.Mqtt.UseTls);
         Assert.Equal("mqtt.example.org", loaded.Mqtt.Host);

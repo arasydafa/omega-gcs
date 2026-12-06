@@ -42,6 +42,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         var link = current.Link;
         LinkKind = link.Kind;
+        SerialFrameTerminator = DisplayTerminator(current.Serial.NewLine);
+        SerialCommandTerminator = DisplayTerminator(current.Serial.CommandTerminator);
         TcpHost = link.TcpHost;
         TcpPort = link.TcpPort;
         UdpListenPort = link.UdpListenPort;
@@ -146,6 +148,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private string linkKind = LinkOptions.SerialKind;
+
+    /// <summary>Escaped RX separator; the reference firmware sends LF CR.</summary>
+    [ObservableProperty]
+    private string serialFrameTerminator = "\\n\\r";
+
+    /// <summary>Escaped suffix appended to serial commands (empty = profile footer only).</summary>
+    [ObservableProperty]
+    private string serialCommandTerminator = string.Empty;
 
     [ObservableProperty]
     private string tcpHost = string.Empty;
@@ -315,6 +325,11 @@ public sealed partial class SettingsViewModel : ObservableObject
             AutoConnect = AutoConnect,
             AutoReconnect = AutoReconnect,
             SilentLinkTimeoutSeconds = SilentLinkTimeoutSeconds,
+            Serial = _services.Settings.Serial with
+            {
+                NewLine = ParseTerminator(SerialFrameTerminator),
+                CommandTerminator = ParseTerminator(SerialCommandTerminator),
+            },
             GcsLatitude = gcsLatitude,
             GcsLongitude = gcsLongitude,
             GeofenceRadiusMeters = GeofenceRadiusMeters,
@@ -347,7 +362,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             },
         };
 
-        var linkChanged = _services.Settings.Link != updated.Link;
+        var linkChanged = _services.Settings.Link != updated.Link
+            || _services.Settings.Serial != updated.Serial;
         var themeChanged = _services.Settings.Theme != updated.Theme;
         var saved = _services.Save(updated);
 
@@ -364,4 +380,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
             && value >= minimum
             && value <= maximum;
+
+    /// <summary>Shows control characters as escapes so the settings textbox stays readable.</summary>
+    private static string DisplayTerminator(string? value)
+        => (value ?? string.Empty)
+            .Replace("\r", "\\r", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal)
+            .Replace("\t", "\\t", StringComparison.Ordinal);
+
+    /// <summary>Turns the escaped form back into the bytes written after a command.</summary>
+    private static string ParseTerminator(string? text)
+        => (text ?? string.Empty)
+            .Replace("\\r", "\r", StringComparison.Ordinal)
+            .Replace("\\n", "\n", StringComparison.Ordinal)
+            .Replace("\\t", "\t", StringComparison.Ordinal);
 }
