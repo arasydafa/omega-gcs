@@ -36,3 +36,6 @@ jobs:
 
       - name: Publish
         run: dotnet publish "Omega Ground Control Station.csproj" -c Release -r win-x64 --self-contained false -o artifacts\publish\ci --nologo
+
+      - name: Publish self-contained
+        run: dotnet publish "Omega Ground Control Station.csproj" -c Release -r win-x64 --self-contained true -o artifacts\publish\ci-self-contained --nologo
