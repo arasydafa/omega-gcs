@@ -85,6 +85,7 @@ public class SettingsTests : IDisposable
             TeamName = "Omega Test Team",
             AutoConnect = true,
             AutoReconnect = false,
+            SilentLinkTimeoutSeconds = 42,
             Units = "imperial",
             GcsLatitude = -6.2,
             GcsLongitude = 106.8,
@@ -115,6 +116,7 @@ public class SettingsTests : IDisposable
         Assert.Equal("Omega Test Team", loaded.TeamName);
         Assert.True(loaded.AutoConnect);
         Assert.False(loaded.AutoReconnect);
+        Assert.Equal(42, loaded.SilentLinkTimeoutSeconds);
         Assert.Equal("imperial", loaded.Units);
         Assert.Equal(-6.2, loaded.GcsLatitude);
         Assert.Equal(106.8, loaded.GcsLongitude);

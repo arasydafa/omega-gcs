@@ -1,9 +1,40 @@
 using Gcs.Core.Parsing;
+using Gcs.Core.Profile;
 
 namespace Gcs.Tests;
 
 public sealed class FrameChecksumTests
 {
+    [Fact]
+    public void A_Checksum_Survives_Profile_Json()
+    {
+        var loader = new ProfileLoader();
+        MissionProfile profile = LegacyMissionProfile.Create() with
+        {
+            Wire = LegacyMissionProfile.Create().Wire with
+            {
+                RequireFieldCount = 34,
+                Checksum = new ChecksumProfile
+                {
+                    Kind = "crc32",
+                    FieldIndex = 33,
+                    Scope = FrameChecksum.ScopeFields,
+                    Format = FrameChecksum.FormatHex,
+                },
+            },
+        };
+
+        MissionProfile? reloaded = loader.FromJson(loader.ToJson(profile));
+
+        Assert.NotNull(reloaded);
+        Assert.Null(loader.LastError);
+        ChecksumProfile? checksum = reloaded!.ToParserOptions().Checksum;
+        Assert.NotNull(checksum);
+        Assert.Equal("crc32", checksum!.Kind);
+        Assert.Equal(33, checksum.FieldIndex);
+        Assert.Empty(reloaded.Validate());
+    }
+
     [Fact]
     public void Known_Crc_Vectors_Match()
     {
