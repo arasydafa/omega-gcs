@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Commands;
+using Gcs.Core.Models;
 using Gcs.Core.Profile;
 using Gcs.Logging;
 using Omega_Ground_Control_Station.Services;
@@ -622,10 +623,57 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
     private bool Send(CommandDefinition command, IReadOnlyDictionary<string, string> arguments)
     {
         var payload = Preview(command, arguments);
-        var delivered = true;
+        string label = string.IsNullOrWhiteSpace(command.Label) ? command.Id : command.Label;
+        return Deliver(label, payload, command.SendCount);
+    }
 
-        for (var i = 0; i < command.SendCount; i++)
-            delivered = _services.SendToSerial(payload) && delivered;
+    /// <summary>
+    /// Re-sends the newest ledger payload after an explicit confirmation. Useful when
+    /// the first attempt stayed unconfirmed because the echo was lost, without making
+    /// the operator retype a long parameterised command.
+    /// </summary>
+    [RelayCommand]
+    private void ResendLast()
+    {
+        CommandLedgerEntry? entry = _services.Commands.Entries.FirstOrDefault();
+        if (entry is null)
+        {
+            Echo("Nothing to resend yet.");
+            return;
+        }
+
+        if (!_dialogs.Confirm(
+                $"Resend the last command?\n\n{entry.Payload}\n\n" +
+                $"This writes the line {entry.SendCount} time(s).",
+                $"Resend {entry.Label}"))
+        {
+            Echo("Resend cancelled.");
+            return;
+        }
+
+        Echo($"[resend x{entry.SendCount}] {entry.Payload}");
+        Deliver(entry.Label, entry.Payload, entry.SendCount);
+    }
+
+    /// <summary>One delivery path for new commands and resends: spacing, logging, ledger.</summary>
+    private bool Deliver(string label, string payload, int sendCount)
+    {
+        int attempts = Math.Max(1, sendCount);
+        bool delivered = true;
+
+        for (int i = 0; i < attempts; i++)
+        {
+            if (!_services.SendToSerial(payload))
+            {
+                delivered = false;
+                break;
+            }
+
+            // Let the firmware breathe between repeated writes; a five-write burst at
+            // 115200 baud can arrive as one unbroken chunk on a slow radio.
+            if (i < attempts - 1)
+                Thread.Sleep(30);
+        }
 
         if (!delivered)
             Echo("[link] write failed - command not delivered.");
@@ -634,31 +682,42 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
             FlightEventKind.Command,
             delivered ? FlightEventSeverity.Info : FlightEventSeverity.Danger,
             delivered
-                ? $"Command sent: {command.Label}"
-                : $"Command write failed: {command.Label}",
+                ? $"Command sent: {label}"
+                : $"Command write failed: {label}",
             payload,
             "command");
 
         LastCommandStatus = delivered
-            ? $"Last TX {DateTime.Now:HH:mm:ss} · {command.Label}"
-            : $"Last TX failed · {command.Label}";
+            ? $"Last TX {DateTime.Now:HH:mm:ss} - {label}"
+            : $"Last TX failed - {label}";
 
-        int baseline = _services.LastLivePacket?.Container.PacketCount ?? 0;
-        string label = string.IsNullOrWhiteSpace(command.Label) ? command.Id : command.Label;
+        ContainerTelemetry? last = _services.LastLivePacket?.Container;
+        int baseline = last?.PacketCount ?? 0;
         if (delivered)
         {
             _services.Commands.RecordSent(
-                label, payload, command.SendCount, baseline, DateTimeOffset.UtcNow);
+                label,
+                payload,
+                attempts,
+                baseline,
+                DateTimeOffset.UtcNow,
+                last?.CmdEcho,
+                last?.Mode);
         }
         else
         {
             _services.Commands.RecordWriteFailure(
-                label, payload, command.SendCount, baseline, DateTimeOffset.UtcNow);
+                label,
+                payload,
+                attempts,
+                baseline,
+                DateTimeOffset.UtcNow,
+                last?.CmdEcho,
+                last?.Mode);
         }
 
         return delivered;
     }
-
     private void Echo(string banner)
         => CmdConsoleText = Append(CmdConsoleText, banner);
 
@@ -745,7 +804,7 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
                         : FlightEventSeverity.Warning,
                     entry.State switch
                     {
-                        CommandOutcomeState.Confirmed => $"Command confirmed: {entry.Label}",
+                        CommandOutcomeState.Confirmed => $"Command echo seen: {entry.Label}",
                         CommandOutcomeState.Unconfirmed => $"Command unconfirmed: {entry.Label}",
                         _ => $"Command write failed: {entry.Label}",
                     },
@@ -815,7 +874,7 @@ public sealed record CommandLedgerRow(CommandLedgerEntry Entry)
 
     public string StatusText => Entry.State switch
     {
-        CommandOutcomeState.Confirmed => "CONFIRMED",
+        CommandOutcomeState.Confirmed => "ECHO SEEN",
         CommandOutcomeState.Pending => "PENDING",
         CommandOutcomeState.Unconfirmed => "UNCONFIRMED",
         _ => "WRITE FAILED",
