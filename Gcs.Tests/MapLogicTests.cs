@@ -82,7 +82,12 @@ public class MapLogicTests
     [InlineData(-7.2802, 0, true)]
     [InlineData(0, 112.7831, true)]
     [InlineData(-7.2802, 112.7831, true)]
-    public void HasFix_OnlyZeroZeroIsMissing(double lat, double lon, bool expected)
+    [InlineData(91, 112.7831, false)]
+    [InlineData(-7.2802, 181, false)]
+    public void HasFix_Requires_A_Finite_In_Range_Non_Zero_Position(
+        double lat,
+        double lon,
+        bool expected)
     {
         Assert.Equal(expected, GeoDistance.HasFix(lat, lon));
     }

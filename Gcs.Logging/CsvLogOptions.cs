@@ -2,14 +2,15 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gcs.Core.Storage;
 
 namespace Gcs.Logging;
 
 /// <summary>Where the flight logs live and which team they belong to.</summary>
 public sealed record CsvLogOptions
 {
-    /// <summary>Log folder; created on demand. Base GUI used &lt;app&gt;\LogDataFile.</summary>
-    public string Directory { get; init; } = Path.Combine(AppContext.BaseDirectory, "LogDataFile");
+    /// <summary>Writable log folder; created on demand (never the install directory).</summary>
+    public string Directory { get; init; } = GcsDataPaths.LogDataDirectory;
 
     /// <summary>Owning team; null names the files after the session stamp instead.</summary>
     public int? TeamId { get; init; }

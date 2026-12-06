@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Gcs.Core.Storage;
 using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Serial;
@@ -155,6 +156,7 @@ public class SettingsTests : IDisposable
             BackupLink = new LinkOptions { Kind = LinkOptions.SerialKind },
             Units = "wat",
             GeofenceRadiusMeters = -1,
+            SilentLinkTimeoutSeconds = -2,
         };
 
         var fixedSettings = settings.Normalized();
@@ -166,9 +168,25 @@ public class SettingsTests : IDisposable
         Assert.Null(fixedSettings.BackupLink);
         Assert.Equal("metric", fixedSettings.Units);
         Assert.Equal(0, fixedSettings.GeofenceRadiusMeters);
+        Assert.Equal(0, fixedSettings.SilentLinkTimeoutSeconds);
         Assert.Equal(1883, fixedSettings.Mqtt.Port);
         Assert.Equal("broker.hivemq.com", fixedSettings.Mqtt.Host);
         Assert.Equal(115200, fixedSettings.Serial.BaudRate);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 5)]
+    [InlineData(15, 15)]
+    [InlineData(99_999, 3600)]
+    public void The_Silent_Link_Timeout_Is_Clamped_To_A_Useful_Range(
+        int configured,
+        int expected)
+    {
+        var settings = new AppSettings { SilentLinkTimeoutSeconds = configured };
+
+        Assert.Equal(expected, settings.Normalized().SilentLinkTimeoutSeconds);
+        Assert.Equal(15, new AppSettings().SilentLinkTimeoutSeconds);
     }
 
     [Fact]
@@ -213,11 +231,12 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
-    public void Default_Path_Sits_Next_To_The_Executable()
+    public void Default_Path_Sits_Under_The_Writable_Data_Root()
     {
         Assert.Equal(
-            Path.Combine(AppContext.BaseDirectory, AppSettingsStore.FileName),
+            Path.Combine(GcsDataPaths.Root, AppSettingsStore.FileName),
             AppSettingsStore.DefaultPath);
+        Assert.NotEqual(Path.Combine(AppContext.BaseDirectory, AppSettingsStore.FileName), AppSettingsStore.DefaultPath);
     }
 
     [Fact]

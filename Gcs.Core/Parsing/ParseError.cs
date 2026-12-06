@@ -11,4 +11,6 @@ public enum ParseError
     NumericError,
     TeamIdMismatch,
     LegacyValidationFailed,
+    FieldOutOfRange,
+    ChecksumMismatch,
 }

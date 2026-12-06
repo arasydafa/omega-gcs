@@ -105,6 +105,7 @@ public sealed record MissionProfile
             RejectNonPrintable = Wire.RejectNonPrintable,
             LegacyLengthValidation = Wire.LegacyLengthGate,
             ExpectedTeamId = expectedTeamId,
+            Checksum = Wire.Checksum,
         };
 
     /// <summary>Builds the runtime field layout from the container/payload sections.</summary>
@@ -222,6 +223,10 @@ public sealed record MissionProfile
 
         if (Wire.RequireFieldCount < 0)
             errors.Add("Wire requireFieldCount must not be negative.");
+
+        string? checksumError = FrameChecksum.ValidateSpec(Wire.Checksum, Wire.RequireFieldCount);
+        if (checksumError is not null)
+            errors.Add(checksumError);
     }
 
     private void ValidateContainer(List<string> errors)
@@ -480,6 +485,12 @@ public sealed record WireProfile
 
     /// <summary>Opt-in byte-for-byte legacy length gate from the base WinForms parser.</summary>
     public bool LegacyLengthGate { get; init; }
+
+    /// <summary>
+    /// Optional checksum declaration. Null (the default) means the reference wire has
+    /// none; a mission that appends one enables validation in its profile.
+    /// </summary>
+    public ChecksumProfile? Checksum { get; init; }
 }
 
 /// <summary>

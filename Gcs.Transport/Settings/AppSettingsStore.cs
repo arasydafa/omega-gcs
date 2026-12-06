@@ -2,16 +2,17 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gcs.Core.Storage;
 
 namespace Gcs.Transport.Settings;
 
 /// <summary>
-/// Loads and saves <see cref="AppSettings"/> as appsettings.json next to the executable.
-/// The MQTT password is passed through <see cref="ISecretProtector"/> before it reaches
-/// disk and recovered after loading; legacy plaintext values still load so the next save
-/// migrates them. Never throws: a missing file yields the defaults, a broken file yields
-/// the defaults plus <see cref="LastError"/>, and a failed write reports false plus
-/// <see cref="LastError"/>.
+/// Loads and saves <see cref="AppSettings"/> as appsettings.json under the station data
+/// root (never the install directory). The MQTT password is passed through
+/// <see cref="ISecretProtector"/> before it reaches disk and recovered after loading;
+/// legacy plaintext values still load so the next save migrates them. Never throws: a
+/// missing file yields the defaults, a broken file yields the defaults plus
+/// <see cref="LastError"/>, and a failed write reports false plus <see cref="LastError"/>.
 /// </summary>
 public sealed class AppSettingsStore
 {
@@ -34,8 +35,8 @@ public sealed class AppSettingsStore
         Path = path ?? DefaultPath;
     }
 
-    /// <summary>Default location: appsettings.json in the app's base directory.</summary>
-    public static string DefaultPath => System.IO.Path.Combine(AppContext.BaseDirectory, FileName);
+    /// <summary>Default location: the per-user station data root.</summary>
+    public static string DefaultPath => GcsDataPaths.SettingsFile;
 
     /// <summary>Full path of the settings file this store reads and writes.</summary>
     public string Path { get; }

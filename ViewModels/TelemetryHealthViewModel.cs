@@ -112,6 +112,7 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         TelemetryHealthSnapshot snapshot = _tracker.Snapshot(now.UtcDateTime);
+        PacketSequenceSnapshot sequence = _services.Sequence.Snapshot;
         string age = FormatAge(snapshot.Age);
         UpdatePacketRate(snapshot.AcceptedFrames, now);
 
@@ -138,7 +139,7 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
             _ => "neutral",
         };
 
-        DetailText = BuildDetail(snapshot, age);
+        DetailText = BuildDetail(snapshot, age, sequence);
 
         // Link health is one alarm family. The registry dedupes repeated polls and the
         // alarm center decides how the banner/audio/history present it.
@@ -149,7 +150,7 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
                 AlarmSeverity.Danger,
                 "TELEMETRY LINK LOST",
                 $"{snapshot.LinkFaultMessage}. Values on screen may be stale.");
-            Clear("telemetry.lost", "telemetry.stale", "telemetry.rejected");
+            Clear("telemetry.lost", "telemetry.stale", "telemetry.rejected", "telemetry.gap");
             ClearLimitAlarms();
         }
         else if (snapshot.State == TelemetryHealthState.Lost)
@@ -159,7 +160,7 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
                 AlarmSeverity.Danger,
                 "TELEMETRY LOST",
                 "No frame for more than 10 s. Values on screen are stale.");
-            Clear("telemetry.fault", "telemetry.stale");
+            Clear("telemetry.fault", "telemetry.stale", "telemetry.gap");
             RaiseRejects(snapshot);
             ClearLimitAlarms();
         }
@@ -170,13 +171,32 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
                 AlarmSeverity.Warning,
                 "TELEMETRY STALE",
                 "No frame for more than 3 s. Values on screen may be outdated.");
-            Clear("telemetry.fault", "telemetry.lost");
+            Clear("telemetry.fault", "telemetry.lost", "telemetry.gap");
             RaiseRejects(snapshot);
         }
         else
         {
             Clear("telemetry.fault", "telemetry.lost", "telemetry.stale");
             RaiseRejects(snapshot);
+            UpdateGapAlarm(sequence, now);
+        }
+    }
+
+    /// <summary>A recent forward jump in the firmware packet counter means frames were lost.</summary>
+    private void UpdateGapAlarm(PacketSequenceSnapshot sequence, DateTimeOffset now)
+    {
+        if (sequence.LastGapAt is { } gapAt
+            && now - gapAt <= TimeSpan.FromSeconds(15))
+        {
+            Raise(
+                "telemetry.gap",
+                AlarmSeverity.Warning,
+                "TELEMETRY GAP",
+                $"{sequence.LastGapMissingFrames} frame(s) missing; the link dropped packets.");
+        }
+        else
+        {
+            Clear("telemetry.gap");
         }
     }
 
@@ -227,7 +247,10 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
         _rateAcceptedFrames = acceptedFrames;
     }
 
-    private string BuildDetail(TelemetryHealthSnapshot snapshot, string age)
+    private string BuildDetail(
+        TelemetryHealthSnapshot snapshot,
+        string age,
+        PacketSequenceSnapshot sequence)
     {
         if (snapshot.AcceptedFrames == 0)
         {
@@ -238,12 +261,17 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
         }
 
         string rejects = snapshot.RejectedFrames > 0
-            ? $" · {snapshot.RejectedFrames} rejected"
+            ? $" | {snapshot.RejectedFrames} rejected"
             : string.Empty;
-        string rate = PacketRateText == "—" ? string.Empty : $" · {PacketRateText}";
-        return $"Last frame {age} ago · {snapshot.AcceptedFrames} accepted{rejects}{rate}.";
+        string rate = PacketRateText == "-" ? string.Empty : $" | {PacketRateText}";
+        string gaps = sequence.TotalMissingFrames > 0
+            ? $" | {sequence.TotalMissingFrames} missing"
+            : string.Empty;
+        string resets = sequence.Resets > 0
+            ? $" | {sequence.Resets} counter reset(s)"
+            : string.Empty;
+        return $"Last frame {age} ago | {snapshot.AcceptedFrames} accepted{rejects}{rate}{gaps}{resets}.";
     }
-
     private static string FormatAge(TimeSpan? age)
     {
         if (age is null)

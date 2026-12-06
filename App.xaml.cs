@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using Gcs.Core.Storage;
 using Omega_Ground_Control_Station.Services;
 using Omega_Ground_Control_Station.ViewModels;
 
@@ -58,6 +59,7 @@ public partial class App : Application
 
         try
         {
+            GcsDataPaths.Prepare();
             _services = new GcsAppServices();
             var services = _services;
             ApplyTheme(services.Settings.Theme);
@@ -207,7 +209,7 @@ public partial class App : Application
     {
         try
         {
-            string directory = Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Crash");
+            string directory = GcsDataPaths.CrashDirectory;
             Directory.CreateDirectory(directory);
 
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture);

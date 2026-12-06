@@ -43,5 +43,11 @@ public sealed record ParserOptions
     /// </summary>
     public bool RejectNonPrintable { get; init; } = true;
 
+    /// <summary>
+    /// Optional frame checksum. Null keeps the legacy wire untouched; a profile can
+    /// declare an algorithm and field index when its firmware emits one.
+    /// </summary>
+    public ChecksumProfile? Checksum { get; init; }
+
     public static ParserOptions Default { get; } = new();
 }

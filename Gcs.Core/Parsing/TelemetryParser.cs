@@ -126,6 +126,13 @@ public sealed class TelemetryParser
             return ParseResult.Fail(ParseError.FieldCountMismatch,
                 $"Expected {Options.RequireFieldCount} fields, got {fields.Length}.", raw, fields);
 
+        if (Options.Checksum is { } checksum)
+        {
+            string? checksumError = FrameChecksum.Validate(fields, (char)Options.Delimiter, checksum);
+            if (checksumError is not null)
+                return ParseResult.Fail(ParseError.ChecksumMismatch, checksumError, raw, fields);
+        }
+
         if (fields.Length <= Schema.MaxIndex)
             return ParseResult.Fail(ParseError.FieldCountMismatch,
                 $"Frame has only {fields.Length} fields; the schema reaches index {Schema.MaxIndex}.", raw, fields);
@@ -189,6 +196,25 @@ public sealed class TelemetryParser
                 $"TeamId {teamId} does not match expected {expected}.", raw, fields);
         }
 
+        // Coordinates are universal: whatever the mission, a latitude outside [-90, 90]
+        // or a longitude outside [-180, 180] cannot be drawn and usually means a
+        // corrupted field. A 0/0 pair stays valid and means "no fix" downstream.
+        if (numbers.TryGetValue("latitude", out double latitude)
+            && latitude is < -90 or > 90)
+        {
+            return ParseResult.Fail(ParseError.FieldOutOfRange,
+                $"Latitude {latitude.ToString(CultureInfo.InvariantCulture)} is outside [-90, 90].",
+                raw, fields);
+        }
+
+        if (numbers.TryGetValue("longitude", out double longitude)
+            && longitude is < -180 or > 180)
+        {
+            return ParseResult.Fail(ParseError.FieldOutOfRange,
+                $"Longitude {longitude.ToString(CultureInfo.InvariantCulture)} is outside [-180, 180].",
+                raw, fields);
+        }
+
         if (Options.LegacyLengthValidation && !TryLegacyValidate(fields, out string legacyFailure))
             return ParseResult.Fail(ParseError.LegacyValidationFailed, legacyFailure, raw, fields);
 
@@ -249,7 +275,12 @@ public sealed class TelemetryParser
             case FieldKind.Int:
                 if (!TryInt(value, out int integer))
                     return Numeric(raw, fields, field.Index, value);
-                numbers[field.Name] = integer * field.Scale;
+
+                double scaledInteger = integer * field.Scale;
+                if (!double.IsFinite(scaledInteger))
+                    return Numeric(raw, fields, field.Index, value);
+
+                numbers[field.Name] = scaledInteger;
                 break;
 
             case FieldKind.Double:
@@ -261,7 +292,11 @@ public sealed class TelemetryParser
                 if (string.Equals(field.Name, "rotationRate", StringComparison.Ordinal))
                     number = Math.Abs(number);
 
-                numbers[field.Name] = number * field.Scale;
+                double scaled = number * field.Scale;
+                if (!double.IsFinite(scaled))
+                    return Numeric(raw, fields, field.Index, value);
+
+                numbers[field.Name] = scaled;
                 break;
 
             default:
@@ -349,7 +384,8 @@ public sealed class TelemetryParser
         => int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
 
     private static bool TryDouble(string text, out double value)
-        => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            && double.IsFinite(value);
 
     private static string StripLineTerminators(string? line)
     {

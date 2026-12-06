@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Gcs.Core.Storage;
 
 namespace Gcs.Logging;
 
@@ -40,7 +41,7 @@ public sealed class RawSessionRecorder : IDisposable
     public RawSessionRecorder(string? directory = null, int? teamId = null, Func<DateTimeOffset>? clock = null)
     {
         _directory = string.IsNullOrWhiteSpace(directory)
-            ? Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Raw")
+            ? GcsDataPaths.RawDirectory
             : directory;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         TeamId = teamId;

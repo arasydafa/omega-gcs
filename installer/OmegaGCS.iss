@@ -4,6 +4,10 @@
 ; Then compile this file with Inno Setup 6:
 ;   iscc installer\OmegaGCS.iss
 ;
+; The station writes settings, logs, sessions, routes and crash reports under
+; %LOCALAPPDATA%\OmegaGCS, so the install directory can stay read-only. A first run
+; migrates the old app-directory settings and moves the legacy LogDataFile when possible.
+;
 ; The result is unsigned. Sign it and the published binaries with a CA-issued
 ; code-signing certificate before deploying to a Smart App Control host.
 

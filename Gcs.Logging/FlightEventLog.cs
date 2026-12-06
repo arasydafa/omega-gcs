@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Gcs.Core.Storage;
 
 namespace Gcs.Logging;
 
@@ -87,7 +88,7 @@ public sealed class FlightEventRecorder : IDisposable
     public FlightEventRecorder(string? directory = null, Func<DateTimeOffset>? clock = null)
     {
         DirectoryPath = string.IsNullOrWhiteSpace(directory)
-            ? Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Events")
+            ? GcsDataPaths.EventsDirectory
             : directory;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
     }

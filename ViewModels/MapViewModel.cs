@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Core.Geo;
 using Gcs.Core.Health;
 using Gcs.Core.Models;
 using Gcs.Core.Navigation;
+using Gcs.Core.Storage;
 using Gcs.Core.Units;
 using Gcs.Logging;
 using Omega_Ground_Control_Station.Services;
@@ -88,8 +88,7 @@ public readonly record struct TrailPoint(double Latitude, double Longitude, doub
 public sealed partial class MapViewModel : ObservableObject, IDisposable
 {
     private readonly GcsAppServices _services;
-    private readonly string _routePath = Path.Combine(
-        AppContext.BaseDirectory, "LogDataFile", "Routes", "reference-route.json");
+    private readonly string _routePath = GcsDataPaths.RouteFile;
 
     public MapViewModel(GcsAppServices services)
     {

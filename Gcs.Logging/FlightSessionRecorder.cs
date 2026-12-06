@@ -5,13 +5,14 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Gcs.Core.Geo;
 using Gcs.Core.Models;
+using Gcs.Core.Storage;
 
 namespace Gcs.Logging;
 
 /// <summary>Metadata captured when a flight session starts.</summary>
 public sealed record FlightSessionOptions
 {
-    public string Directory { get; init; } = Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Sessions");
+    public string Directory { get; init; } = GcsDataPaths.SessionsDirectory;
     public int? TeamId { get; init; }
     public string TeamName { get; init; } = string.Empty;
     public string ProfileName { get; init; } = string.Empty;
@@ -207,7 +208,7 @@ public sealed class FlightSessionRecorder : IDisposable
     public FlightSessionRecorder(string? directory = null, Func<DateTimeOffset>? clock = null)
     {
         DefaultDirectory = string.IsNullOrWhiteSpace(directory)
-            ? Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Sessions")
+            ? GcsDataPaths.SessionsDirectory
             : directory;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
     }

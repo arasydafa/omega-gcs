@@ -71,8 +71,10 @@ binaries and the installer with the same CA-issued certificate before deployment
    session. **Start flight** arms every CSV stream, opens a flight session and starts MQTT
    when configured. **End flight** closes the same set.
 4. Watch the station-wide alarm banner. It covers link loss/staleness, parser rejects,
-   profile limit breaches and session write/link health. Acknowledge, mute or open history
-   from the banner; recent history is restored from the event log after a restart.
+   packet-counter gaps, profile limit breaches and session write/link health. Acknowledge,
+   mute or open history from the banner; recent history is restored from the event log
+   after a restart. An open link that stops producing accepted frames is closed and
+   reopened automatically after the configurable silent-link timeout (default 15 s).
 5. Use **Analyze → Sessions** for the logbook, search, notes, the altitude/temperature/
    voltage profile, event markers and map playback of the recorded frame stream. Export a
    summary, GPX track or a complete ZIP bundle for handoff.
@@ -89,18 +91,28 @@ binaries and the installer with the same CA-issued certificate before deployment
 10. The CMD card shows the last wire-write outcome plus a local command ledger. A command is
     confirmed when a later telemetry CMD echo or SIM mode matches it; pending commands become
     UNCONFIRMED after five seconds. This is local correlation, not a protocol ACK.
+11. Frame integrity is profile-driven: coordinates outside the WGS-84 range and
+    non-finite numbers are rejected, a forward jump in `packetCount` is reported as lost
+    frames, and a mission profile may declare an optional checksum (xor8, sum8,
+    crc16-ccitt or crc32). Profiles without a checksum keep the legacy wire exactly.
 
 ## Data locations
 
+All writable station data lives under a per-user root, never under the install directory.
+On Windows that is `%LOCALAPPDATA%\OmegaGCS\`; set `OMEGAGCS_DATA_DIR` to use a portable
+or field-media folder instead. On first run the old next-to-the-executable settings are
+copied and the old `LogDataFile` folder is moved when permissions allow; the event log
+reports it if the archive had to be left behind.
+
 | Data | Location |
 | --- | --- |
-| Settings and `appsettings.json` | next to the executable |
-| Cumulative CSV logs (`FLIGHT_*.csv`) | `LogDataFile\` next to the executable |
-| Raw link captures (opt-in) | `LogDataFile\Raw\` |
-| Flight sessions | `LogDataFile\Sessions\SESSION_*\` |
-| Reference route | `LogDataFile\Routes\reference-route.json` |
-| Daily station events | `LogDataFile\Events\EVENTS_*.jsonl` |
-| Crash reports | `LogDataFile\Crash\` |
+| Settings and `appsettings.json` | `%LOCALAPPDATA%\OmegaGCS\appsettings.json` |
+| Cumulative CSV logs (`FLIGHT_*.csv`) | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\` |
+| Raw link captures (opt-in) | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\Raw\` |
+| Flight sessions | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\Sessions\SESSION_*\` |
+| Reference route | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\Routes\reference-route.json` |
+| Daily station events | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\Events\EVENTS_*.jsonl` |
+| Crash reports | `%LOCALAPPDATA%\OmegaGCS\LogDataFile\Crash\` |
 | Mission profiles | `%LOCALAPPDATA%\OmegaGCS\Profiles\` |
 
 A session folder contains:
@@ -114,6 +126,38 @@ CSV logs are cumulative and append-only, matching the legacy station. The sessio
 the portable per-flight record; **Export bundle** zips the whole folder. The app never
 deletes logs automatically; keep an eye on free disk space (readiness requires at least
 200 MB). Settings has an **Open data folder** shortcut.
+
+## Wire integrity
+
+The station protects the parts of the protocol it can control even when the firmware has
+no checksum:
+
+- non-finite numbers (`NaN`, `Infinity`) are rejected, not logged as altitude;
+- latitude/longitude outside `[-90, 90]` / `[-180, 180]` are rejected before the map sees
+  them; `0,0` remains the legacy "no fix" sentinel;
+- when the profile binds `packetCount`, a forward jump is reported as missing frames and a
+  backward jump as a firmware counter reset (not data loss);
+- a profile can opt into a checksum without any code change:
+
+```json
+"wire": {
+  "header": "#",
+  "footer": "~",
+  "delimiter": ",",
+  "requireFieldCount": 4,
+  "checksum": {
+    "kind": "crc16-ccitt",
+    "fieldIndex": 3,
+    "scope": "fields",
+    "format": "hex"
+  }
+}
+```
+
+`scope: "fields"` hashes every field except the checksum field joined by the delimiter;
+`scope: "prefix"` hashes only the fields before it (the common trailing-checksum layout).
+Algorithms: `xor8`, `sum8`, `crc16-ccitt` (CCITT-FALSE), `crc32` (IEEE). The legacy
+reference profile leaves `checksum` null, so its wire is unchanged.
 
 ## Safety and replay invariants
 

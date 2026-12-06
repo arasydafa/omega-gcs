@@ -51,7 +51,14 @@ public static class GeoDistance
     public static string FormatLongitude(double degrees)
         => degrees.ToString("000.0000", CultureInfo.InvariantCulture);
 
-    /// <summary>Legacy treated a 0/0 position as "no fix" (L823, L892 defaults).</summary>
+    /// <summary>
+    /// A usable position: finite, inside the WGS-84 ranges, and not the legacy 0/0
+    /// "no fix" sentinel.
+    /// </summary>
     public static bool HasFix(double latitude, double longitude)
-        => !(latitude == 0 && longitude == 0);
+        => double.IsFinite(latitude)
+           && double.IsFinite(longitude)
+           && latitude is >= -90 and <= 90
+           && longitude is >= -180 and <= 180
+           && !(latitude == 0 && longitude == 0);
 }

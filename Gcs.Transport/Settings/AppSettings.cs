@@ -40,6 +40,14 @@ public sealed record AppSettings
     /// <summary>Retry the last link after a fault until the operator disconnects.</summary>
     public bool AutoReconnect { get; init; } = true;
 
+    /// <summary>
+    /// Restart an open but silent link after this many seconds without an accepted
+    /// telemetry frame. 0 disables the watchdog (a link fault can still reconnect).
+    /// A radio can die while the serial port or TCP socket stays open, so fault-driven
+    /// reconnect alone is not enough in the field.
+    /// </summary>
+    public int SilentLinkTimeoutSeconds { get; init; } = 15;
+
     /// <summary>Optional manual GCS latitude; both coordinates are required to use it.</summary>
     public double? GcsLatitude { get; init; }
 
@@ -116,6 +124,11 @@ public sealed record AppSettings
             gcsLongitude = null;
         }
 
+        // 0 means "watchdog off"; any other value is clamped to a useful field range.
+        int silentTimeout = SilentLinkTimeoutSeconds <= 0
+            ? 0
+            : Math.Clamp(SilentLinkTimeoutSeconds, 5, 3600);
+
         return this with
         {
             TeamId = teamId,
@@ -126,6 +139,7 @@ public sealed record AppSettings
             GcsLatitude = gcsLatitude,
             GcsLongitude = gcsLongitude,
             GeofenceRadiusMeters = geofence,
+            SilentLinkTimeoutSeconds = silentTimeout,
             Mqtt = mqtt,
             Serial = serial,
             Link = Link.Normalized(),

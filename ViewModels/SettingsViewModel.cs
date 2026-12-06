@@ -4,6 +4,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Gcs.Logging;
+using Gcs.Core.Storage;
 using Gcs.Transport.Links;
 using Gcs.Transport.Mqtt;
 using Gcs.Transport.Settings;
@@ -48,6 +49,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         UdpRemotePort = link.UdpRemotePort;
         AutoConnect = current.AutoConnect;
         AutoReconnect = current.AutoReconnect;
+        SilentLinkTimeoutSeconds = current.SilentLinkTimeoutSeconds;
         BackupEnabled = current.BackupLink is not null;
         BackupHost = current.BackupLink?.TcpHost ?? "127.0.0.1";
         BackupPort = current.BackupLink?.TcpPort ?? 5000;
@@ -63,7 +65,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public AppSettings Current => _services.Settings;
 
     /// <summary>Where CSV logs, raw captures, sessions, events and crash reports live.</summary>
-    public string DataDirectory => Path.Combine(AppContext.BaseDirectory, "LogDataFile");
+    public string DataDirectory => GcsDataPaths.LogDataDirectory;
 
     public string VersionText => typeof(SettingsViewModel).Assembly.GetName().Version?.ToString() ?? "unknown";
 
@@ -167,6 +169,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Retry after a link fault until the operator disconnects.</summary>
     [ObservableProperty]
     private bool autoReconnect = true;
+
+    /// <summary>Restart an open but silent link after this many seconds; 0 disables it.</summary>
+    [ObservableProperty]
+    private int silentLinkTimeoutSeconds = 15;
 
     /// <summary>Enable the optional backup TCP link.</summary>
     [ObservableProperty]
@@ -308,6 +314,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             Units = Gcs.Core.Units.Units.ToSetting(Gcs.Core.Units.Units.FromSetting(Units)),
             AutoConnect = AutoConnect,
             AutoReconnect = AutoReconnect,
+            SilentLinkTimeoutSeconds = SilentLinkTimeoutSeconds,
             GcsLatitude = gcsLatitude,
             GcsLongitude = gcsLongitude,
             GeofenceRadiusMeters = GeofenceRadiusMeters,

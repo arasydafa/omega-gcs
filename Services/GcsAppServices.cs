@@ -1,8 +1,10 @@
 using System.IO;
-using Gcs.Core.Health;
 using Gcs.Core.Commands;
+using Gcs.Core.Health;
 using Gcs.Core.Models;
-using Gcs.Core.Parsing;using Gcs.Core.Profile;
+using Gcs.Core.Parsing;
+using Gcs.Core.Profile;
+using Gcs.Core.Storage;
 using Gcs.Core.Units;
 using Gcs.Logging;
 using Gcs.Simulation;
@@ -63,9 +65,21 @@ public sealed class GcsAppServices : IDisposable
     private CancellationTokenSource? _reconnectCts;
     private bool _wantLink;
 
+    // Silent-link watchdog: a port/socket can stay open while the radio is dead.
+    private readonly SilentLinkMonitor _silentLink = new();
+    private readonly Timer _silentLinkTimer;
+    private int _silentLinkRestarting;
+    private DateTimeOffset _lastSilentRestartAt = DateTimeOffset.MinValue;
+
+    // Sequence-gap logging is throttled like parser rejects; one noisy link must not
+    // turn the durable event log into a copy of the telemetry stream.
+    private DateTimeOffset _lastGapEventAt = DateTimeOffset.MinValue;
+    private long _missingSinceEvent;
+
     public GcsAppServices()
     {
-        SettingsStore = new AppSettingsStore(new DpapiSecretProtector());
+        GcsDataPaths.Prepare();
+        SettingsStore = new AppSettingsStore(new DpapiSecretProtector(), GcsDataPaths.SettingsFile);
         Settings = SettingsStore.Load();
 
         // Mission profile: the picker's persisted selection wins; otherwise
@@ -86,6 +100,7 @@ public sealed class GcsAppServices : IDisposable
         CsvLogger = new TelemetryCsvLogger(new CsvLogOptions
         {
             TeamId = Settings.TeamId,
+            Directory = GcsDataPaths.LogDataDirectory,
 
             // One payload log per payload block the mission profile declares.
             PayloadCount = Profile.Payloads.Count,
@@ -100,24 +115,40 @@ public sealed class GcsAppServices : IDisposable
         Replay.Finished += (_, _) => ReplayStateChanged?.Invoke(this, EventArgs.Empty);
 
         RawRecorder = new RawSessionRecorder(
-            Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Raw"),
+            GcsDataPaths.RawDirectory,
             Settings.TeamId);
 
         SessionRecorder = new FlightSessionRecorder(
-            Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Sessions"));
+            GcsDataPaths.SessionsDirectory);
 
         EventLog = new FlightEventRecorder(
-            Path.Combine(AppContext.BaseDirectory, "LogDataFile", "Events"));
+            GcsDataPaths.EventsDirectory);
         EventLog.Write(
             FlightEventKind.Note,
             FlightEventSeverity.Info,
             "Station started",
-            $"Profile: {Profile.Name}; team: {(Settings.TeamId is int team ? team.ToString() : "none")}; version: {typeof(GcsAppServices).Assembly.GetName().Version}",
+            $"Profile: {Profile.Name}; team: {(Settings.TeamId is int team ? team.ToString() : "none")}; data: {GcsDataPaths.Root}; version: {typeof(GcsAppServices).Assembly.GetName().Version}",
             "station");
+
+        if (GcsDataPaths.LastWarning is { } dataWarning)
+        {
+            EventLog.Write(
+                FlightEventKind.Note,
+                FlightEventSeverity.Warning,
+                "Station data migration warning",
+                dataWarning,
+                "station");
+        }
 
         // Video is a transport like any other: the MJPEG reader owns the socket work and
         // hands frames to whoever subscribes (the camera panel view model).
         Camera = new MjpegClient();
+
+        _silentLinkTimer = new Timer(
+            _ => CheckSilentLink(),
+            state: null,
+            dueTime: TimeSpan.FromSeconds(2),
+            period: TimeSpan.FromSeconds(2));
     }
 
     // ----- owned services -------------------------------------------------
@@ -164,6 +195,9 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Local command delivery ledger correlated with telemetry echoes.</summary>
     public CommandLedger Commands { get; } = new();
+
+    /// <summary>Packet-counter continuity for the active mission profile.</summary>
+    public PacketSequenceTracker Sequence { get; } = new();
 
     /// <summary>Last accepted live-link frame; replay frames never overwrite it.</summary>
     public TelemetryPacket? LastLivePacket { get; private set; }
@@ -312,6 +346,7 @@ public sealed class GcsAppServices : IDisposable
 
             // Parser: rebuilt so the schema matches the new wire format.
             _parser = CreateParser(Settings, profile);
+            Sequence.Reset();
 
             // CSV logger: one payload log per payload block, so the count change
             // forces a rotation onto files that match the new profile.
@@ -817,7 +852,17 @@ public sealed class GcsAppServices : IDisposable
 
                 LastLivePacket = packet;
                 LastLiveFrameAt = DateTimeOffset.UtcNow;
+                _silentLink.Progress(LastLiveFrameAt.Value);
                 Commands.Observe(packet.Container, LastLiveFrameAt.Value);
+
+                if (_parser.Schema.HasContainerField("packetCount"))
+                {
+                    PacketSequenceObservation sequence = Sequence.Observe(
+                        packet.Container.PacketCount,
+                        LastLiveFrameAt.Value);
+                    LogSequenceObservation(sequence);
+                }
+
                 LogTelemetryTransition(packet);
 
                 if (Mqtt.Enabled)
@@ -896,6 +941,44 @@ public sealed class GcsAppServices : IDisposable
             source: "telemetry");
     }
 
+    /// <summary>
+    /// Logs packet-counter resets immediately and batches forward gaps: a lost frame is
+    /// an integrity fact worth keeping, but one noisy link must not flood the event log.
+    /// </summary>
+    private void LogSequenceObservation(PacketSequenceObservation observation)
+    {
+        if (observation.IsReset)
+        {
+            EventLog.Write(
+                FlightEventKind.Telemetry,
+                FlightEventSeverity.Info,
+                $"Packet counter reset to {observation.PacketCount}",
+                "The firmware restarted its counter; this is not counted as frame loss.",
+                "telemetry");
+        }
+
+        if (observation.MissingFrames <= 0)
+            return;
+
+        _missingSinceEvent += observation.MissingFrames;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (now - _lastGapEventAt < TimeSpan.FromSeconds(5))
+            return;
+
+        long missing = _missingSinceEvent;
+        _missingSinceEvent = 0;
+        _lastGapEventAt = now;
+
+        EventLog.Write(
+            FlightEventKind.Telemetry,
+            FlightEventSeverity.Warning,
+            missing == 1
+                ? "Telemetry gap: 1 frame missing"
+                : $"Telemetry gap: {missing} frames missing",
+            $"Packet {observation.PacketCount} followed the gap.",
+            "telemetry");
+    }
+
     private static string Display(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
     private void OnReplayFrameEmitted(object? sender, ReplayFrameEventArgs e)
@@ -945,10 +1028,74 @@ public sealed class GcsAppServices : IDisposable
 
     private void OnActiveLinkChanged(object? sender, ITelemetryLink? link)
     {
-        if (link is null && _wantLink && !_disposed)
-            ScheduleReconnect("active link lost");
+        if (link is null)
+        {
+            _silentLink.LinkClosed();
+            if (_wantLink && !_disposed)
+                ScheduleReconnect("active link lost");
+        }
+        else
+        {
+            _silentLink.LinkOpened(DateTimeOffset.UtcNow);
+            Interlocked.Exchange(ref _silentLinkRestarting, 0);
+        }
 
         LinkStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Restarts an open link that has gone silent. A serial port or TCP socket can stay
+    /// "connected" with the radio dead; closing and reopening is the only recovery the
+    /// station can perform without operator input. The 30 s cooldown prevents a powered
+    /// off vehicle from causing a reconnect loop every few seconds.
+    /// </summary>
+    private void CheckSilentLink()
+    {
+        if (_disposed
+            || !_wantLink
+            || !Settings.AutoReconnect
+            || !LinkConnected
+            || Settings.SilentLinkTimeoutSeconds <= 0)
+        {
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _silentLinkRestarting, 1, 0) != 0)
+            return;
+
+        try
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            TimeSpan timeout = TimeSpan.FromSeconds(Settings.SilentLinkTimeoutSeconds);
+            if (!_silentLink.ShouldRestart(now, timeout))
+                return;
+
+            TimeSpan cooldown = TimeSpan.FromSeconds(Math.Max(30, Settings.SilentLinkTimeoutSeconds));
+            if (now - _lastSilentRestartAt < cooldown)
+                return;
+
+            _lastSilentRestartAt = now;
+
+            EventLog.Write(
+                FlightEventKind.Link,
+                FlightEventSeverity.Warning,
+                "Telemetry link silent; restarting it",
+                $"No accepted frame for at least {Settings.SilentLinkTimeoutSeconds} s.",
+                "link");
+
+            lock (_reconnectGate)
+            {
+                _links.Close();
+            }
+
+            // Close raises ActiveChanged(null), which schedules the reconnect; calling it
+            // here as well is harmless and keeps the path explicit if that ever changes.
+            ScheduleReconnect("silent link");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _silentLinkRestarting, 0);
+        }
     }
 
     private LinkManager CreateLinkManager(AppSettings settings)
@@ -1104,6 +1251,8 @@ public sealed class GcsAppServices : IDisposable
             _disposed = true;
             _wantLink = false;
             CancelReconnect();
+            _silentLinkTimer.Dispose();
+            _silentLink.LinkClosed();
 
             _links.LineReceived -= OnLinkLineReceived;
             _links.Faulted -= OnLinkFaulted;
