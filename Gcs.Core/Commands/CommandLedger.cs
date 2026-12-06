@@ -22,7 +22,9 @@ public sealed record CommandLedgerEntry(
     DateTimeOffset SentAt,
     CommandOutcomeState State,
     DateTimeOffset? ResolvedAt,
-    string? Evidence);
+    string? Evidence,
+    string? BaselineEcho,
+    string? BaselineMode);
 
 /// <summary>
 /// Correlates commands with telemetry without inventing a wire acknowledgement. A
@@ -64,10 +66,19 @@ public sealed class CommandLedger
         string payload,
         int sendCount,
         int baselinePacketCount,
-        DateTimeOffset at)
+        DateTimeOffset at,
+        string? baselineEcho = null,
+        string? baselineMode = null)
     {
         CommandLedgerEntry entry = NewEntry(
-            label, payload, sendCount, baselinePacketCount, at, CommandOutcomeState.Pending);
+            label,
+            payload,
+            sendCount,
+            baselinePacketCount,
+            at,
+            CommandOutcomeState.Pending,
+            baselineEcho,
+            baselineMode);
         Add(entry);
         return entry;
     }
@@ -77,10 +88,19 @@ public sealed class CommandLedger
         string payload,
         int sendCount,
         int baselinePacketCount,
-        DateTimeOffset at)
+        DateTimeOffset at,
+        string? baselineEcho = null,
+        string? baselineMode = null)
     {
         CommandLedgerEntry entry = NewEntry(
-            label, payload, sendCount, baselinePacketCount, at, CommandOutcomeState.WriteFailed);
+            label,
+            payload,
+            sendCount,
+            baselinePacketCount,
+            at,
+            CommandOutcomeState.WriteFailed,
+            baselineEcho,
+            baselineMode);
 
         lock (_gate)
         {
@@ -118,7 +138,12 @@ public sealed class CommandLedger
                     continue;
                 }
 
-                string? evidence = EvidenceFor(entry.Payload, echo, container.Mode);
+                string? evidence = EvidenceFor(
+                    entry.Payload,
+                    echo,
+                    container.Mode,
+                    Normalize(entry.BaselineEcho ?? string.Empty),
+                    entry.BaselineMode);
                 if (evidence is null)
                     continue;
 
@@ -184,7 +209,9 @@ public sealed class CommandLedger
         int sendCount,
         int baselinePacketCount,
         DateTimeOffset at,
-        CommandOutcomeState state)
+        CommandOutcomeState state,
+        string? baselineEcho,
+        string? baselineMode)
         => new(
             Interlocked.Increment(ref _nextId),
             label ?? string.Empty,
@@ -194,7 +221,9 @@ public sealed class CommandLedger
             at,
             state,
             null,
-            null);
+            null,
+            baselineEcho,
+            baselineMode);
 
     private void Add(CommandLedgerEntry entry)
     {
@@ -215,33 +244,62 @@ public sealed class CommandLedger
 
     /// <summary>
     /// Matches the command tail against the container cmd echo. SIM commands are also
-    /// confirmed by the observed mode when the echo is empty.
+    /// confirmed by an observed mode *change*. A persistent echo/mode from before the
+    /// send is not evidence that the new command was executed.
     /// </summary>
-    private static string? EvidenceFor(string payload, string echo, string mode)
+    private static string? EvidenceFor(
+        string payload,
+        string echo,
+        string mode,
+        string baselineEcho,
+        string? baselineMode)
     {
         string tail = CommandTail(payload);
         if (tail.Length == 0)
             return null;
 
-        if (echo.Length > 0 && (echo.Contains(tail, StringComparison.Ordinal)
-            || tail.Contains(echo, StringComparison.Ordinal)))
+        if (echo.Length > 0
+            && !string.Equals(echo, baselineEcho, StringComparison.Ordinal)
+            && EchoMatches(tail, echo))
         {
             return "telemetry CMD echo";
         }
 
-        if (tail.Contains("SIMACTIVATE", StringComparison.Ordinal)
+        bool modeChanged = !string.Equals(mode, baselineMode, StringComparison.OrdinalIgnoreCase);
+
+        if (modeChanged
+            && tail.Contains("SIMACTIVATE", StringComparison.Ordinal)
             && string.Equals(mode, "S", StringComparison.OrdinalIgnoreCase))
         {
             return "telemetry mode S";
         }
 
-        if (tail.Contains("SIMDISABLE", StringComparison.Ordinal)
+        if (modeChanged
+            && tail.Contains("SIMDISABLE", StringComparison.Ordinal)
             && string.Equals(mode, "F", StringComparison.OrdinalIgnoreCase))
         {
             return "telemetry mode F";
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Suffix/exact matching, with a minimum echo length. The firmware may prepend
+    /// CMD/team segments, but a two-letter echo such as "ON" must never confirm every
+    /// command that happens to contain those letters.
+    /// </summary>
+    private static bool EchoMatches(string tail, string echo)
+    {
+        if (string.Equals(echo, tail, StringComparison.Ordinal))
+            return true;
+
+        const int MinimumEchoLength = 4;
+        if (echo.Length < MinimumEchoLength || tail.Length < MinimumEchoLength)
+            return false;
+
+        return echo.EndsWith(tail, StringComparison.Ordinal)
+            || tail.EndsWith(echo, StringComparison.Ordinal);
     }
 
     /// <summary>Command segments without the CMD lead and numeric team token.</summary>
