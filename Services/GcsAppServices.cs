@@ -42,6 +42,7 @@ public sealed class GcsAppServices : IDisposable
     private const string ReplayConsolePrefix = "[REPLAY] ";
 
     private readonly object _gate = new();
+    private readonly KeepAwake _awake = new();
     private bool _disposed;
 
     /// <summary>Swapped when the team id changes (see <see cref="Save"/>).</summary>
@@ -476,6 +477,9 @@ public sealed class GcsAppServices : IDisposable
         {
             _links.Close();
         }
+
+        // Also when no link was open, for example while waiting to reconnect.
+        _awake.Set(false);
 
         if (wasOpen)
         {
@@ -1159,8 +1163,14 @@ public sealed class GcsAppServices : IDisposable
             Interlocked.Exchange(ref _silentLinkRestarting, 0);
         }
 
+        // A sleeping laptop loses the flight.
+        _awake.Set(link is not null || (_wantLink && Settings.AutoReconnect && !_disposed));
+
         LinkStateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>True while the station is holding off sleep and screen blanking.</summary>
+    public bool KeepsAwake => _awake.IsActive;
 
     /// <summary>
     /// Restarts an open link that has gone silent. A serial port or TCP socket can stay
@@ -1404,6 +1414,7 @@ public sealed class GcsAppServices : IDisposable
             }
 
             _links.Dispose();
+            _awake.Dispose();
             Serial.Dispose();
             Replay.Dispose();
             CsvLogger.Dispose();
