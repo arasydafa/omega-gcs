@@ -13,4 +13,5 @@ public enum ParseError
     LegacyValidationFailed,
     FieldOutOfRange,
     ChecksumMismatch,
+    UnknownStream,
 }
