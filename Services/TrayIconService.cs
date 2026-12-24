@@ -32,7 +32,11 @@ public sealed class TrayIconService : IDisposable
             _menu.Items.Add("Show station", null, (_, _) => ShowStation());
             _menu.Items.Add("Start / end flight", null, (_, _) => ToggleFlight());
             _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add("Exit", null, (_, _) => System.Windows.Application.Current?.Shutdown());
+            _menu.Items.Add("Exit", null, (_, _) =>
+            {
+                if (_viewModel.ConfirmExit())
+                    System.Windows.Application.Current?.Shutdown();
+            });
 
             _icon = new NotifyIcon
             {

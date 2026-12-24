@@ -132,8 +132,14 @@ public sealed class CommandLedger
                 if (entry.State != CommandOutcomeState.Pending)
                     continue;
 
+                // A counter reset makes every later frame look older than the send, so
+                // for a reset command a lower count is the expected newer frame.
+                bool counterRestarted = container.PacketCount < entry.BaselinePacketCount
+                    && entry.Payload.Contains("RESET", StringComparison.OrdinalIgnoreCase);
+
                 if (container.PacketCount <= entry.BaselinePacketCount
-                    && entry.BaselinePacketCount > 0)
+                    && entry.BaselinePacketCount > 0
+                    && !counterRestarted)
                 {
                     continue;
                 }

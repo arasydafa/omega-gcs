@@ -42,6 +42,9 @@ public sealed class ReplayFrameEventArgs : EventArgs
     /// <summary><c>#CMD,2722,SIMP,&lt;value&gt;~</c> — what the legacy GUI wrote to the serial port.</summary>
     public string Command { get; }
 
+    /// <summary>True only when the replayed value is a plausible barometric pressure.</summary>
+    public bool IsTransmittable => PressureProfile.IsPressure(PacketType);
+
     /// <summary><c>CMD,2722,SIMP,&lt;value&gt;\n</c> — what the legacy GUI appended to its console.</summary>
     public string ConsoleLine { get; }
 }

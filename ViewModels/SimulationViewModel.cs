@@ -42,6 +42,18 @@ public sealed partial class SimulationViewModel : ObservableObject
         Loop = _services.Replay.Loop;
 
         _services.ReplayStateChanged += OnReplayStateChanged;
+        _services.SimulationImported += OnSimulationImported;
+    }
+
+    /// <summary>The CSV tab loads into the same engine, so this box follows every import.</summary>
+    private void OnSimulationImported(object? sender, EventArgs e)
+    {
+        string path = _services.SimulationPath ?? string.Empty;
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            CsvPath = path;
+        else
+            dispatcher.BeginInvoke(() => CsvPath = path);
     }
 
     /// <summary>Path shown in the import box (legacy csvTextBox).</summary>
@@ -158,7 +170,7 @@ public sealed partial class SimulationViewModel : ObservableObject
             return;
         }
 
-        if (_services.StartSimulation())
+        if (_services.StartSimulation(message => _dialogs.Confirm(message, "Simulation uplink")))
         {
             _state.SimulationStarted();
             Error = null;

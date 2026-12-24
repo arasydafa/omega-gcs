@@ -36,6 +36,17 @@ public sealed class CommandLedgerTests
     }
 
     [Fact]
+    public void A_Reset_Is_Confirmed_Although_It_Restarts_The_Counter()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent("Reset counters", "CMD,2722,CR,RESET", 5, baselinePacketCount: 500, T0);
+
+        ledger.Observe(Container(cmdEcho: "CRRESET", packetCount: 1, mode: "F"), T0.AddSeconds(1));
+
+        Assert.Equal(CommandOutcomeState.Confirmed, Assert.Single(ledger.Entries).State);
+    }
+
+    [Fact]
     public void A_Stale_Echo_Before_The_Baseline_Does_Not_Confirm()
     {
         var ledger = new CommandLedger();
