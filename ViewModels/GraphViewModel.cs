@@ -526,7 +526,10 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         Labeler = static v => v.ToString("0.#", CultureInfo.InvariantCulture),
     };
 
-    /// <summary>Y axis: legacy title, min 0, auto max, subtle grid.</summary>
+    /// <summary>
+    /// Y axis: legacy title, auto range, subtle grid. No fixed minimum, so a temperature
+    /// below zero or an altitude below the pad is drawn instead of clipped.
+    /// </summary>
     private static Axis MakeYAxis(string name) => new()
     {
         Name = name,
@@ -536,7 +539,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         TextSize = 11d,
         SeparatorsPaint = GridPaint(),
         ShowSeparatorLines = true,
-        MinLimit = 0d,
+        MinLimit = null,
         MaxLimit = null,
         Labeler = static v => v.ToString("0.###", CultureInfo.InvariantCulture),
     };
