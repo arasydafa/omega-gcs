@@ -82,6 +82,17 @@ public sealed class CsvTelemetrySource
             if (lines.Length == 0 || (lines.Length == 1 && string.IsNullOrWhiteSpace(lines[0])))
                 return Fail($"CSV file is empty: {path}");
 
+            // A pressure profile has no header: every sample counts, including the first.
+            if (PressureProfile.TryParse(lines, out IReadOnlyList<CsvRow> profile))
+            {
+                _columns.AddRange(profile[0].Fields.Count == 1
+                    ? ["Pressure"]
+                    : new[] { "Command", "Team", "Type", "Pressure" });
+                _rows.AddRange(profile);
+                FilePath = path;
+                return true;
+            }
+
             // Row 0 is the header, exactly like base Form1.cs BindData (line 615).
             string[] header = SplitCsvLine(lines[0]);
             _columns.AddRange(header);

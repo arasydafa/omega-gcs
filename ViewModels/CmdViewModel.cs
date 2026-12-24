@@ -176,14 +176,7 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
             return;
         }
 
-        TimeSpan? age = _services.LastLiveFrameAge;
-        string? staleReason = age is null
-            ? "No telemetry frame has arrived yet."
-            : age > TimeSpan.FromSeconds(5)
-                ? $"The last telemetry frame was {age.Value.TotalSeconds:0} s ago."
-                : null;
-
-        if (staleReason is not null
+        if (StaleTelemetryReason() is { } staleReason
             && !_dialogs.Confirm(
                 $"{staleReason}\n\nSend the command anyway?\n\n{typed}",
                 "Send with stale telemetry"))
@@ -418,7 +411,7 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
             // follow the same rule instead of flipping before a failed start.
             CmdConsoleText = Append(CmdConsoleText, typed);
 
-            if (_services.StartSimulation())
+            if (_services.StartSimulation(message => _dialogs.Confirm(message, "Simulation uplink")))
                 _state.SimulationStarted();
             else
                 Echo($"Replay not started - {_services.SimulationError ?? "no replay data loaded."}");
@@ -642,8 +635,16 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
             return;
         }
 
+        CommandDefinition? setTime = _services.Profile.Commands.FirstOrDefault(c => c.Id == "setTime");
+        if (setTime is not null && entry.Label == setTime.Label)
+        {
+            Echo("Set Time is not resent: it would write the old time. Send it again instead.");
+            return;
+        }
+
+        string blind = StaleTelemetryReason() is { } reason ? $"{reason}\n\n" : string.Empty;
         if (!_dialogs.Confirm(
-                $"Resend the last command?\n\n{entry.Payload}\n\n" +
+                $"{blind}Resend the last command?\n\n{entry.Payload}\n\n" +
                 $"This writes the line {entry.SendCount} time(s).",
                 $"Resend {entry.Label}"))
         {
@@ -654,6 +655,15 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
         Echo($"[resend x{entry.SendCount}] {entry.Payload}");
         Deliver(entry.Label, entry.Payload, entry.SendCount);
     }
+
+    /// <summary>Why a command would be sent blind, or null when telemetry is current.</summary>
+    private string? StaleTelemetryReason()
+        => _services.LastLiveFrameAge switch
+        {
+            null => "No telemetry frame has arrived yet.",
+            { TotalSeconds: > 5 } age => $"The last telemetry frame was {age.TotalSeconds:0} s ago.",
+            _ => null,
+        };
 
     /// <summary>One delivery path for new commands and resends: spacing, logging, ledger.</summary>
     private bool Deliver(string label, string payload, int sendCount)

@@ -38,10 +38,11 @@ public sealed record CommandDefinition
     public int SendCount { get; init; } = 5;
 
     /// <summary>
-    /// Ask the operator before sending. Safety-critical ids (flight, release, reset)
-    /// always confirm even when this is false; see <see cref="CommandSafety"/>.
+    /// Ask the operator before sending. Left out, a mission-defined command asks.
+    /// Safety-critical ids (flight, release, reset) ask even when this is false; see
+    /// <see cref="CommandSafety"/>.
     /// </summary>
-    public bool Confirm { get; init; }
+    public bool? Confirm { get; init; }
 
     public IReadOnlyList<CommandParameter> Parameters { get; init; } = Array.Empty<CommandParameter>();
 

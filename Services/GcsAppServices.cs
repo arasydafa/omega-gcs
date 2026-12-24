@@ -51,6 +51,10 @@ public sealed class GcsAppServices : IDisposable
 
     /// <summary>Path of the CSV last imported for the SIMP replay.</summary>
     private string? _simulationPath;
+    private readonly SimulationUplinkGate _uplink = new();
+
+    /// <summary>The file whose rows the replay engine currently holds.</summary>
+    public string? SimulationPath => _simulationPath;
 
     // Event-log edge detectors: one event per real transition, not one per frame.
     private string? _lastMode;
@@ -112,7 +116,11 @@ public sealed class GcsAppServices : IDisposable
         SimulationSource = new CsvTelemetrySource();
         Replay = new ReplayEngine { TeamId = Settings.TeamId };
         Replay.FrameEmitted += OnReplayFrameEmitted;
-        Replay.Finished += (_, _) => ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+        Replay.Finished += (_, _) =>
+        {
+            _uplink.Disarm();
+            ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+        };
 
         RawRecorder = new RawSessionRecorder(
             GcsDataPaths.RawDirectory,
@@ -685,6 +693,8 @@ public sealed class GcsAppServices : IDisposable
             {
                 // Load rewinds everything; a header-only file clears the engine (its
                 // "nothing to replay" error surfaces when the replay is started).
+                // A new file needs a new approval before anything from it is sent.
+                _uplink.Disarm();
                 Replay.Load(rows.Count > 0 ? rows : null);
                 Replay.Reset();
 
@@ -708,7 +718,7 @@ public sealed class GcsAppServices : IDisposable
     /// emitted on the console-line channel once the replay has actually started.
     /// Returns false with <see cref="SimulationError"/> when there is nothing to replay.
     /// </summary>
-    public bool StartSimulation()
+    public bool StartSimulation(Func<string, bool>? confirmUplink = null)
     {
         if (_disposed)
             return false;
@@ -728,6 +738,38 @@ public sealed class GcsAppServices : IDisposable
             SimulationError = "Import a CSV file first.";
             ReplayStateChanged?.Invoke(this, EventArgs.Empty);
             return false;
+        }
+
+        if (LinkConnected)
+        {
+            int samples = Replay.Rows.Count(row => PressureProfile.IsPressure(row.PacketType));
+            if (samples == 0)
+            {
+                SimulationError = "This file has no pressure values, so nothing can be sent. "
+                    + "Disconnect the link to replay it on the station only.";
+                ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+                return false;
+            }
+
+            if (!_uplink.IsArmed)
+            {
+                string file = Path.GetFileName(_simulationPath) ?? "the loaded file";
+                if (confirmUplink is null || !confirmUplink(
+                        $"Transmit {samples} simulated pressure values from {file} to the vehicle?"))
+                {
+                    SimulationError = "Simulation uplink not approved - nothing was sent.";
+                    ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+                    return false;
+                }
+
+                _uplink.Arm();
+                EventLog.Write(
+                    FlightEventKind.Command,
+                    FlightEventSeverity.Warning,
+                    "Simulation uplink started",
+                    $"{samples} pressure values from {file}",
+                    "command");
+            }
         }
 
         // Pressing Send after a natural finish starts a new run instead of demanding a
@@ -754,6 +796,7 @@ public sealed class GcsAppServices : IDisposable
         if (_disposed)
             return;
 
+        _uplink.Disarm();
         Replay.Stop();
         Replay.Reset();
         SimulationError = Replay.LastError;
@@ -848,6 +891,7 @@ public sealed class GcsAppServices : IDisposable
                 // Logging is a no-op while no log switch is on. Replay rows already came
                 // from a CSV; appending them to the live log would falsify that file.
                 CsvLogger.Write(packet);
+                ReportCsvWrite();
                 SessionRecorder.Record(packet);
 
                 LastLivePacket = packet;
@@ -879,6 +923,15 @@ public sealed class GcsAppServices : IDisposable
             LogReject(result);
             FrameRejected?.Invoke(this, result);
         }
+    }
+
+    /// <summary>A lost CSV row is lost flight data, so it raises an alarm while it lasts.</summary>
+    private void ReportCsvWrite()
+    {
+        if (CsvLogger.WriteError is { } error)
+            Alarms.Raise("csv.write", AlarmSeverity.Danger, "CSV LOG WRITE FAILED", error);
+        else
+            Alarms.Clear("csv.write");
     }
 
     /// <summary>
@@ -988,9 +1041,29 @@ public sealed class GcsAppServices : IDisposable
 
         // Parity with timerSimulation_Tick: the SIMP command goes out on the wire and the
         // console line lands in the serial monitor (legacy wrote it to SerialDataTextBox).
-        _links.Send(e.Command);
-        RawRecorder.Write(RawLineKind.Replay, e.Command);
-        SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
+        switch (_uplink.Decide(LinkConnected, e.IsTransmittable))
+        {
+            case UplinkDecision.Hold:
+                // A link came up under a replay the operator never approved for it.
+                // Keep the row and wait for Send, which asks first.
+                if (Replay.Pause())
+                    Replay.Seek(e.Index);
+                SerialConsoleLine?.Invoke(this,
+                    ReplayConsolePrefix + "Replay paused: link connected. Press Send to transmit.\n");
+                ReplayStateChanged?.Invoke(this, EventArgs.Empty);
+                return;
+
+            case UplinkDecision.Send:
+                _links.Send(e.Command);
+                RawRecorder.Write(RawLineKind.Replay, e.Command);
+                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
+                break;
+
+            case UplinkDecision.Local:
+                RawRecorder.Write(RawLineKind.Replay, e.Command);
+                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
+                break;
+        }
 
         // Deviation from the base GUI, on purpose: without hardware the base GUI just
         // showed a silent port. Here the frame is also parsed locally while the link
@@ -1030,6 +1103,7 @@ public sealed class GcsAppServices : IDisposable
     {
         if (link is null)
         {
+            _uplink.Disarm();
             _silentLink.LinkClosed();
             if (_wantLink && !_disposed)
                 ScheduleReconnect("active link lost");

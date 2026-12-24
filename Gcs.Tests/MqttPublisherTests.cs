@@ -27,7 +27,7 @@ public class MqttPublisherTests
             Host = "10.0.0.5",
             Port = 1884,
             Username = "2722",
-            Password = "Teekkemu255*",
+            Password = "test-password",
             TeamId = 2722,
         };
 
