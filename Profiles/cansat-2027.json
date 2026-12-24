@@ -5,6 +5,7 @@
 {
   "version": 1,
   "name": "CanSat 2027",
+  "simulationCommand": "CMD,{team},SIMP,{value}",
   "wire": { "header": "", "footer": "", "delimiter": ",", "requireFieldCount": 0 },
   "streams": [
     {

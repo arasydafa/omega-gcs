@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Gcs.Core.Parsing;
 using Gcs.Core.Geo;
 using Gcs.Core.Models;
 using Gcs.Logging;
@@ -228,15 +229,21 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
             ? $"Live · last frame {age!.Value.TotalSeconds:0.0} s ago"
             : link ? "No live frame in the last 3 s" : "Waiting for the link");
 
+        // A vehicle that reports no position cannot be asked for a GPS fix.
+        bool usesPosition = _services.Profile.PrimaryReports(FieldRoles.Latitude, "latitude");
+        bool usesSatellites = _services.Profile.PrimaryReports(FieldRoles.Satellites, "gpsSatellites");
         ContainerTelemetry? container = _services.LastLivePacket?.Container;
-        bool gps = data
-            && container is not null
-            && GeoDistance.HasFix(container.Latitude, container.Longitude)
-            && container.GpsSatellites >= MinimumSatellites;
-        GpsCheck.Set(gps ? "ok" : "bad", container is null
-            ? "No GPS frame yet"
-            : $"{container.GpsSatellites} satellites"
-              + (GeoDistance.HasFix(container.Latitude, container.Longitude) ? " · fix" : " · no fix"));
+        bool gps = !usesPosition
+            || (data
+                && container is not null
+                && GeoDistance.HasFix(container.Latitude, container.Longitude)
+                && (!usesSatellites || container.GpsSatellites >= MinimumSatellites));
+        GpsCheck.Set(gps ? "ok" : "bad", !usesPosition
+            ? "Not reported by this mission's primary source"
+            : container is null
+                ? "No GPS frame yet"
+                : $"{container.GpsSatellites} satellites"
+                  + (GeoDistance.HasFix(container.Latitude, container.Longitude) ? " · fix" : " · no fix"));
 
         int streams = _logs.Switches.Count;
         int armed = _logs.Switches.Count(item => item.LogOn);
