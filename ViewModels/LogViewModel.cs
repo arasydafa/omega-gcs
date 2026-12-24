@@ -49,6 +49,11 @@ public sealed partial class LogViewModel : ObservableObject
 
         _services.FrameAccepted += OnFrameAccepted;
         _services.MqttFaulted += OnMqttFaulted;
+        _services.MqttRecovered += (_, _) => Mutate(() =>
+        {
+            HasError = false;
+            Status = $"MQTT publishing to {_services.Settings.MqttTopic}";
+        });
         _services.MqttChanged += OnMqttChanged;
         _services.ProfileChanged += OnProfileChanged;
     }

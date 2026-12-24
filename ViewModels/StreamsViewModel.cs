@@ -112,6 +112,8 @@ public sealed partial class StreamCard : ObservableObject
 
     public long Frames { get; private set; }
 
+    private bool _replay;
+
     public DateTimeOffset? LastAt { get; private set; }
 
     [ObservableProperty]
@@ -126,6 +128,7 @@ public sealed partial class StreamCard : ObservableObject
         }
 
         Frames++;
+        _replay = packet.Origin == TelemetryOrigin.Replay;
         LastAt = packet.ReceivedAt;
         _firstAt ??= packet.ReceivedAt;
         double seconds = (packet.ReceivedAt - _firstAt.Value).TotalSeconds;
@@ -142,7 +145,9 @@ public sealed partial class StreamCard : ObservableObject
     public void Refresh(DateTimeOffset now)
     {
         if (LastAt is { } at)
-            Status = $"{Frames} frames · {Math.Max(0, (int)(now - at).TotalSeconds)} s ago";
+            Status = _replay
+                ? $"Replay · {Frames} frames"
+                : $"{Frames} frames · {Math.Max(0, (int)(now - at).TotalSeconds)} s ago";
     }
 }
 
@@ -160,6 +165,7 @@ public sealed partial class StreamsViewModel : ObservableObject, IDisposable
         _services = services;
         _services.StreamFrameAccepted += OnFrame;
         _services.ProfileChanged += OnProfileChanged;
+        _services.HistoryReset += OnProfileChanged;
         _age = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _age.Tick += (_, _) =>
         {
@@ -182,6 +188,7 @@ public sealed partial class StreamsViewModel : ObservableObject, IDisposable
         _age.Stop();
         _services.StreamFrameAccepted -= OnFrame;
         _services.ProfileChanged -= OnProfileChanged;
+        _services.HistoryReset -= OnProfileChanged;
     }
 
     private void OnFrame(object? sender, TelemetryPacket packet)

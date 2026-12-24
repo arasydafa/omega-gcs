@@ -15,6 +15,7 @@ Start from `Profiles/cansat-2027.json` (two sources) or `Profiles/rocket-example
 | `delimiter` | `,` `;` or `\|`. |
 | `requireFieldCount` | Must be `0` with streams; each stream has its own length. |
 | `checksum` | Optional. With streams it must use `"lastField": true`. |
+| `commandTerminator` | Appended to every command. Default: a carriage return when there is no footer, nothing otherwise. |
 
 ## Streams
 
@@ -52,5 +53,8 @@ pressure value is sent. Without it the reference form `#CMD,team,SIMP,value~` is
 ## Limits of this version
 
 - Text frames only; no binary protocols.
-- Dashboard `limits` apply to the older container/payload profiles, not to streams.
+- Dashboard `limits` cannot be combined with streams.
+- A command is confirmed only from the first stream's echo. A command that only a
+  second source acknowledges stays unconfirmed: check that source on the Streams tab
+  before sending it again.
 - The profile manager does not edit streams; change the JSON file.

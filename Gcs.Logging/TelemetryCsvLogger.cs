@@ -313,17 +313,18 @@ public sealed class TelemetryCsvLogger : IDisposable
                 if (!_streamWriters.TryGetValue(stream.Name, out StreamWriter? writer))
                 {
                     Directory.CreateDirectory(Options.Directory);
+                    var names = stream.Fields.ToDictionary(column => column.Index, column => column.Name);
+                    string header = string.Join(',', Enumerable.Range(0, stream.ExpectedFields)
+                        .Select(index => EscapeCsv(names.GetValueOrDefault(index, $"COL_{index + 1}"))));
+
                     var file = new FileStream(
-                        StreamFilePath(stream), FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                        PathMatching(StreamFilePath(stream), header),
+                        FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
                     writer = new StreamWriter(file, Options.Encoding) { AutoFlush = true };
 
                     // Appending to an earlier run must not repeat the header mid-file.
                     if (file.Length == 0)
-                    {
-                        var names = stream.Fields.ToDictionary(column => column.Index, column => column.Name);
-                        writer.Write(string.Join(',', Enumerable.Range(0, stream.ExpectedFields)
-                            .Select(index => EscapeCsv(names.GetValueOrDefault(index, $"COL_{index + 1}")))) + "\r\n");
-                    }
+                        writer.Write(header + "\r\n");
 
                     _streamWriters[stream.Name] = writer;
                 }
@@ -338,6 +339,29 @@ public sealed class TelemetryCsvLogger : IDisposable
                 _writeErrors[CsvLogKind.Container] = LastError;
             }
         }
+    }
+
+    /// <summary>
+    /// The file to append to: <paramref name="path"/>, or a numbered sibling when that
+    /// one was written with other columns, so rows never land under the wrong names.
+    /// </summary>
+    private string PathMatching(string path, string header)
+    {
+        string candidate = path;
+
+        for (int attempt = 2; File.Exists(candidate) && new FileInfo(candidate).Length > 0; attempt++)
+        {
+            using var shared = new FileStream(candidate, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(shared, Options.Encoding);
+            if (reader.ReadLine() == header)
+                break;
+
+            candidate = Path.Combine(
+                Path.GetDirectoryName(path) ?? string.Empty,
+                $"{Path.GetFileNameWithoutExtension(path)}_{attempt}{Path.GetExtension(path)}");
+        }
+
+        return candidate;
     }
 
     private void CloseStreamWriters()

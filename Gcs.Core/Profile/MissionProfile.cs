@@ -57,6 +57,15 @@ public sealed record MissionProfile
             ? Streams[0].Fields.Any(field => field.Role == role)
             : HasBinding(Container, containerField);
 
+    /// <summary>
+    /// Name of the stream the map and track follow: the first one that declares both
+    /// coordinates. Null for single-frame profiles and missions without a position.
+    /// </summary>
+    public string? PositionStream()
+        => Streams.FirstOrDefault(stream =>
+            stream.Fields.Any(field => field.Role == FieldRoles.Latitude)
+            && stream.Fields.Any(field => field.Role == FieldRoles.Longitude))?.Name;
+
     /// <summary>Command templates this mission understands.</summary>
     public IReadOnlyList<CommandDefinition> Commands { get; init; } = Array.Empty<CommandDefinition>();
 
@@ -142,6 +151,7 @@ public sealed record MissionProfile
         => new()
         {
             Streams = Streams,
+            PositionStream = PositionStream(),
             Container = Container
                 .Select(binding => new SchemaField
                 {
@@ -264,6 +274,8 @@ public sealed record MissionProfile
         if (Streams.Count == 0)
             return;
 
+        if (Limits.Count > 0)
+            errors.Add("Dashboard limits are not supported with streams yet; remove them.");
         if (Container.Count > 0 || Payloads.Count > 0)
             errors.Add("A profile declares either streams or container/payload blocks, not both.");
         if (Wire.RequireFieldCount != 0)
@@ -601,6 +613,17 @@ public sealed record WireProfile
     /// none; a mission that appends one enables validation in its profile.
     /// </summary>
     public ChecksumProfile? Checksum { get; init; }
+
+    /// <summary>
+    /// Appended to every command sent. Null picks one: nothing when a footer already
+    /// ends the command, a carriage return otherwise, so two commands never run together
+    /// on a serial port.
+    /// </summary>
+    public string? CommandTerminator { get; init; }
+
+    /// <summary>The bytes for one command line: header, body, footer and terminator.</summary>
+    public string Frame(string body)
+        => Header + body + Footer + (CommandTerminator ?? (string.IsNullOrEmpty(Footer) ? "\r" : string.Empty));
 }
 
 /// <summary>
