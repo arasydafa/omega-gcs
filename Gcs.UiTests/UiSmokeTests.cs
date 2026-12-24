@@ -63,6 +63,7 @@ public sealed class UiSmokeTests
 
             AssertView(new SessionsView { DataContext = viewModel.Sessions });
             AssertView(new EventsView { DataContext = viewModel.Events });
+            AssertView(new StreamsView { DataContext = viewModel.Streams });
             AssertView(new GraphView { DataContext = viewModel.Graph });
             AssertView(new CsvContainerView { DataContext = viewModel.CsvContainer });
             AssertView(new CsvPayloadView { DataContext = viewModel.CsvPayload });

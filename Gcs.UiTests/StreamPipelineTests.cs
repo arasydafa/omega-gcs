@@ -8,6 +8,7 @@ using Gcs.Core.Profile;
 using Gcs.Logging;
 using Gcs.Transport.Links;
 using Omega_Ground_Control_Station.Services;
+using Omega_Ground_Control_Station.ViewModels;
 
 namespace Gcs.UiTests;
 
@@ -82,11 +83,17 @@ public sealed class StreamPipelineTests : IDisposable
         File.Delete(containerFile);
         File.Delete(payloadFile);
         Assert.True(_services.CsvLogger.Start(CsvLogKind.Container));
+        using var streams = new StreamsViewModel(_services);
 
         var primary = new List<TelemetryPacket>();
         int all = 0;
         _services.FrameAccepted += (_, packet) => primary.Add(packet);
-        _services.StreamFrameAccepted += (_, _) => Interlocked.Increment(ref all);
+        var every = new List<TelemetryPacket>();
+        _services.StreamFrameAccepted += (_, packet) =>
+        {
+            every.Add(packet);
+            Interlocked.Increment(ref all);
+        };
 
         Assert.True(_services.ConnectLink());
         using TcpClient vehicle = _listener.AcceptTcpClient();
@@ -98,6 +105,13 @@ public sealed class StreamPipelineTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref all) == 5, TimeSpan.FromSeconds(10)));
         _services.CsvLogger.Stop(CsvLogKind.Container);
 
+        // No dispatcher runs here, so hand the cards their frames directly.
+        foreach (TelemetryPacket packet in every)
+            streams.Apply(packet);
+
+        Assert.Equal(["container", "payload"], streams.Streams.Select(card => card.Name));
+        Assert.Equal(["C", "3", "—"], streams.Streams[0].Rows.Select(row => row.Value));
+        Assert.Equal(["P", "501", "9.7"], streams.Streams[1].Rows.Select(row => row.Value));
         Assert.Equal(3, primary.Count);
         Assert.All(primary, packet => Assert.Equal("container", packet.Stream));
         Assert.Equal(3, _services.LastLivePacket!.Container.PacketCount);
