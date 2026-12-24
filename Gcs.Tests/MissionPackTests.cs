@@ -110,6 +110,26 @@ public class MissionPackTests
         Assert.Equal(["COL_1,B,COL_3", "x,y,z"], File.ReadAllLines(Path.Combine(folder, "s.csv")));
     }
 
+    [Theory]
+    [InlineData("$", "", "$1;2", "1;2")]
+    [InlineData("", "~", "1;2~", "1;2")]
+    public void A_One_Sided_Envelope_Is_Accepted(string header, string footer, string line, string body)
+    {
+        var parser = new TelemetryParser(
+            new ParserOptions { Header = header, Footer = footer, Delimiter = FieldDelimiter.Semicolon, RequireFieldCount = 0 },
+            new TelemetrySchema
+            {
+                Container = [],
+                Payloads = [],
+                Streams = [new StreamDefinition { Name = "s", Fields = [new StreamField { Name = "a", Index = 0 }] , FieldCount = 2 }],
+            });
+
+        ParseResult result = parser.Parse(line);
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(body, string.Join(';', result.Fields!));
+    }
+
     [Fact]
     public void The_Rocket_Pack_Uses_Its_Own_Wire_Format()
     {
