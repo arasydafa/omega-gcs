@@ -87,6 +87,18 @@ public sealed class SimulationUplinkTests : IDisposable
     }
 
     [Fact]
+    public void The_Laptop_Stays_Awake_Only_While_Connected()
+    {
+        Assert.False(_services.KeepsAwake);
+        Connect();
+        Assert.True(_services.KeepsAwake);
+
+        _services.DisconnectLink();
+
+        Assert.False(_services.KeepsAwake);
+    }
+
+    [Fact]
     public void A_Telemetry_File_Is_Refused_While_Connected()
     {
         Import("a,b,c,d", "2722,00:00:01,0001,C,F");
