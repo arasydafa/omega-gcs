@@ -95,6 +95,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     {
         _services = services;
         _services.FrameAccepted += OnFrameAccepted;
+        _services.StreamFrameAccepted += OnStreamFrame;
         _services.LinkStateChanged += OnLinkStateChanged;
         _services.GcsLocationChanged += OnGcsLocationChanged;
         _services.UnitsChanged += OnUnitsChanged;
@@ -542,6 +543,34 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
         if (packet.Has(FieldRoles.Altitude))
             ContainerAltitude = packet.Container.Altitude;
+
+        PublishFix();
+    }
+
+    /// <summary>
+    /// When the primary stream has no position at all (a CanSat container), the map
+    /// follows the stream that does.
+    /// </summary>
+    private void OnStreamFrame(object? sender, TelemetryPacket packet)
+    {
+        if (packet.IsPrimary
+            || _services.Profile.Streams.FirstOrDefault()?.Fields.Any(f => f.Role == FieldRoles.Latitude) != false
+            || !packet.Has(FieldRoles.Latitude)
+            || !packet.Has(FieldRoles.Longitude))
+        {
+            return;
+        }
+
+        ContainerLatitude = packet.Container.Latitude;
+        ContainerLongitude = packet.Container.Longitude;
+        if (packet.Has(FieldRoles.Altitude))
+            ContainerAltitude = packet.Container.Altitude;
+
+        PublishFix();
+    }
+
+    private void PublishFix()
+    {
         UpdateDistance();
 
         // The overlay only gives way once there is a real position; a frame with an
@@ -721,6 +750,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.StreamFrameAccepted -= OnStreamFrame;
         _services.LinkStateChanged -= OnLinkStateChanged;
         _services.GcsLocationChanged -= OnGcsLocationChanged;
         _services.UnitsChanged -= OnUnitsChanged;

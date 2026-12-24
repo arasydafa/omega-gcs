@@ -50,7 +50,13 @@ public sealed class ProfileCatalog
             "OmegaGCS",
             FolderName);
 
-    public ProfileCatalog(string? folder = null) => Folder = folder ?? DefaultFolder;
+    private readonly string? _shippedFolder;
+
+    public ProfileCatalog(string? folder = null, string? shippedFolder = null)
+    {
+        Folder = folder ?? DefaultFolder;
+        _shippedFolder = shippedFolder;
+    }
 
     /// <summary>Folder this catalog scans.</summary>
     public string Folder { get; }
@@ -78,20 +84,31 @@ public sealed class ProfileCatalog
             },
         };
 
+        // Profiles installed with the app are listed as built-in: they are never
+        // overwritten, so editing one saves a copy in the operator's own folder.
+        if (_shippedFolder is not null)
+            AddFolder(entries, _shippedFolder, builtIn: true);
+        AddFolder(entries, Folder, builtIn: false);
+
+        return entries;
+    }
+
+    private static void AddFolder(List<ProfileCatalogEntry> entries, string folder, bool builtIn)
+    {
         string[] files;
         try
         {
-            files = Directory.Exists(Folder)
-                ? Directory.GetFiles(Folder, "*.json")
+            files = Directory.Exists(folder)
+                ? Directory.GetFiles(folder, "*.json")
                 : Array.Empty<string>();
         }
         catch (IOException)
         {
-            return entries;
+            return;
         }
         catch (UnauthorizedAccessException)
         {
-            return entries;
+            return;
         }
 
         Array.Sort(files, StringComparer.OrdinalIgnoreCase);
@@ -118,10 +135,9 @@ public sealed class ProfileCatalog
                 DisplayName = profile?.Name ?? Path.GetFileNameWithoutExtension(file),
                 Profile = profile,
                 Error = error,
+                IsBuiltIn = builtIn,
             });
         }
-
-        return entries;
     }
 
     /// <summary>

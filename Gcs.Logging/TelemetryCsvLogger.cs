@@ -320,15 +320,15 @@ public sealed class TelemetryCsvLogger : IDisposable
                     // Appending to an earlier run must not repeat the header mid-file.
                     if (file.Length == 0)
                     {
-                        writer.Write(string.Join(',', stream.Fields
-                            .OrderBy(column => column.Index)
-                            .Select(column => EscapeCsv(column.Name))) + "\n");
+                        var names = stream.Fields.ToDictionary(column => column.Index, column => column.Name);
+                        writer.Write(string.Join(',', Enumerable.Range(0, stream.ExpectedFields)
+                            .Select(index => EscapeCsv(names.GetValueOrDefault(index, $"COL_{index + 1}")))) + "\r\n");
                     }
 
                     _streamWriters[stream.Name] = writer;
                 }
 
-                writer.Write(string.Join(',', packet.Values.Select(value => EscapeCsv(value.Text))) + "\n");
+                writer.Write(string.Join(',', packet.RawFields.Select(text => EscapeCsv(text.Trim()))) + "\r\n");
                 _rows[CsvLogKind.Container] = _rows.GetValueOrDefault(CsvLogKind.Container) + 1;
                 _writeErrors.Remove(CsvLogKind.Container);
             }
