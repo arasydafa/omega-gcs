@@ -1,3 +1,6 @@
+using System.IO;
+using Gcs.Core.Parsing;
+using Gcs.Core.Profile;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -73,6 +76,21 @@ public sealed class UiSmokeTests
             AssertView(new CameraView { DataContext = viewModel.Camera });
             AssertView(new SettingsView { DataContext = viewModel.Settings });
             AssertView(new ProfileManagerView { DataContext = viewModel.ProfileManager });
+
+            // The shipped CanSat pack, installed next to the app, drawn with a frame in it.
+            var loader = new ProfileLoader();
+            MissionProfile? pack = loader.FromJson(File.ReadAllText(
+                Path.Combine(AppContext.BaseDirectory, ProfileCatalog.FolderName, "cansat-2027.json")));
+            Assert.True(pack is not null, loader.LastError);
+            Assert.True(services.ApplyProfile(pack!, null));
+
+            var parser = new TelemetryParser(pack!.ToParserOptions(), pack.ToTelemetrySchema());
+            viewModel.Streams.Apply(parser.Parse(
+                "1000C,12.3,7,2,F,101.5,100100,25.1,7.4,120,0x0,ASCENT,CXON").Packet!);
+
+            StreamCard container = viewModel.Streams.Streams[0];
+            Assert.Equal(101.5, container.Charts.Single(chart => chart.Title == "ALTITUDE (m)").Points[0].Y);
+            AssertView(new StreamsView { DataContext = viewModel.Streams });
         }
         finally
         {
