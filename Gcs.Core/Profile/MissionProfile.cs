@@ -42,6 +42,21 @@ public sealed record MissionProfile
     /// </summary>
     public IReadOnlyList<StreamDefinition> Streams { get; init; } = Array.Empty<StreamDefinition>();
 
+    /// <summary>
+    /// How one simulated value is sent, for example "CMD,{team},SIMP,{value}", framed
+    /// with the wire header and footer. Null keeps the reference "#CMD,team,SIMP,v~".
+    /// </summary>
+    public string? SimulationCommand { get; init; }
+
+    /// <summary>
+    /// Whether the source that drives the station declares a value: by role in a stream
+    /// profile, by container field name otherwise.
+    /// </summary>
+    public bool PrimaryReports(string role, string containerField)
+        => Streams.Count > 0
+            ? Streams[0].Fields.Any(field => field.Role == role)
+            : HasBinding(Container, containerField);
+
     /// <summary>Command templates this mission understands.</summary>
     public IReadOnlyList<CommandDefinition> Commands { get; init; } = Array.Empty<CommandDefinition>();
 
@@ -70,6 +85,11 @@ public sealed record MissionProfile
             ValidateContainer(errors);
         ValidateStreams(errors);
         ValidatePayloads(errors);
+        if (SimulationCommand is { } simulation
+            && !CommandTemplate.PlaceholderNames(simulation, ',').Contains("value"))
+        {
+            errors.Add("simulationCommand needs a {value} segment.");
+        }
         ValidateCommands(errors);
         ValidateLimits(errors);
         ValidateStates(errors);

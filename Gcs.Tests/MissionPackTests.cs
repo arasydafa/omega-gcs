@@ -131,6 +131,18 @@ public class MissionPackTests
     }
 
     [Fact]
+    public void Preflight_Only_Asks_For_What_The_Primary_Source_Reports()
+    {
+        MissionProfile cansat = Load("cansat-2027.json");
+        MissionProfile rocket = Load("rocket-example.json");
+        MissionProfile legacy = LegacyMissionProfile.Create();
+
+        Assert.False(cansat.PrimaryReports(FieldRoles.Latitude, "latitude"));
+        Assert.True(rocket.PrimaryReports(FieldRoles.Latitude, "latitude"));
+        Assert.True(legacy.PrimaryReports(FieldRoles.Latitude, "latitude"));
+    }
+
+    [Fact]
     public void The_Rocket_Pack_Uses_Its_Own_Wire_Format()
     {
         TelemetryParser parser = Parser(Load("rocket-example.json"), team: 1000);

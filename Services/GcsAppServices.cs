@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using Gcs.Core.Commands;
 using Gcs.Core.Health;
@@ -1065,6 +1066,18 @@ public sealed class GcsAppServices : IDisposable
 
     private static string Display(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
+    /// <summary>The bytes of one simulated value: the profile's own command, or the reference one.</summary>
+    private string SimulationWire(ReplayFrameEventArgs frame)
+    {
+        if (Profile.SimulationCommand is not { } template)
+            return frame.Command;
+
+        var value = new Dictionary<string, string> { ["value"] = frame.PacketType };
+        return Profile.Wire.Header
+            + CommandTemplate.Render(template, ',', Settings.TeamId?.ToString(CultureInfo.InvariantCulture), value)
+            + Profile.Wire.Footer;
+    }
+
     private void OnReplayFrameEmitted(object? sender, ReplayFrameEventArgs e)
     {
         if (_disposed)
@@ -1085,13 +1098,14 @@ public sealed class GcsAppServices : IDisposable
                 return;
 
             case UplinkDecision.Send:
-                _links.Send(e.Command);
-                RawRecorder.Write(RawLineKind.Replay, e.Command);
+                string command = SimulationWire(e);
+                _links.Send(command);
+                RawRecorder.Write(RawLineKind.Replay, command);
                 SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
                 break;
 
             case UplinkDecision.Local:
-                RawRecorder.Write(RawLineKind.Replay, e.Command);
+                RawRecorder.Write(RawLineKind.Replay, SimulationWire(e));
                 SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
                 break;
         }
