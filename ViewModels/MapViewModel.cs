@@ -1,3 +1,4 @@
+using Gcs.Core.Parsing;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -532,9 +533,15 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         AttitudePitch = attitude.Pitch;
         AttitudeRoll = attitude.Roll;
 
-        ContainerLatitude = packet.Container.Latitude;
-        ContainerLongitude = packet.Container.Longitude;
-        ContainerAltitude = packet.Container.Altitude;
+        // A frame without a position keeps the last one rather than jumping to 0/0.
+        if (packet.Has(FieldRoles.Latitude) && packet.Has(FieldRoles.Longitude))
+        {
+            ContainerLatitude = packet.Container.Latitude;
+            ContainerLongitude = packet.Container.Longitude;
+        }
+
+        if (packet.Has(FieldRoles.Altitude))
+            ContainerAltitude = packet.Container.Altitude;
         UpdateDistance();
 
         // The overlay only gives way once there is a real position; a frame with an

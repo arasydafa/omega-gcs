@@ -1,3 +1,4 @@
+using Gcs.Core.Parsing;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -187,12 +188,14 @@ public sealed partial class FlightDataViewModel : ObservableObject
             _gpsAltitude = container.GpsAltitude;
             _hasFrame = true;
 
-            VoltageValue = F(container.Voltage, "0.00");
-            ContainerPacketCount = F(container.PacketCount, "0000");
-            TemperatureValue = Units.FormatTemperature(_temperature, _services.UnitSystem);
-            AltitudeValue = Units.FormatAltitude(_altitude, _services.UnitSystem);
+            VoltageValue = packet.Has(FieldRoles.Voltage) ? F(container.Voltage, "0.00") : "—";
+            ContainerPacketCount = packet.Has(FieldRoles.PacketCount) ? F(container.PacketCount, "0000") : "—";
+            TemperatureValue = packet.Has(FieldRoles.Temperature)
+                ? Units.FormatTemperature(_temperature, _services.UnitSystem) : "—";
+            AltitudeValue = packet.Has(FieldRoles.Altitude)
+                ? Units.FormatAltitude(_altitude, _services.UnitSystem) : "—";
 
-            if (_altitude > _maxAltitude)
+            if (packet.Has(FieldRoles.Altitude) && _altitude > _maxAltitude)
             {
                 _maxAltitude = _altitude;
                 AltitudeMaxValue = Units.FormatAltitude(_maxAltitude, _services.UnitSystem);
@@ -202,8 +205,9 @@ public sealed partial class FlightDataViewModel : ObservableObject
             GpsLatitude = hasFix ? F(container.Latitude, "0.0000") : "—";
             GpsLongitude = hasFix ? F(container.Longitude, "000.0000") : "—";
             GpsTime = container.GpsTime;
-            GpsAltitude = Units.FormatAltitude(_gpsAltitude, _services.UnitSystem);
-            GpsSatellites = F(container.GpsSatellites, "00");
+            GpsAltitude = packet.Has(FieldRoles.GpsAltitude)
+                ? Units.FormatAltitude(_gpsAltitude, _services.UnitSystem) : "—";
+            GpsSatellites = packet.Has(FieldRoles.Satellites) ? F(container.GpsSatellites, "00") : "—";
 
             ApplyReleased(Payloads, 0, container.Sp1Released);
             ApplyReleased(Payloads, 1, container.Sp2Released);
