@@ -95,6 +95,11 @@ public sealed class StreamPipelineTests : IDisposable
             Interlocked.Increment(ref all);
         };
 
+        var rejected = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _services.FrameRejected += (_, result) => rejected.Enqueue($"{result.Error} {result.RawLine}");
+        _services.LineReceived += (_, line) => lines.Enqueue(line);
+
         Assert.True(_services.ConnectLink());
         using TcpClient vehicle = _listener.AcceptTcpClient();
 
@@ -102,7 +107,10 @@ public sealed class StreamPipelineTests : IDisposable
         byte[] frames = Encoding.ASCII.GetBytes("C,1,10\r\nP,500,9.8\r\nC,2,11\r\nP,501,9.7\r\nC,3,\r\n");
         vehicle.GetStream().Write(frames);
 
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref all) == 5, TimeSpan.FromSeconds(10)));
+        Assert.True(
+            SpinWait.SpinUntil(() => Volatile.Read(ref all) == 5, TimeSpan.FromSeconds(10)),
+            $"Got {all} stream frames; rejected: {string.Join(" | ", rejected)}; lines: {string.Join(" | ", lines)}; " +
+            $"profile: {_services.Profile.Name}; link up: {_services.LinkConnected}");
         _services.CsvLogger.Stop(CsvLogKind.Container);
 
         // No dispatcher runs here, so hand the cards their frames directly.
