@@ -1,8 +1,14 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
 using Gcs.Core.Parsing;
+using LiveChartsCore;
+using LiveChartsCore.Defaults;
+using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using SkiaSharp;
 using Omega_Ground_Control_Station.Services;
 
 namespace Omega_Ground_Control_Station.ViewModels;
@@ -20,7 +26,59 @@ public sealed partial class StreamRow : ObservableObject
     private string value = "—";
 }
 
-/// <summary>The latest frame of one stream.</summary>
+/// <summary>The history of one numeric field.</summary>
+public sealed class StreamChart
+{
+    /// <summary>Points kept per chart, ten minutes at 1 Hz.</summary>
+    private const int Capacity = 600;
+
+    private readonly ObservableCollection<ObservablePoint> _points = new();
+
+    public StreamChart(StreamField field, int column)
+    {
+        Column = column;
+        Title = field.Unit.Length > 0 ? $"{field.Name} ({field.Unit})" : field.Name;
+        Series =
+        [
+            new LineSeries<ObservablePoint>
+            {
+                Name = field.Name,
+                Values = _points,
+                Stroke = new SolidColorPaint(SKColors.DarkBlue, 3f),
+                Fill = null,
+                GeometryFill = null,
+                GeometryStroke = null,
+                GeometrySize = 0d,
+                LineSmoothness = 0d,
+            },
+        ];
+        // No fixed minimum: altitude, acceleration and longitude can all be negative.
+        XAxes = [new Axis { TextSize = 14d, Labeler = static v => v.ToString("0", CultureInfo.InvariantCulture) }];
+        YAxes = [new Axis { TextSize = 14d, Labeler = static v => v.ToString("0.###", CultureInfo.InvariantCulture) }];
+    }
+
+    /// <summary>Position of the field's value in the frame's value list.</summary>
+    public int Column { get; }
+
+    public string Title { get; }
+
+    public ISeries[] Series { get; }
+
+    public Axis[] XAxes { get; }
+
+    public Axis[] YAxes { get; }
+
+    public IReadOnlyList<ObservablePoint> Points => _points;
+
+    public void Push(double seconds, double value)
+    {
+        _points.Add(new ObservablePoint(seconds, value));
+        if (_points.Count > Capacity)
+            _points.RemoveAt(0);
+    }
+}
+
+/// <summary>The latest frame and the plotted history of one stream.</summary>
 public sealed partial class StreamCard : ObservableObject
 {
     public StreamCard(StreamDefinition definition, bool isPrimary)
@@ -31,7 +89,20 @@ public sealed partial class StreamCard : ObservableObject
             .OrderBy(column => column.Index)
             .Select(column => new StreamRow(column.Name, column.Unit))
             .ToList();
+
+        // Counters, identifiers and coordinates are read, not plotted; position is on the map.
+        Charts = definition.Fields
+            .OrderBy(column => column.Index)
+            .Select((column, position) => (column, position))
+            .Where(item => item.column.IsNumeric && item.column.Role is not (
+                FieldRoles.TeamId or FieldRoles.PacketCount or FieldRoles.Latitude or FieldRoles.Longitude))
+            .Select(item => new StreamChart(item.column, item.position))
+            .ToList();
     }
+
+    public IReadOnlyList<StreamChart> Charts { get; }
+
+    private DateTimeOffset? _firstAt;
 
     public string Name { get; }
 
@@ -56,6 +127,15 @@ public sealed partial class StreamCard : ObservableObject
 
         Frames++;
         LastAt = packet.ReceivedAt;
+        _firstAt ??= packet.ReceivedAt;
+        double seconds = (packet.ReceivedAt - _firstAt.Value).TotalSeconds;
+
+        foreach (StreamChart chart in Charts)
+        {
+            if (chart.Column < packet.Values.Count && packet.Values[chart.Column].Number is { } number)
+                chart.Push(seconds, number);
+        }
+
         Refresh(DateTimeOffset.UtcNow);
     }
 
