@@ -99,7 +99,8 @@ public sealed partial class TelemetryParser
                 return ParseResult.Fail(ParseError.EnvelopeMissing,
                     $"Strict envelope requires header '{Options.Header}' and footer '{Options.Footer}'.", raw);
         }
-        else if (headerPresent != footerPresent)
+        // Half an envelope only exists when the wire declares both ends.
+        else if (headerPresent != footerPresent && Options.Header.Length > 0 && Options.Footer.Length > 0)
         {
             return ParseResult.Fail(ParseError.EnvelopeMissing,
                 $"Half envelope: headerPresent={headerPresent}, footerPresent={footerPresent}.", raw);
