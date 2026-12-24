@@ -410,15 +410,30 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         // Container series + chips. Values are converted for display; the wire and logs
         // remain canonical metric.
-        _containerAltitude.Push(x, Units.Altitude(container.Altitude, units));
-        _containerTemperature.Push(x, Units.Temperature(container.Temperature, units));
-        _containerVoltage.Push(x, container.Voltage);
-        _gpsAltitude.Push(x, Units.Altitude(container.GpsAltitude, units));
+        // A value the frame does not carry leaves its chart and chip as they were.
+        if (packet.Has(FieldRoles.Altitude))
+        {
+            _containerAltitude.Push(x, Units.Altitude(container.Altitude, units));
+            _altitudeChip.Value = Units.FormatAltitude(container.Altitude, units);
+        }
 
-        _altitudeChip.Value = Units.FormatAltitude(container.Altitude, units);
-        _temperatureChip.Value = Units.FormatTemperature(container.Temperature, units);
-        _voltageChip.Value = F(container.Voltage, "0.00");
-        _gpsChip.Value = Units.FormatAltitude(container.GpsAltitude, units);
+        if (packet.Has(FieldRoles.Temperature))
+        {
+            _containerTemperature.Push(x, Units.Temperature(container.Temperature, units));
+            _temperatureChip.Value = Units.FormatTemperature(container.Temperature, units);
+        }
+
+        if (packet.Has(FieldRoles.Voltage))
+        {
+            _containerVoltage.Push(x, container.Voltage);
+            _voltageChip.Value = F(container.Voltage, "0.00");
+        }
+
+        if (packet.Has(FieldRoles.GpsAltitude))
+        {
+            _gpsAltitude.Push(x, Units.Altitude(container.GpsAltitude, units));
+            _gpsChip.Value = Units.FormatAltitude(container.GpsAltitude, units);
+        }
 
         // Payload series + chips; a short payload list (should not happen — the parser
         // emits one entry per schema block) just leaves the remaining charts at zero.

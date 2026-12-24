@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Gcs.Core.Geo;
 using Gcs.Core.Models;
+using Gcs.Core.Parsing;
 using Gcs.Core.Storage;
 
 namespace Gcs.Logging;
@@ -343,18 +344,19 @@ public sealed class FlightSessionRecorder : IDisposable
                         FrameWriteOptions));
                 }
 
-                double? minAltitude = _manifest.MinAltitude is double min
-                    ? Math.Min(min, c.Altitude)
-                    : c.Altitude;
-                double? maxAltitude = _manifest.MaxAltitude is double max
-                    ? Math.Max(max, c.Altitude)
-                    : c.Altitude;
-                int? minSatellites = _manifest.MinSatellites is int minSat
-                    ? Math.Min(minSat, c.GpsSatellites)
-                    : c.GpsSatellites;
-                int? maxSatellites = _manifest.MaxSatellites is int maxSat
-                    ? Math.Max(maxSat, c.GpsSatellites)
-                    : c.GpsSatellites;
+                // Other streams are kept for replay only: the summary and the track
+                // describe one vehicle.
+                if (!packet.IsPrimary)
+                    return true;
+
+                double? minAltitude = !packet.Has(FieldRoles.Altitude) ? _manifest.MinAltitude
+                    : _manifest.MinAltitude is double min ? Math.Min(min, c.Altitude) : c.Altitude;
+                double? maxAltitude = !packet.Has(FieldRoles.Altitude) ? _manifest.MaxAltitude
+                    : _manifest.MaxAltitude is double max ? Math.Max(max, c.Altitude) : c.Altitude;
+                int? minSatellites = !packet.Has(FieldRoles.Satellites) ? _manifest.MinSatellites
+                    : _manifest.MinSatellites is int minSat ? Math.Min(minSat, c.GpsSatellites) : c.GpsSatellites;
+                int? maxSatellites = !packet.Has(FieldRoles.Satellites) ? _manifest.MaxSatellites
+                    : _manifest.MaxSatellites is int maxSat ? Math.Max(maxSat, c.GpsSatellites) : c.GpsSatellites;
 
                 _manifest = _manifest with
                 {
