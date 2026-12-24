@@ -535,7 +535,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         AttitudeRoll = attitude.Roll;
 
         // A frame without a position keeps the last one rather than jumping to 0/0.
-        if (packet.Has(FieldRoles.Latitude) && packet.Has(FieldRoles.Longitude))
+        if (packet.SuppliesPosition && packet.Has(FieldRoles.Latitude) && packet.Has(FieldRoles.Longitude))
         {
             ContainerLatitude = packet.Container.Latitude;
             ContainerLongitude = packet.Container.Longitude;
@@ -553,8 +553,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     /// </summary>
     private void OnStreamFrame(object? sender, TelemetryPacket packet)
     {
+        // The primary stream is handled above; this is for a position that comes elsewhere.
         if (packet.IsPrimary
-            || _services.Profile.Streams.FirstOrDefault()?.Fields.Any(f => f.Role == FieldRoles.Latitude) != false
+            || !packet.SuppliesPosition
             || !packet.Has(FieldRoles.Latitude)
             || !packet.Has(FieldRoles.Longitude))
         {

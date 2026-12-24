@@ -48,6 +48,7 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Swapped when the team id changes (see <see cref="Save"/>).</summary>
     private TelemetryParser _parser;
     private bool _loggerHasStreams;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _streamSeen = new();
 
     /// <summary>The active link (or failover chain); swapped when the link config changes.</summary>
     private LinkManager _links;
@@ -250,6 +251,18 @@ public sealed class GcsAppServices : IDisposable
     /// </summary>
     public event EventHandler<TelemetryPacket>? StreamFrameAccepted;
 
+    /// <summary>Time since the last live frame of a stream; null when never heard.</summary>
+    public TimeSpan? StreamAge(string stream)
+        => _streamSeen.TryGetValue(stream, out DateTimeOffset at) ? DateTimeOffset.UtcNow - at : null;
+
+    /// <summary>Raised when recorded data is cleared before or after a session review.</summary>
+    public event EventHandler? HistoryReset;
+
+    public void ResetHistory() => HistoryReset?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Raised when the MQTT broker is reached again.</summary>
+    public event EventHandler? MqttRecovered;
+
     /// <summary>Link frame rejected by the parser; carries the reason and the counters.</summary>
     public event EventHandler<ParseResult>? FrameRejected;
 
@@ -367,6 +380,7 @@ public sealed class GcsAppServices : IDisposable
             // Parser: rebuilt so the schema matches the new wire format.
             _parser = CreateParser(Settings, profile);
             Sequence.Reset();
+            _streamSeen.Clear();
 
             // CSV logger: one payload log per payload block, so the count change
             // forces a rotation onto files that match the new profile.
@@ -921,6 +935,9 @@ public sealed class GcsAppServices : IDisposable
                 DateTimeOffset now = DateTimeOffset.UtcNow;
                 _silentLink.Progress(now);
 
+                if (packet.Stream is { } source)
+                    _streamSeen[source] = now;
+
                 if (packet.IsPrimary)
                 {
                     LastLivePacket = packet;
@@ -978,7 +995,7 @@ public sealed class GcsAppServices : IDisposable
     {
         ContainerTelemetry container = packet.Container;
 
-        if (!string.Equals(_lastMode, container.Mode, StringComparison.Ordinal))
+        if (packet.Has(FieldRoles.Mode) && !string.Equals(_lastMode, container.Mode, StringComparison.Ordinal))
         {
             string? previous = _lastMode;
             _lastMode = container.Mode;
@@ -992,7 +1009,8 @@ public sealed class GcsAppServices : IDisposable
             }
         }
 
-        if (!string.Equals(_lastSoftwareState, container.SoftwareState, StringComparison.Ordinal))
+        if (packet.Has(FieldRoles.State)
+            && !string.Equals(_lastSoftwareState, container.SoftwareState, StringComparison.Ordinal))
         {
             string? previous = _lastSoftwareState;
             _lastSoftwareState = container.SoftwareState;
@@ -1077,10 +1095,13 @@ public sealed class GcsAppServices : IDisposable
             return frame.Command;
 
         var value = new Dictionary<string, string> { ["value"] = frame.PacketType };
-        return Profile.Wire.Header
-            + CommandTemplate.Render(template, ',', Settings.TeamId?.ToString(CultureInfo.InvariantCulture), value)
-            + Profile.Wire.Footer;
+        return Profile.Wire.Frame(
+            CommandTemplate.Render(template, ',', Settings.TeamId?.ToString(CultureInfo.InvariantCulture), value));
     }
+
+    /// <summary>The monitor shows what was really sent.</summary>
+    private string SimulationConsole(ReplayFrameEventArgs frame, string wire)
+        => Profile.SimulationCommand is null ? frame.ConsoleLine : wire.TrimEnd('\r', '\n') + "\n";
 
     private void OnReplayFrameEmitted(object? sender, ReplayFrameEventArgs e)
     {
@@ -1105,12 +1126,13 @@ public sealed class GcsAppServices : IDisposable
                 string command = SimulationWire(e);
                 _links.Send(command);
                 RawRecorder.Write(RawLineKind.Replay, command);
-                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
+                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + SimulationConsole(e, command));
                 break;
 
             case UplinkDecision.Local:
-                RawRecorder.Write(RawLineKind.Replay, SimulationWire(e));
-                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
+                string local = SimulationWire(e);
+                RawRecorder.Write(RawLineKind.Replay, local);
+                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + SimulationConsole(e, local));
                 break;
         }
 
@@ -1327,7 +1349,11 @@ public sealed class GcsAppServices : IDisposable
         MqttFaulted?.Invoke(this, message);
     }
 
-    private void PublisherRecovered(object? sender, EventArgs e) => Alarms.Clear("mqtt.down");
+    private void PublisherRecovered(object? sender, EventArgs e)
+    {
+        Alarms.Clear("mqtt.down");
+        MqttRecovered?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Re-creates the CSV logger when the team id changed so the file names follow it.

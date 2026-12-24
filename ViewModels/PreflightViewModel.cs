@@ -49,6 +49,7 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
         LinkCheck = new PreflightCheckViewModel("Link", required: true);
         DataCheck = new PreflightCheckViewModel("Telemetry", required: true);
         GpsCheck = new PreflightCheckViewModel("GPS", required: true);
+        SourcesCheck = new PreflightCheckViewModel("Sources", required: false);
         LogsCheck = new PreflightCheckViewModel("Logs", required: false);
         SessionCheck = new PreflightCheckViewModel("Session", required: false);
         DiskCheck = new PreflightCheckViewModel("Disk", required: true);
@@ -57,7 +58,7 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
         {
             LinkCheck,
             DataCheck,
-            GpsCheck,
+            GpsCheck, SourcesCheck,
             LogsCheck,
             SessionCheck,
             DiskCheck,
@@ -79,6 +80,8 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
     public PreflightCheckViewModel DataCheck { get; }
 
     public PreflightCheckViewModel GpsCheck { get; }
+
+    public PreflightCheckViewModel SourcesCheck { get; }
 
     public PreflightCheckViewModel LogsCheck { get; }
 
@@ -244,6 +247,17 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
                 ? "No GPS frame yet"
                 : $"{container.GpsSatellites} satellites"
                   + (GeoDistance.HasFix(container.Latitude, container.Longitude) ? " · fix" : " · no fix"));
+
+        // Each declared source by itself: the vehicle can be heard while a second is silent.
+        var sources = _services.Profile.Streams
+            .Select(stream => (stream.Name, Age: _services.StreamAge(stream.Name)))
+            .ToList();
+        bool allHeard = sources.All(item => item.Age is { } heard && heard <= TimeSpan.FromSeconds(3));
+        SourcesCheck.Set(allHeard ? "ok" : "warn", sources.Count == 0
+            ? "Single telemetry source"
+            : string.Join(" · ", sources.Select(item => item.Age is { } heard
+                ? $"{item.Name} {heard.TotalSeconds:0.0} s ago"
+                : $"{item.Name} not heard")));
 
         int streams = _logs.Switches.Count;
         int armed = _logs.Switches.Count(item => item.LogOn);

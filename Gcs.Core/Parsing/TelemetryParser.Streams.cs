@@ -96,6 +96,7 @@ public sealed partial class TelemetryParser
             RawFields = fields,
             Stream = stream.Name,
             IsPrimary = position == 0,
+            SuppliesPosition = stream.Name == Schema.PositionStream,
             Values = values,
             Roles = roles,
         }, raw, fields);

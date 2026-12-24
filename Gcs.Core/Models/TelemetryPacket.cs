@@ -20,6 +20,9 @@ public sealed record TelemetryPacket
     /// </summary>
     public bool IsPrimary { get; init; } = true;
 
+    /// <summary>Whether the map and the recorded track take their position from this frame.</summary>
+    public bool SuppliesPosition { get; init; } = true;
+
     /// <summary>Every declared value of a stream frame, in wire order.</summary>
     public IReadOnlyList<StreamValue> Values { get; init; } = Array.Empty<StreamValue>();
 

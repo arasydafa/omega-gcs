@@ -344,32 +344,31 @@ public sealed class FlightSessionRecorder : IDisposable
                         FrameWriteOptions));
                 }
 
-                // Other streams are kept for replay only: the summary and the track
-                // describe one vehicle.
-                if (!packet.IsPrimary)
-                    return true;
+                // Every frame is saved for replay. The summary describes the primary
+                // source, the track whichever source reports a position.
+                _manifest = _manifest with { Frames = _manifest.Frames + 1 };
 
-                double? minAltitude = !packet.Has(FieldRoles.Altitude) ? _manifest.MinAltitude
+                double? minAltitude = !packet.IsPrimary || !packet.Has(FieldRoles.Altitude) ? _manifest.MinAltitude
                     : _manifest.MinAltitude is double min ? Math.Min(min, c.Altitude) : c.Altitude;
-                double? maxAltitude = !packet.Has(FieldRoles.Altitude) ? _manifest.MaxAltitude
+                double? maxAltitude = !packet.IsPrimary || !packet.Has(FieldRoles.Altitude) ? _manifest.MaxAltitude
                     : _manifest.MaxAltitude is double max ? Math.Max(max, c.Altitude) : c.Altitude;
-                int? minSatellites = !packet.Has(FieldRoles.Satellites) ? _manifest.MinSatellites
+                int? minSatellites = !packet.SuppliesPosition || !packet.Has(FieldRoles.Satellites) ? _manifest.MinSatellites
                     : _manifest.MinSatellites is int minSat ? Math.Min(minSat, c.GpsSatellites) : c.GpsSatellites;
-                int? maxSatellites = !packet.Has(FieldRoles.Satellites) ? _manifest.MaxSatellites
+                int? maxSatellites = !packet.SuppliesPosition || !packet.Has(FieldRoles.Satellites) ? _manifest.MaxSatellites
                     : _manifest.MaxSatellites is int maxSat ? Math.Max(maxSat, c.GpsSatellites) : c.GpsSatellites;
 
                 _manifest = _manifest with
                 {
-                    Frames = _manifest.Frames + 1,
                     MinAltitude = minAltitude,
                     MaxAltitude = maxAltitude,
                     MinSatellites = minSatellites,
                     MaxSatellites = maxSatellites,
-                    LastMode = c.Mode,
-                    LastSoftwareState = c.SoftwareState,
+                    LastMode = packet.IsPrimary && packet.Has(FieldRoles.Mode) ? c.Mode : _manifest.LastMode,
+                    LastSoftwareState = packet.IsPrimary && packet.Has(FieldRoles.State)
+                        ? c.SoftwareState : _manifest.LastSoftwareState,
                 };
 
-                if (HasUsableFix(c))
+                if (packet.SuppliesPosition && HasUsableFix(c))
                 {
                     if (_lastLatitude is double previousLat && _lastLongitude is double previousLon)
                         _distance += GeoDistance.HaversineMetres(previousLat, previousLon, c.Latitude, c.Longitude);
@@ -389,13 +388,13 @@ public sealed class FlightSessionRecorder : IDisposable
                         packet.ReceivedAt.ToString("O", CultureInfo.InvariantCulture),
                         c.Latitude.ToString("R", CultureInfo.InvariantCulture),
                         c.Longitude.ToString("R", CultureInfo.InvariantCulture),
-                        c.Altitude.ToString("R", CultureInfo.InvariantCulture),
-                        c.PacketCount.ToString(CultureInfo.InvariantCulture),
+                        packet.Has(FieldRoles.Altitude) ? c.Altitude.ToString("R", CultureInfo.InvariantCulture) : "",
+                        packet.Has(FieldRoles.PacketCount) ? c.PacketCount.ToString(CultureInfo.InvariantCulture) : "",
                         Sanitize(c.Mode),
-                        c.GpsSatellites.ToString(CultureInfo.InvariantCulture),
+                        packet.Has(FieldRoles.Satellites) ? c.GpsSatellites.ToString(CultureInfo.InvariantCulture) : "",
                         Sanitize(c.SoftwareState),
-                        c.Voltage.ToString("R", CultureInfo.InvariantCulture),
-                        c.Temperature.ToString("R", CultureInfo.InvariantCulture)));
+                        packet.Has(FieldRoles.Voltage) ? c.Voltage.ToString("R", CultureInfo.InvariantCulture) : "",
+                        packet.Has(FieldRoles.Temperature) ? c.Temperature.ToString("R", CultureInfo.InvariantCulture) : ""));
                 }
 
                 if (++_pendingWrites >= 25)
@@ -609,11 +608,13 @@ public sealed class FlightSessionRecorder : IDisposable
 
                 if (!TryParseUtc(cells[0], out DateTimeOffset at)
                     || !double.TryParse(cells[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double latitude)
-                    || !double.TryParse(cells[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double longitude)
-                    || !double.TryParse(cells[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double altitude))
+                    || !double.TryParse(cells[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double longitude))
                 {
                     continue;
                 }
+
+                // A source may report a position without an altitude.
+                _ = double.TryParse(cells[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double altitude);
 
                 _ = int.TryParse(cells[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int packets);
                 _ = int.TryParse(cells[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out int satellites);
