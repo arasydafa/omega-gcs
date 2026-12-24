@@ -110,7 +110,9 @@ public sealed class StreamPipelineTests : IDisposable
         Assert.True(
             SpinWait.SpinUntil(() => Volatile.Read(ref all) == 5, TimeSpan.FromSeconds(10)),
             $"Got {all} stream frames; rejected: {string.Join(" | ", rejected)}; lines: {string.Join(" | ", lines)}; " +
-            $"profile: {_services.Profile.Name}; link up: {_services.LinkConnected}");
+            $"profile: {_services.Profile.Name}; link up: {_services.LinkConnected}; " +
+            $"pool threads: {ThreadPool.ThreadCount}, queued: {ThreadPool.PendingWorkItemCount}, " +
+            $"done: {ThreadPool.CompletedWorkItemCount}");
         _services.CsvLogger.Stop(CsvLogKind.Container);
 
         // No dispatcher runs here, so hand the cards their frames directly.
