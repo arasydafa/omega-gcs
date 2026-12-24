@@ -96,6 +96,11 @@ public sealed class UiSmokeTests
         {
             viewModel.Dispose();
             app.Shutdown();
+
+            // This thread never pumps messages. Charts marshal their updates to it from
+            // the thread pool and would wait forever, starving the tests that follow;
+            // shutting the dispatcher down releases them.
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
         }
     }
 
