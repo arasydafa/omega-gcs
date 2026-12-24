@@ -8,28 +8,49 @@ namespace Gcs.Transport.Mqtt;
 /// Parity with the base GUI's "MQTT thread": publishing never happens on the serial
 /// callback (or the UI thread) — frames are enqueued and drained by a single background
 /// task that owns all broker I/O. If the broker is unreachable the failure is reported
-/// through <see cref="Faulted"/> instead of taking anything down.
+/// through <see cref="Faulted"/> once, and the worker keeps retrying with a growing
+/// delay; frames wait in a bounded queue that drops the oldest when it is full.
 /// </summary>
 public sealed class MqttTelemetryPublisher : IAsyncDisposable
 {
+    /// <summary>Frames kept while the broker is away, about 40 minutes at 4 Hz.</summary>
+    private const int QueueCapacity = 10_000;
+
+    private readonly Func<int, TimeSpan> _retryDelay;
     private readonly MqttOptions _options;
     private readonly IMqttTransport _transport;
     private readonly object _gate = new();
 
     private Channel<string>? _channel;
     private Task? _worker;
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _stopping;
     private bool _disposed;
     private long _published;
     private long _dropped;
 
-    public MqttTelemetryPublisher(MqttOptions options, IMqttTransport? transport = null)
-        => (_options, _transport) = (options ?? new MqttOptions(), transport ?? new MqttnetTransport());
+    public MqttTelemetryPublisher(
+        MqttOptions options,
+        IMqttTransport? transport = null,
+        Func<int, TimeSpan>? retryDelay = null)
+    {
+        _options = options ?? new MqttOptions();
+        _transport = transport ?? new MqttnetTransport();
+        _retryDelay = retryDelay ?? DefaultRetryDelay;
+    }
 
-    /// <summary>Raised on the worker thread when connecting or publishing fails.</summary>
+    private static TimeSpan DefaultRetryDelay(int failures)
+        => TimeSpan.FromSeconds(failures switch { 1 => 1, 2 => 2, 3 => 5, 4 => 10, _ => 30 });
+
+    /// <summary>Raised on the worker thread when the broker is first lost.</summary>
     public event EventHandler<string>? Faulted;
 
+    /// <summary>Raised on the worker thread when the broker is reached again after a loss.</summary>
+    public event EventHandler? Recovered;
+
     public bool IsRunning { get; private set; }
+
+    /// <summary>True while the broker connection is up.</summary>
+    public bool IsConnected { get; private set; }
 
     public long PublishedCount => Interlocked.Read(ref _published);
 
@@ -46,20 +67,22 @@ public sealed class MqttTelemetryPublisher : IAsyncDisposable
             if (_disposed || !_options.Enabled || IsRunning)
                 return _options.Enabled && IsRunning;
 
-            _cts = new CancellationTokenSource();
-            var channel = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
-            {
-                SingleReader = true,
-                SingleWriter = false,
-            });
+            _stopping = new CancellationTokenSource();
+            var channel = Channel.CreateBounded<string>(
+                new BoundedChannelOptions(QueueCapacity)
+                {
+                    FullMode = BoundedChannelFullMode.DropOldest,
+                    SingleReader = true,
+                },
+                _ => Interlocked.Increment(ref _dropped));
             _channel = channel;
-            CancellationToken token = _cts.Token;
+            CancellationToken stopping = _stopping.Token;
 
             IsRunning = true;
 
             // Capture the channel/token in locals. StopAsync clears the fields as part of
             // its handshake; the worker must not read them again after the task starts.
-            _worker = Task.Run(() => RunAsync(channel, token));
+            _worker = Task.Run(() => RunAsync(channel.Reader, stopping));
             return true;
         }
     }
@@ -83,7 +106,7 @@ public sealed class MqttTelemetryPublisher : IAsyncDisposable
     public async Task StopAsync()
     {
         Task? worker;
-        CancellationTokenSource? cts;
+        CancellationTokenSource? stopping;
 
         lock (_gate)
         {
@@ -91,12 +114,15 @@ public sealed class MqttTelemetryPublisher : IAsyncDisposable
                 return;
 
             worker = _worker;
-            cts = _cts;
+            stopping = _stopping;
             _channel?.Writer.TryComplete();
             _worker = null;
-            _cts = null;
+            _stopping = null;
             _channel = null;
         }
+
+        // Ends a retry wait at once; a healthy connection still drains its queue.
+        stopping?.Cancel();
 
         try
         {
@@ -108,8 +134,7 @@ public sealed class MqttTelemetryPublisher : IAsyncDisposable
         }
         finally
         {
-            cts?.Cancel();
-            cts?.Dispose();
+            stopping?.Dispose();
             IsRunning = false;
         }
     }
@@ -127,49 +152,85 @@ public sealed class MqttTelemetryPublisher : IAsyncDisposable
         await _transport.DisposeAsync().ConfigureAwait(false);
     }
 
-    private async Task RunAsync(Channel<string> channel, CancellationToken cancellationToken)
+    private async Task RunAsync(ChannelReader<string> reader, CancellationToken stopping)
     {
+        string? pending = null;
+        int failures = 0;
+        bool lost = false;
+
+        while (true)
+        {
+            try
+            {
+                await _transport.ConnectAsync(_options, CancellationToken.None).ConfigureAwait(false);
+                IsConnected = true;
+                if (lost)
+                {
+                    lost = false;
+                    Recovered?.Invoke(this, EventArgs.Empty);
+                }
+
+                while (true)
+                {
+                    if (pending is null)
+                    {
+                        if (!await reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
+                        {
+                            await DisconnectQuietlyAsync().ConfigureAwait(false);
+                            return;
+                        }
+
+                        if (!reader.TryRead(out pending))
+                            continue;
+                    }
+
+                    await _transport.PublishAsync(_options.Topic, pending, CancellationToken.None)
+                        .ConfigureAwait(false);
+                    pending = null;
+                    failures = 0;
+                    Interlocked.Increment(ref _published);
+                }
+            }
+            catch (Exception ex)
+            {
+                failures++;
+                if (!lost)
+                {
+                    lost = true;
+                    IsConnected = false;
+                    Faulted?.Invoke(this, ex.Message);
+                }
+
+                await DisconnectQuietlyAsync().ConfigureAwait(false);
+
+                try
+                {
+                    await Task.Delay(_retryDelay(failures), stopping).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
+        }
+
+        // Stopped while the broker was away: what is still queued will never be sent.
+        if (pending is not null)
+            Interlocked.Increment(ref _dropped);
+        while (reader.TryRead(out _))
+            Interlocked.Increment(ref _dropped);
+    }
+
+    private async Task DisconnectQuietlyAsync()
+    {
+        IsConnected = false;
         try
         {
-            await _transport.ConnectAsync(_options, cancellationToken).ConfigureAwait(false);
-
-            await foreach (string payload in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
-            {
-                await _transport.PublishAsync(_options.Topic, payload, cancellationToken).ConfigureAwait(false);
-                Interlocked.Increment(ref _published);
-            }
-
             await _transport.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch
         {
-            // Stop requested: drain was cancelled, tear the link down quietly.
-            try
-            {
-                await _transport.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            catch
-            {
-                // Already gone.
-            }
-        }
-        catch (Exception ex)
-        {
-            lock (_gate)
-            {
-                IsRunning = false;
-            }
-
-            Faulted?.Invoke(this, ex.Message);
-
-            try
-            {
-                await _transport.DisposeAsync().ConfigureAwait(false);
-            }
-            catch
-            {
-                // Nothing further we can do.
-            }
+            // Already gone.
         }
     }
 }

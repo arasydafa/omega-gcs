@@ -112,6 +112,7 @@ public sealed class GcsAppServices : IDisposable
 
         Mqtt = CreatePublisher(Settings);
         Mqtt.Faulted += PublisherFaultedRelay;
+        Mqtt.Recovered += PublisherRecovered;
 
         SimulationSource = new CsvTelemetrySource();
         Replay = new ReplayEngine { TeamId = Settings.TeamId };
@@ -551,6 +552,13 @@ public sealed class GcsAppServices : IDisposable
                 lock (_reconnectGate)
                 {
                     opened = !_disposed && _links.Open();
+                }
+
+                // Disconnect pressed while the link was still opening wins.
+                if (opened && !_wantLink)
+                {
+                    _links.Close();
+                    break;
                 }
 
                 if (opened)
@@ -1238,9 +1246,12 @@ public sealed class GcsAppServices : IDisposable
         var previous = Mqtt;
         var wasRunning = previous.IsRunning;
         previous.Faulted -= PublisherFaultedRelay;
+        previous.Recovered -= PublisherRecovered;
+        Alarms.Clear("mqtt.down");
 
         Mqtt = CreatePublisher(settings);
         Mqtt.Faulted += PublisherFaultedRelay;
+        Mqtt.Recovered += PublisherRecovered;
 
         // Saving settings must not silently stop a link that is already publishing.
         if (wasRunning && Mqtt.Enabled)
@@ -1263,7 +1274,13 @@ public sealed class GcsAppServices : IDisposable
     }
 
     private void PublisherFaultedRelay(object? sender, string message)
-        => MqttFaulted?.Invoke(this, message);
+    {
+        Alarms.Raise("mqtt.down", AlarmSeverity.Warning, "MQTT BROKER UNREACHABLE",
+            $"{message} Retrying.");
+        MqttFaulted?.Invoke(this, message);
+    }
+
+    private void PublisherRecovered(object? sender, EventArgs e) => Alarms.Clear("mqtt.down");
 
     /// <summary>
     /// Re-creates the CSV logger when the team id changed so the file names follow it.
