@@ -1,0 +1,88 @@
+// CanSat 2027: container and PocketQube telemetry, in the column order of the mission
+// guide's judge files. Commands are this pack's own format; the guide lets each team
+// choose. IMAGE_STABILIZATION and SCIENCE_EXP are one column each here: if the
+// firmware sends more, declare them as extra fields.
+{
+  "version": 1,
+  "name": "CanSat 2027",
+  "wire": { "header": "", "footer": "", "delimiter": ",", "requireFieldCount": 0 },
+  "streams": [
+    {
+      "name": "container", "matchIndex": 0, "matchSuffix": "C",
+      "exportFile": "Flight_{team}C.csv",
+      "fields": [
+        { "name": "ID", "index": 0, "role": "teamId" },
+        { "name": "MISSION_TIME", "index": 1, "unit": "s", "role": "missionTime" },
+        { "name": "PACKET_COUNT", "index": 2, "type": "int", "role": "packetCount" },
+        { "name": "COMMAND_COUNT", "index": 3, "type": "int" },
+        { "name": "MODE", "index": 4, "role": "mode" },
+        { "name": "ALTITUDE", "index": 5, "type": "double", "unit": "m", "role": "altitude" },
+        { "name": "PRESSURE", "index": 6, "type": "double", "unit": "Pa" },
+        { "name": "TEMPERATURE", "index": 7, "type": "double", "unit": "C", "role": "temperature" },
+        { "name": "BATT_V", "index": 8, "type": "double", "unit": "V", "role": "voltage" },
+        { "name": "BATT_I", "index": 9, "type": "double", "unit": "mA" },
+        { "name": "MECH_STATE", "index": 10 },
+        { "name": "STATE", "index": 11, "role": "state" },
+        { "name": "CMD_ECHO", "index": 12, "role": "commandEcho" }
+      ]
+    },
+    {
+      "name": "pocketqube", "matchIndex": 0, "matchSuffix": "P",
+      "exportFile": "Flight_{team}P.csv",
+      "fields": [
+        { "name": "ID", "index": 0, "role": "teamId" },
+        { "name": "MODE", "index": 1, "role": "mode" },
+        { "name": "MISSION_TIME", "index": 2, "unit": "s", "role": "missionTime" },
+        { "name": "PACKET_COUNT", "index": 3, "type": "int", "role": "packetCount" },
+        { "name": "COMMAND_COUNT", "index": 4, "type": "int" },
+        { "name": "ALTITUDE", "index": 5, "type": "double", "unit": "m", "role": "altitude" },
+        { "name": "TEMPERATURE", "index": 6, "type": "double", "unit": "C", "role": "temperature" },
+        { "name": "PRESSURE", "index": 7, "type": "double", "unit": "Pa" },
+        { "name": "VOLTAGE", "index": 8, "type": "double", "unit": "V", "role": "voltage" },
+        { "name": "CURRENT", "index": 9, "type": "double", "unit": "mA" },
+        { "name": "GNSS_TIME", "index": 10, "role": "gpsTime" },
+        { "name": "GNSS_ALTITUDE", "index": 11, "type": "double", "unit": "m", "role": "gpsAltitude" },
+        { "name": "GNSS_LATITUDE", "index": 12, "type": "double", "unit": "deg", "role": "latitude" },
+        { "name": "GNSS_LONGITUDE", "index": 13, "type": "double", "unit": "deg", "role": "longitude" },
+        { "name": "GNSS_SATS", "index": 14, "type": "int", "role": "satellites" },
+        { "name": "ROT_RATE_X", "index": 15, "type": "double", "unit": "deg/s" },
+        { "name": "ROT_RATE_Y", "index": 16, "type": "double", "unit": "deg/s" },
+        { "name": "ROT_RATE_Z", "index": 17, "type": "double", "unit": "deg/s" },
+        { "name": "ACCEL_X", "index": 18, "type": "double", "unit": "m/s2" },
+        { "name": "ACCEL_Y", "index": 19, "type": "double", "unit": "m/s2" },
+        { "name": "ACCEL_Z", "index": 20, "type": "double", "unit": "m/s2" },
+        { "name": "MAG_X", "index": 21, "type": "double", "unit": "mG" },
+        { "name": "MAG_Y", "index": 22, "type": "double", "unit": "mG" },
+        { "name": "MAG_Z", "index": 23, "type": "double", "unit": "mG" },
+        { "name": "SOLAR_1", "index": 24, "type": "double", "unit": "V" },
+        { "name": "SOLAR_2", "index": 25, "type": "double", "unit": "V" },
+        { "name": "MECH_STATE", "index": 26 },
+        { "name": "CMD_ECHO", "index": 27, "role": "commandEcho" },
+        { "name": "IMAGE_STABILIZATION", "index": 28 },
+        { "name": "SCIENCE_EXP", "index": 29 }
+      ]
+    }
+  ],
+  "commands": [
+    { "id": "flightOn", "label": "Telemetry ON", "template": "CMD,{team},CX,ON", "sendCount": 3, "confirm": true },
+    { "id": "flightOff", "label": "Telemetry OFF", "template": "CMD,{team},CX,OFF", "sendCount": 3, "confirm": true },
+    { "id": "simEnable", "label": "SIM ENABLE", "template": "CMD,{team},SIM,ENABLE", "sendCount": 3, "confirm": false },
+    { "id": "simActivate", "label": "SIM ACTIVATE", "template": "CMD,{team},SIM,ACTIVATE", "sendCount": 3, "confirm": false },
+    { "id": "simDisable", "label": "SIM DISABLE", "template": "CMD,{team},SIM,DISABLE", "sendCount": 3, "confirm": false },
+    { "id": "calibrate", "label": "CAL (on judge request)", "template": "CMD,{team},CAL", "sendCount": 1, "confirm": true },
+    { "id": "arm", "label": "ARM (on judge request)", "template": "CMD,{team},ARM", "sendCount": 1, "confirm": true },
+    {
+      "id": "mechanism", "label": "Mechanism", "template": "CMD,{team},MEC,{device},{state}", "sendCount": 1, "confirm": true,
+      "parameters": [
+        { "name": "device", "label": "Device" },
+        { "name": "state", "label": "ON or OFF" }
+      ]
+    }
+  ],
+  "states": [
+    { "value": "LAUNCH_PAD", "label": "Launch pad", "severity": "info" },
+    { "value": "ASCENT", "label": "Ascent", "severity": "success" },
+    { "value": "APOGEE", "label": "Apogee", "severity": "success" },
+    { "value": "PQ_RELEASE", "label": "PocketQube released", "severity": "success" }
+  ]
+}
