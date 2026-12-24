@@ -116,7 +116,7 @@ public sealed class CommandLedger
     /// Checks one accepted container frame against every pending command. A command
     /// sent before the baseline frame is not allowed to match an older echo.
     /// </summary>
-    public void Observe(ContainerTelemetry container, DateTimeOffset at)
+    public void Observe(ContainerTelemetry container, DateTimeOffset at, bool hasPacketCount = true)
     {
         if (_disposed)
             return;
@@ -134,6 +134,9 @@ public sealed class CommandLedger
 
                 // A counter reset makes every later frame look older than the send, so
                 // for a reset command a lower count is the expected newer frame.
+                if (!hasPacketCount && entry.BaselinePacketCount > 0)
+                    continue;
+
                 bool counterRestarted = container.PacketCount < entry.BaselinePacketCount
                     && entry.Payload.Contains("RESET", StringComparison.OrdinalIgnoreCase);
 

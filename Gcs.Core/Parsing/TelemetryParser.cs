@@ -18,7 +18,7 @@ namespace Gcs.Core.Parsing;
 /// The parser is stateless apart from the accept/reject counters, and never throws for
 /// malformed input: bad frames are dropped and counted.
 /// </summary>
-public sealed class TelemetryParser
+public sealed partial class TelemetryParser
 {
     /// <summary>Field count of the reference firmware frame.</summary>
     public const int CanonicalFieldCount = 33;
@@ -132,6 +132,9 @@ public sealed class TelemetryParser
             if (checksumError is not null)
                 return ParseResult.Fail(ParseError.ChecksumMismatch, checksumError, raw, fields);
         }
+
+        if (Schema.Streams.Count > 0)
+            return ParseStream(raw, fields);
 
         if (fields.Length <= Schema.MaxIndex)
             return ParseResult.Fail(ParseError.FieldCountMismatch,

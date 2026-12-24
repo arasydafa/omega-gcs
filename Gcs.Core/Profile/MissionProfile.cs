@@ -35,6 +35,13 @@ public sealed record MissionProfile
     /// block itself is mandatory, payloads are optional.</summary>
     public IReadOnlyList<PayloadBinding> Payloads { get; init; } = Array.Empty<PayloadBinding>();
 
+    /// <summary>
+    /// Packet kinds with their own column layouts, for missions with more than one
+    /// device or message type. When present they replace the container/payload
+    /// sections; the first one drives the map and the main readouts.
+    /// </summary>
+    public IReadOnlyList<StreamDefinition> Streams { get; init; } = Array.Empty<StreamDefinition>();
+
     /// <summary>Command templates this mission understands.</summary>
     public IReadOnlyList<CommandDefinition> Commands { get; init; } = Array.Empty<CommandDefinition>();
 
@@ -59,7 +66,9 @@ public sealed record MissionProfile
             errors.Add("Profile name must not be empty.");
 
         ValidateWire(errors);
-        ValidateContainer(errors);
+        if (Streams.Count == 0)
+            ValidateContainer(errors);
+        ValidateStreams(errors);
         ValidatePayloads(errors);
         ValidateCommands(errors);
         ValidateLimits(errors);
@@ -112,6 +121,7 @@ public sealed record MissionProfile
     public TelemetrySchema ToTelemetrySchema()
         => new()
         {
+            Streams = Streams,
             Container = Container
                 .Select(binding => new SchemaField
                 {
@@ -227,6 +237,86 @@ public sealed record MissionProfile
         string? checksumError = FrameChecksum.ValidateSpec(Wire.Checksum, Wire.RequireFieldCount);
         if (checksumError is not null)
             errors.Add(checksumError);
+    }
+
+    private void ValidateStreams(List<string> errors)
+    {
+        if (Streams.Count == 0)
+            return;
+
+        if (Container.Count > 0 || Payloads.Count > 0)
+            errors.Add("A profile declares either streams or container/payload blocks, not both.");
+        if (Wire.RequireFieldCount != 0)
+            errors.Add("Set wire requireFieldCount to 0: each stream has its own length.");
+        if (Wire.LegacyLengthGate)
+            errors.Add("The legacy length gate cannot be used with streams.");
+        if (Wire.Checksum is { LastField: false })
+            errors.Add("With streams, set the checksum to lastField.");
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var exports = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int position = 0;
+
+        foreach (StreamDefinition stream in Streams)
+        {
+            position++;
+            string name = stream.Name;
+            if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                errors.Add($"Stream name '{name}' is empty or not usable in a file name.");
+            else if (!names.Add(name))
+                errors.Add($"Stream '{name}' is declared more than once.");
+
+            bool hasEquals = !string.IsNullOrEmpty(stream.MatchEquals);
+            bool hasSuffix = !string.IsNullOrEmpty(stream.MatchSuffix);
+            if (stream.MatchIndex >= 0 && hasEquals == hasSuffix)
+                errors.Add($"Stream '{name}' needs exactly one of matchEquals or matchSuffix.");
+            else if (stream.MatchIndex < 0 && (hasEquals || hasSuffix))
+                errors.Add($"Stream '{name}' has a match value but no matchIndex.");
+            else if (stream.MatchIndex < 0 && position < Streams.Count)
+                errors.Add($"Stream '{name}' matches every frame, so it must be the last one.");
+
+            if (stream.FieldCount != 0 && stream.FieldCount < stream.RequiredFields)
+                errors.Add($"Stream '{name}' fieldCount is smaller than its highest field index.");
+
+            if (!exports.Add(stream.ExportFileName("team")))
+                errors.Add($"Stream '{name}' would write the same CSV file as another stream.");
+
+            // A profile file is shared between people: it must not choose a folder.
+            if (!string.IsNullOrEmpty(stream.ExportFile)
+                && (stream.ExportFile != Path.GetFileName(stream.ExportFile)
+                    || stream.ExportFile.Contains(':')
+                    || !stream.ExportFile.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)))
+                errors.Add($"Stream '{name}' export file must be a plain .csv file name.");
+
+            if (stream.Fields.Count == 0)
+                errors.Add($"Stream '{name}' declares no fields.");
+
+            var fieldNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var indexes = new HashSet<int>();
+            var roles = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (StreamField field in stream.Fields)
+            {
+                if (string.IsNullOrWhiteSpace(field.Name)
+                    || field.Name.IndexOfAny([',', '\r', '\n']) >= 0
+                    || !fieldNames.Add(field.Name))
+                    errors.Add($"Stream '{name}' has an empty, duplicate or comma-carrying field name '{field.Name}'.");
+
+                if (field.Index < 0 || !indexes.Add(field.Index))
+                    errors.Add($"Stream '{name}' field '{field.Name}' needs its own non-negative index.");
+
+                if (!TryParseFieldType(field.Type, out _))
+                    errors.Add($"Stream '{name}' field '{field.Name}' has unknown type '{field.Type}'.");
+
+                if (field.Role is { } role)
+                {
+                    if (!FieldRoles.All.Contains(role) || !roles.Add(role))
+                        errors.Add($"Stream '{name}' field '{field.Name}' has an unknown or repeated role '{role}'.");
+                    else if (FieldRoles.IsNumeric(role) && !field.IsNumeric)
+                        errors.Add($"Stream '{name}' field '{field.Name}' needs type int or double for role '{role}'.");
+                }
+            }
+        }
     }
 
     private void ValidateContainer(List<string> errors)

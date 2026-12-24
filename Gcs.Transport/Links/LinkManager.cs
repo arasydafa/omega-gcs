@@ -165,23 +165,13 @@ public sealed class LinkManager : IDisposable
                 }
             }
 
-            bool closed;
-            lock (_gate)
-            {
-                closed = _closes != closes;
-            }
-
-            if (closed)
-            {
-                // The operator disconnected while the backup was opening.
-                backup?.Close();
-                return;
-            }
-
             if (backup is null)
             {
                 lock (_gate)
                 {
+                    if (_closes != closes)
+                        return;
+
                     _active = null;
                 }
 
@@ -192,7 +182,13 @@ public sealed class LinkManager : IDisposable
                 return;
             }
 
-            Activate(backup, raiseChanged: true);
+            // False when the operator disconnected while the backup was opening.
+            if (!Activate(backup, raiseChanged: true, unlessClosedSince: closes))
+            {
+                backup.Close();
+                return;
+            }
+
             LastError = null;
         }
         finally
@@ -204,11 +200,15 @@ public sealed class LinkManager : IDisposable
         }
     }
 
-    private void Activate(ITelemetryLink link, bool raiseChanged)
+    private bool Activate(ITelemetryLink link, bool raiseChanged, int? unlessClosedSince = null)
     {
         ITelemetryLink? previous;
         lock (_gate)
         {
+            // Checked under the same lock that sets the link, so Close() cannot slip between.
+            if (unlessClosedSince is int closes && _closes != closes)
+                return false;
+
             previous = _active;
             _active = link;
         }
@@ -220,5 +220,7 @@ public sealed class LinkManager : IDisposable
 
         if (raiseChanged && !ReferenceEquals(previous, link))
             ActiveChanged?.Invoke(this, link);
+
+        return true;
     }
 }
