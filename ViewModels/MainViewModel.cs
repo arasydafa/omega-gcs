@@ -51,6 +51,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CsvData = new CsvDataViewModel(services);
         Sessions = new SessionsViewModel(services, dialogs, State, Map, Graph);
         Events = new EventsViewModel(services);
+        Streams = new StreamsViewModel(services);
         Preflight = new PreflightViewModel(services, Telemetry, Sessions, Logs, dialogs);
 
         Simulation.PropertyChanged += OnReplayStateChanged;
@@ -111,6 +112,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Station event timeline tab (the durable audit record).</summary>
     public EventsViewModel Events { get; }
+
+    public StreamsViewModel Streams { get; }
 
     /// <summary>Operate readiness strip and the one-action flight lifecycle.</summary>
     public PreflightViewModel Preflight { get; }
@@ -260,6 +263,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Camera.Dispose();
         Sessions.Dispose();
         Events.Dispose();
+        Streams.Dispose();
         Preflight.Dispose();
         GC.SuppressFinalize(this);
     }
