@@ -96,7 +96,7 @@ public sealed record StreamDefinition
 
     /// <summary>Columns up to the last named field.</summary>
     [JsonIgnore]
-    public int RequiredFields => Fields.Count == 0 ? 0 : Fields.Max(field => field.Index) + 1;
+    public int RequiredFields => Fields.Count == 0 ? 0 : Fields.Max(column => column.Index) + 1;
 
     [JsonIgnore]
     public int ExpectedFields => FieldCount > 0 ? FieldCount : RequiredFields;
