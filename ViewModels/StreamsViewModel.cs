@@ -53,8 +53,8 @@ public sealed class StreamChart
             },
         ];
         // No fixed minimum: altitude, acceleration and longitude can all be negative.
-        XAxes = [new Axis { TextSize = 14d, Labeler = static v => v.ToString("0.#", CultureInfo.InvariantCulture) }];
-        YAxes = [new Axis { TextSize = 14d, Labeler = static v => v.ToString("0.###", CultureInfo.InvariantCulture) }];
+        XAxes = [new Axis { TextSize = 19d, Labeler = static v => v.ToString("0.#", CultureInfo.InvariantCulture) }];
+        YAxes = [new Axis { TextSize = 19d, Labeler = static v => v.ToString("0.###", CultureInfo.InvariantCulture) }];
     }
 
     /// <summary>Position of the field's value in the frame's value list.</summary>
