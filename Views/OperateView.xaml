@@ -27,9 +27,8 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="2.4*" />
-                <!-- The dock keeps enough height for the input and a few lines on a laptop. -->
-                <RowDefinition Height="*" MinHeight="176" MaxHeight="264" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Preflight: verdict and first blocker on one line; the checks open on demand. -->
@@ -302,7 +301,8 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- Palette: clicking a chip drafts the line into the CMD input below;
@@ -359,38 +359,12 @@
                                 ToolTip="Write the newest ledger payload again after confirmation" />
                     </Grid>
 
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                            <RadioButton x:Name="TabHistory" Content="History" IsChecked="True" GroupName="Dock"
-                                         Foreground="{StaticResource Brush.Text}" FontSize="19" />
-                            <RadioButton x:Name="TabConsole" Content="Console" GroupName="Dock" Margin="0,4,0,0"
-                                         Foreground="{StaticResource Brush.Text}" FontSize="19" />
-                            <Button Content="Clear" Style="{StaticResource Button.Toolbar}" Padding="8,2" Margin="0,6,0,0"
-                                    HorizontalAlignment="Left"
-                                    Command="{Binding Cmd.ClearCommand}" ToolTip="Clear both consoles (raw capture keeps recording)" />
-                        </StackPanel>
-
-                        <!-- Command history: ledger chips, echo and the transcript. -->
-                        <Grid Grid.Column="1">
-                            <Grid.Style>
-                                <Style TargetType="Grid">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsChecked, ElementName=TabConsole}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Grid.Style>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <DockPanel Grid.Row="0">
+                            <DockPanel Grid.Row="2">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                                    <Button Content="{Binding LogToggleText}" Command="{Binding ToggleLogCommand}"
+                                            Style="{StaticResource Button.Toolbar}" Padding="8,0" Margin="0"
+                                            ToolTip="Show or hide the command transcript and link console" />
+                                </StackPanel>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding State.CmdEcho}"
                                            Style="{StaticResource Text.MonoValue}" FontSize="19"
                                            Foreground="{StaticResource Brush.Danger}" Margin="10,0,0,0"
@@ -453,7 +427,31 @@
                                     </StackPanel>
                                 </ScrollViewer>
                             </DockPanel>
-                            <TextBox Grid.Row="1"
+
+                    <!-- Command transcript or link console, one at a time. -->
+                    <DockPanel Grid.Row="3" Height="112" Margin="0,4,0,0"
+                               Visibility="{Binding ShowLog, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel DockPanel.Dock="Left" Margin="0,0,12,0">
+                            <RadioButton x:Name="TabHistory" Content="History" IsChecked="True" GroupName="Dock"
+                                         Foreground="{StaticResource Brush.Text}" FontSize="19" />
+                            <RadioButton x:Name="TabConsole" Content="Console" GroupName="Dock" Margin="0,4,0,0"
+                                         Foreground="{StaticResource Brush.Text}" FontSize="19" />
+                            <Button Content="Clear" Style="{StaticResource Button.Toolbar}" Padding="8,2" Margin="0,6,0,0"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding Cmd.ClearCommand}" ToolTip="Clear both consoles (raw capture keeps recording)" />
+                        </StackPanel>
+                        <Grid>
+                            <Grid>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=TabConsole}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <TextBox
                                      Style="{StaticResource TextBox.Mono}"
                                      IsReadOnly="True"
                                      IsReadOnlyCaretVisible="False"
@@ -462,10 +460,10 @@
                                      AutomationProperties.Name="Command console"
                                      Text="{Binding Cmd.CmdConsoleText, Mode=OneWay}"
                                      FontSize="19" />
-                        </Grid>
+                            </Grid>
 
                         <!-- Link console: what goes over the wire. -->
-                        <Grid Grid.Column="1">
+                        <Grid>
                             <Grid.Style>
                                 <Style TargetType="Grid">
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -608,7 +606,8 @@
                                         AutomationProperties.Name="Copy link console" ToolTip="Copy the visible transcript" />
                             </StackPanel>
                         </Grid>
-                    </Grid>
+                        </Grid>
+                    </DockPanel>
                 </Grid>
             </Border>
         </Grid>
@@ -698,9 +697,6 @@
                                 Margin="0,0,4,0"
                                 Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon.Bolt}"
-                                                 Width="24" Height="34"
-                                                 Margin="0,0,4,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
@@ -729,9 +725,6 @@
                                 Margin="4,0,4,0"
                                 Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon.Thermometer}"
-                                                 Width="24" Height="34"
-                                                 Margin="0,0,4,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Temp" Style="{StaticResource Text.Muted}"
                                                ToolTip="Container temperature" />
@@ -761,9 +754,6 @@
                                 Margin="4,0,0,0"
                                 Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon.Box}"
-                                                 Width="24" Height="34"
-                                                 Margin="0,0,4,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" />
                                     <TextBlock Text="{Binding FlightData.ContainerPacketCount}" FontSize="24">

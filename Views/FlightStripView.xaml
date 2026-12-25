@@ -5,7 +5,7 @@
         <DockPanel>
             <!-- The link: status in words and the one action that opens or closes it. -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Border CornerRadius="{StaticResource Radius.Sm}" Padding="10,4" MaxWidth="380">
+                <Border CornerRadius="{StaticResource Radius.Sm}" Padding="10,4" MaxWidth="380" VerticalAlignment="Center">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Setter Property="Background" Value="{StaticResource Brush.Danger}" />

@@ -124,9 +124,12 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
-            <TextBlock Text="GCS" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                        Visibility="{Binding LocationOk, Converter={StaticResource MapTilerVisibility}}">
+                <TextBlock Text="GCS" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,14,0" />
+            </StackPanel>
             <TextBlock Text="Distance" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
             <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding DistanceUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />

@@ -160,13 +160,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void SetViewport(double width, double height = double.PositiveInfinity)
     {
-        IsCompact = width < 1320;
+        IsCompact = width < 1500;
+        // On a low window the transcripts would take the map's height; command status stays.
+        if (!_logPinned)
+            ShowLog = height >= 850;
         if (!_telemetryPinned)
             IsTelemetryVisible = width >= 1200;
     }
 
     /// <summary>The setup drawer belongs to Operate and starts closed.</summary>
     public bool ShowSetup => IsRailVisible && Workspace == GcsWorkspace.Operate;
+
+    /// <summary>Command transcript and link console under the map.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogToggleText))]
+    private bool _showLog = true;
+
+    private bool _logPinned;
+
+    public string LogToggleText => ShowLog ? "Hide log" : "Show log";
+
+    [RelayCommand]
+    private void ToggleLog()
+    {
+        _logPinned = true;
+        ShowLog = !ShowLog;
+    }
 
     [RelayCommand]
     private void ToggleRail()
