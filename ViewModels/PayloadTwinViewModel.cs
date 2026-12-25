@@ -136,7 +136,10 @@ public sealed partial class PayloadTwinViewModel : ObservableObject, IDisposable
             return;
 
         if (!string.IsNullOrEmpty(flag))
+        {
             module.Released = flag;
+            module.ReleaseKnown = true;
+        }
 
         module.IsReleased = module.Released == "R";
     }
@@ -264,6 +267,10 @@ public sealed partial class PayloadTwinModuleViewModel : ObservableObject
 
     /// <summary>True when the container wire carries an R/N flag for this payload.</summary>
     public bool HasReleaseFlag { get; }
+
+    /// <summary>False until a frame has carried the flag, so the chip does not claim "N".</summary>
+    [ObservableProperty]
+    private bool _releaseKnown;
 
     /// <summary>Last frame time of this payload, UTC; null while silent.</summary>
     internal DateTime? LastFrame { get; private set; }

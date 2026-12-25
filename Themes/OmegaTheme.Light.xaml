@@ -978,7 +978,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <!-- Narrow columns clip the header text without an ellipsis (e.g. "GPS
              Latitude" reads as "GPS"); hover keeps the full name reachable. -->
-        <Setter Property="ToolTip" Value="{Binding Content}" />
+        <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
     </Style>
 
     <Style x:Key="DataGrid.Cell" TargetType="DataGridCell">
