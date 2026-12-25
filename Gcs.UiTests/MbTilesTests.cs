@@ -7,7 +7,7 @@ namespace Gcs.UiTests;
 public sealed class MbTilesTests
 {
     /// <summary>A file holding one tile at web-map position (x 3, y 1) of zoom 2.</summary>
-    internal static string Create(byte[] tile, string format = "png")
+    internal static string Create(byte[] tile, string format = "png", bool wholeWorld = false)
     {
         string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".mbtiles");
         using var connection = new SQLiteConnection(
@@ -23,6 +23,15 @@ public sealed class MbTilesTests
         command.Parameters.AddWithValue("@format", format);
         command.Parameters.AddWithValue("@tile", tile);
         command.ExecuteNonQuery();
+        if (wholeWorld)
+        {
+            command.CommandText =
+                "DELETE FROM tiles;" +
+                "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 3) " +
+                "INSERT INTO tiles SELECT 2, a.i, b.i, @tile FROM n a, n b;";
+            command.ExecuteNonQuery();
+        }
+
         return path;
     }
 

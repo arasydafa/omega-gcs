@@ -218,6 +218,19 @@ public sealed class UiSmokeTests
             viewModel.ToggleRailCommand.Execute(null);
             Assert.True(viewModel.ShowSetup);
             Capture(content, "window-setup-open", 1366, 720);
+            viewModel.ToggleRailCommand.Execute(null);
+
+            // No Windows location on the runner: distance comes from the first live fix.
+            // Then the offline map, a saved file behind the Offline layer.
+            string mbtiles = MbTilesTests.Create(MapTilerProviderTests.FakeTiles.Tile(), wholeWorld: true);
+            services.Save(services.Settings with { OfflineMapPath = mbtiles });
+            viewModel.Map.SelectOfflineCommand.Execute(null);
+            viewModel.Map.Zoom = 2;
+            Capture(content, "window-offline-map", 1366, 720);
+            Capture(content, "window-offline-map-full", 1920, 1032);
+            services.Save(services.Settings with { OfflineMapPath = string.Empty });
+            viewModel.Map.Zoom = 10;
+            viewModel.ToggleRailCommand.Execute(null);
             viewModel.ShowConfigCommand.Execute(null);
             Capture(new ConfigView { DataContext = viewModel }, "config-laptop", 1366, 610);
             Assert.False(viewModel.ShowSetup);
