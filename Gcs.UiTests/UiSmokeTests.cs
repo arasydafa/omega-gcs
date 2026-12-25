@@ -132,7 +132,7 @@ public sealed class UiSmokeTests
 
             Capture(new SessionsView { DataContext = viewModel.Sessions }, "sessions", 1366, 900);
             viewModel.Settings.LinkKind = Gcs.Transport.Links.LinkOptions.UdpKind;
-            Capture(new SettingsView { DataContext = viewModel.Settings }, "settings", 900, 1800);
+            Capture(new SettingsView { DataContext = viewModel.Settings }, "settings", 900, 2600);
             Capture(new EventsView { DataContext = viewModel.Events }, "events", 1366, 700);
             Capture(new CsvContainerView { DataContext = viewModel.CsvContainer }, "csv", 1366, 700);
 
@@ -157,6 +157,17 @@ public sealed class UiSmokeTests
             Capture(content, "window-maptiler", 1920, 1032);
             // Again, once earlier tile requests have finished.
             Capture(content, "window-maptiler-settled", 1920, 1032);
+            viewModel.Map.Zoom = 18;
+            Capture(content, "window-maptiler-zoom18", 1920, 1032);
+
+            viewModel.Map.ReportMapTile("an-earlier-key", 403);
+            Assert.Empty(viewModel.Map.MapProblem);
+            viewModel.Map.ReportMapTile("test-key", 404);
+            Assert.Contains("404", viewModel.Map.MapProblem);
+            Capture(content, "window-maptiler-problem", 1920, 1032);
+            viewModel.Map.ReportMapTile("test-key", 200);
+            Assert.Empty(viewModel.Map.MapProblem);
+            viewModel.Map.Zoom = 10;
             viewModel.Map.MapTilerKey = string.Empty;
             Omega_Ground_Control_Station.Services.MapTilerProvider.Client = client;
 

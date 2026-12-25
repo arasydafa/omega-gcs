@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Net;
 using System.Net.Http;
 using Gcs.Core.Navigation;
 using GMap.NET;
@@ -17,13 +16,13 @@ namespace Omega_Ground_Control_Station.Services;
 public sealed class MapTilerProvider(MapTilerStyle style, Guid id, string name) : GMapProvider
 {
     public static readonly MapTilerProvider Street =
-        new(MapTilerStyle.Street, new Guid("6c0b5e0e-3f57-4b43-9a55-0b7f3c1a9d11"), "MapTiler Streets");
+        new(MapTilerStyle.Street, new Guid("6c0b5e0e-3f57-4b43-9a55-0b7f3c1a9d11"), "MapTiler Streets") { MaxZoom = 22 };
 
     public static readonly MapTilerProvider Satellite =
-        new(MapTilerStyle.Satellite, new Guid("8f1d2a47-5c0e-4d2b-b6a1-2e9c7a4f5b22"), "MapTiler Satellite");
+        new(MapTilerStyle.Satellite, new Guid("8f1d2a47-5c0e-4d2b-b6a1-2e9c7a4f5b22"), "MapTiler Satellite") { MaxZoom = 22 };
 
     public static readonly MapTilerProvider Terrain =
-        new(MapTilerStyle.Terrain, new Guid("b3a9c614-7d28-4f6e-8c35-91d4e0f2a733"), "MapTiler Outdoor");
+        new(MapTilerStyle.Terrain, new Guid("b3a9c614-7d28-4f6e-8c35-91d4e0f2a733"), "MapTiler Outdoor") { MaxZoom = 22 };
 
     private static readonly HttpClient DefaultClient = CreateClient(new HttpClientHandler());
 
@@ -35,8 +34,11 @@ public sealed class MapTilerProvider(MapTilerStyle style, Guid id, string name) 
     /// <summary>Transport for tile requests; replaced by tests.</summary>
     public static HttpClient Client { get; set; } = DefaultClient;
 
-    /// <summary>Raised from a tile thread when MapTiler refuses the key.</summary>
-    public static event Action? KeyRejected;
+    /// <summary>
+    /// Raised from a tile thread with the key that was used and the HTTP status MapTiler
+    /// answered with, so a late answer for an earlier key can be told apart.
+    /// </summary>
+    public static event Action<string, int>? TileAnswered;
 
     public override Guid Id { get; } = id;
 
@@ -55,18 +57,18 @@ public sealed class MapTilerProvider(MapTilerStyle style, Guid id, string name) 
 
     public override PureImage? GetTileImage(GPoint pos, int zoom)
     {
-        if (string.IsNullOrWhiteSpace(ApiKey))
+        var key = ApiKey;
+        if (string.IsNullOrWhiteSpace(key))
             return null;
 
         byte[] bytes;
         try
         {
             using var request = new HttpRequestMessage(
-                HttpMethod.Get, MapTilerTiles.Url(style, pos.X, pos.Y, zoom, ApiKey));
+                HttpMethod.Get, MapTilerTiles.Url(style, pos.X, pos.Y, zoom, key));
             using var response = Client.Send(request);
 
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                KeyRejected?.Invoke();
+            TileAnswered?.Invoke(key, (int)response.StatusCode);
             if (!response.IsSuccessStatusCode)
                 throw new IOException($"MapTiler tile {zoom}/{pos.X}/{pos.Y} refused: {(int)response.StatusCode}.");
 

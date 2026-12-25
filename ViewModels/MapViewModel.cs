@@ -241,9 +241,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(UsesMapTiler))]
     private string _mapTilerKey = string.Empty;
 
-    /// <summary>Set once MapTiler refuses the key, until the key changes.</summary>
+    /// <summary>Why MapTiler tiles are missing; empty while they arrive.</summary>
     [ObservableProperty]
-    private bool _mapKeyRejected;
+    private string _mapProblem = string.Empty;
 
     public bool UsesMapTiler => MapTilerKey.Length > 0;
 
@@ -470,8 +470,24 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     private void OnMapSourceChanged(object? sender, System.EventArgs e)
     {
-        MapKeyRejected = false;
+        MapProblem = string.Empty;
         MapTilerKey = _services.Settings.MapTilerKey;
+    }
+
+    partial void OnLayerChanged(MapLayer value) => MapProblem = string.Empty;
+
+    /// <summary>One answer from MapTiler. Answers for a key no longer in use are ignored.</summary>
+    public void ReportMapTile(string key, int status)
+    {
+        if (key != MapTilerKey)
+            return;
+
+        MapProblem = status switch
+        {
+            >= 200 and < 300 => string.Empty,
+            401 or 403 => "MapTiler refused the API key. Check it in Settings.",
+            _ => $"MapTiler could not serve this map (error {status}).",
+        };
     }
 
     [RelayCommand]

@@ -265,7 +265,8 @@
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
-            <TextBlock Text="Map" Style="{StaticResource Text.Heading}" Margin="0,0,0,8" />
+            <TextBlock Text="Map" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
             <TextBlock Text="MapTiler API key (encrypted for this Windows user)" Style="{StaticResource Text.Label}" />
             <PasswordBox services:PasswordBoxBinding.BoundPassword="{Binding MapTilerKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="MapTiler API key" />

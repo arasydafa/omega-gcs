@@ -136,7 +136,7 @@ public sealed class GMapHost : IDisposable
         _map.OnMapZoomChanged += OnMapGeometryChanged;
         _map.OnPositionChanged += OnMapPositionChanged;
         _map.OnMapTypeChanged += OnMapProviderChanged;
-        MapTilerProvider.KeyRejected += OnMapKeyRejected;
+        MapTilerProvider.TileAnswered += OnMapTileAnswered;
         _map.SizeChanged += OnMapSizeChanged;
 
         // GMap settles Core.RenderOffset on its render pass, which runs *after* this
@@ -438,7 +438,7 @@ public sealed class GMapHost : IDisposable
         _ => GoogleSatelliteMapProvider.Instance,
     };
 
-    private void OnMapKeyRejected() => OnUi(() => _viewModel.MapKeyRejected = true);
+    private void OnMapTileAnswered(string key, int status) => OnUi(() => _viewModel.ReportMapTile(key, status));
 
     private void ApplyZoom(double zoom)
     {
@@ -576,7 +576,7 @@ public sealed class GMapHost : IDisposable
         _map.OnMapZoomChanged -= OnMapGeometryChanged;
         _map.OnPositionChanged -= OnMapPositionChanged;
         _map.OnMapTypeChanged -= OnMapProviderChanged;
-        MapTilerProvider.KeyRejected -= OnMapKeyRejected;
+        MapTilerProvider.TileAnswered -= OnMapTileAnswered;
         _map.SizeChanged -= OnMapSizeChanged;
         GC.SuppressFinalize(this);
     }

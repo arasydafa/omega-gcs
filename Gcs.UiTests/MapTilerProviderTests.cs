@@ -80,27 +80,27 @@ public class MapTilerProviderTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Forbidden, false, 1)]
-    [InlineData(HttpStatusCode.InternalServerError, false, 0)]
+    [InlineData(HttpStatusCode.Forbidden, false, 403)]
+    [InlineData(HttpStatusCode.NotFound, false, 404)]
     [InlineData(HttpStatusCode.OK, true, 0)]
-    public void A_Failed_Tile_Never_Names_The_Key(HttpStatusCode status, bool unreachable, int rejections)
+    public void A_Failed_Tile_Never_Names_The_Key(HttpStatusCode status, bool unreachable, int reported)
     {
         With(new FakeTiles(status, unreachable), () =>
         {
-            var rejected = 0;
-            void Count() => rejected++;
-            MapTilerProvider.KeyRejected += Count;
+            var answered = 0;
+            void Record(string key, int code) => answered = code;
+            MapTilerProvider.TileAnswered += Record;
             try
             {
                 var error = Assert.Throws<IOException>(
                     () => MapTilerProvider.Street.GetTileImage(new GPoint(0, 0), 1));
 
                 Assert.DoesNotContain("secret-key", error.ToString());
-                Assert.Equal(rejections, rejected);
+                Assert.Equal(reported, answered);
             }
             finally
             {
-                MapTilerProvider.KeyRejected -= Count;
+                MapTilerProvider.TileAnswered -= Record;
             }
         });
     }
@@ -111,7 +111,8 @@ public class MapTilerProviderTests
         foreach (var layer in Enum.GetValues<MapLayer>())
         {
             Assert.IsNotType<MapTilerProvider>(GMapHost.ProviderFor(layer, mapTiler: false));
-            Assert.IsType<MapTilerProvider>(GMapHost.ProviderFor(layer, mapTiler: true));
+            var provider = Assert.IsType<MapTilerProvider>(GMapHost.ProviderFor(layer, mapTiler: true));
+            Assert.True(provider.MaxZoom is null or >= 18, $"{provider.Name} stops at zoom {provider.MaxZoom}.");
         }
 
         Assert.Equal(3, Enum.GetValues<MapLayer>().Select(l => GMapHost.ProviderFor(l, true).DbId).Distinct().Count());

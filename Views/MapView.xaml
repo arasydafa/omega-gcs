@@ -430,10 +430,18 @@
                             HorizontalAlignment="Center"
                             VerticalAlignment="Top"
                             Background="#FF7F1D1D"
-                            Padding="10,4"
-                            Visibility="{Binding MapKeyRejected, Converter={StaticResource MapTilerVisibility}}">
+                            Padding="10,4">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MapProblem}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <TextBlock Foreground="White" FontSize="19" TextWrapping="Wrap"
-                                   Text="MapTiler refused the API key. Check it in Settings." />
+                                   Text="{Binding MapProblem}" />
                     </Border>
 
                     <Border x:Name="ScenePanel"
