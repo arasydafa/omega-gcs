@@ -156,18 +156,18 @@
                                         </Ellipse>
 
                                         <TextBlock Grid.Column="1" Text="{Binding TimeText}"
-                                                   Style="{StaticResource Text.Mono}" FontSize="11"
+                                                   Style="{StaticResource Text.Mono}" FontSize="19"
                                                    Foreground="{StaticResource Brush.Muted}"
                                                    Margin="8,0,10,0" />
 
                                         <StackPanel Grid.Column="2">
                                             <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Label}" />
                                             <TextBlock Text="{Binding Message}" Style="{StaticResource Text.Muted}"
-                                                       FontSize="12" TextWrapping="Wrap" />
+                                                       FontSize="19" TextWrapping="Wrap" />
                                         </StackPanel>
 
                                         <TextBlock Grid.Column="3" Text="{Binding StateText}"
-                                                   Style="{StaticResource Text.Mono}" FontSize="10"
+                                                   Style="{StaticResource Text.Mono}" FontSize="19"
                                                    Foreground="{StaticResource Brush.Muted}"
                                                    Margin="10,0,0,0" VerticalAlignment="Top" />
                                     </Grid>
