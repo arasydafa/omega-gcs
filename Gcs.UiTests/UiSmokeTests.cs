@@ -239,6 +239,8 @@ public sealed class UiSmokeTests
     {
         public bool Confirm(string message, string title) => true;
 
+        public string? PickFolder(string title) => null;
+
         public string? PickCsvFile(string title = "Import CSV File") => null;
 
         public string? SaveFile(string title, string filter, string defaultFileName) => null;

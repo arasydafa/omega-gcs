@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using Gcs.Core.Commands;
 using Gcs.Core.Models;
 using Gcs.Core.Profile;
 using Gcs.Core.Storage;
@@ -58,7 +59,25 @@ public sealed class MissionPackEndToEndTests : IDisposable
             "1000P,F,12.5,3,2,99.5,24.0,100120,3.9,80,10:11:12,120.0,37.2,-80.4,9," +
             "0.1,0.2,0.3,0.001,0.002,9.810,10,20,30,4.10,4.05,0x3,CXON,0.5,42";
 
+        string csv = Path.Combine(_sessions, "flight-csv");
+        Assert.True(_services.CsvLogger.Start(CsvLogKind.Container));
+        _services.SetLogDirectory(csv);
+
         FlightSessionEntry session = Fly(container, pocketQube);
+
+        _services.SetLogDirectory(null);
+        foreach (string file in new[] { "Flight_1000C.csv", "Flight_1000P.csv" })
+            Assert.Equal(2, File.ReadAllLines(Path.Combine(csv, file)).Length);
+
+        // A new echo from the PocketQube alone confirms a command, with its own baseline.
+        _services.Commands.RecordSent(
+            "CX OFF", "CMD,1000,CX,OFF", 1, 7, DateTimeOffset.UtcNow, "CXON", "F",
+            _services.SecondaryBaselines());
+        _vehicle!.GetStream().Write(Encoding.ASCII.GetBytes(
+            pocketQube.Replace(",F,12.5,3,", ",F,13.0,4,").Replace("CXON", "CXOFF") + "\r\n"));
+        Assert.True(SpinWait.SpinUntil(
+            () => _services.Commands.Entries[0].State == CommandOutcomeState.Confirmed, TimeSpan.FromSeconds(10)));
+        Assert.Equal("telemetry CMD echo from pocketqube", _services.Commands.Entries[0].Evidence);
 
         // Two sends of one command arrive as two lines, not one run-on string.
         CommandDefinition command = pack.Commands.Single(entry => entry.Id == "flightOn");

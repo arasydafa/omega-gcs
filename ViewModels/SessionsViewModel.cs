@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -225,6 +226,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
         if (_services.SessionRecorder.CurrentDirectory is string directory)
         {
+            _services.SetLogDirectory(Path.Combine(directory, FlightCsvExport.FolderName));
             _services.EventLog.StartSession(directory);
             _services.EventLog.Write(
                 FlightEventKind.Session,
@@ -242,6 +244,7 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
     public FlightSessionManifest? StopSession()
     {
         FlightSessionManifest? manifest = _services.SessionRecorder.Stop();
+        _services.SetLogDirectory(null);
         IsRecording = false;
 
         if (manifest is null)
@@ -403,6 +406,47 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
         Error = FlightSessionRecorder.ExportBundle(session, path, out string? error)
             ? null
             : error ?? "Could not export the session bundle.";
+    }
+
+    /// <summary>Copies this flight's CSV logs, under their own names, to a folder or USB drive.</summary>
+    [RelayCommand]
+    private void ExportCsv()
+    {
+        if (SelectedSession is not { } session)
+        {
+            Error = "Select a session before exporting its CSV logs.";
+            return;
+        }
+
+        if (FlightCsvExport.Files(session.DirectoryPath).Length == 0)
+        {
+            Error = "This session has no CSV logs. Logs are saved per flight when logging is on.";
+            return;
+        }
+
+        string? target = _dialogs.PickFolder("Export flight CSV logs to");
+        if (target is null)
+            return;
+
+        try
+        {
+            string[] conflicts = FlightCsvExport.Conflicts(session.DirectoryPath, target);
+            if (conflicts.Length > 0
+                && !_dialogs.Confirm(
+                    $"These files already exist in {target}:\n\n{string.Join('\n', conflicts)}\n\nReplace them?",
+                    "Replace CSV files"))
+            {
+                return;
+            }
+
+            int copied = FlightCsvExport.Copy(session.DirectoryPath, target, overwrite: conflicts.Length > 0);
+            ActiveStatus = $"Exported {copied} CSV file(s) to {target}";
+            Error = null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Error = $"Could not export the CSV logs: {ex.Message}";
+        }
     }
 
     [RelayCommand]

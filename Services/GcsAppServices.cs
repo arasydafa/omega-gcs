@@ -1396,6 +1396,26 @@ public sealed class GcsAppServices : IDisposable
     /// Re-creates the CSV logger when the team id changed so the file names follow it.
     /// Returns false when a file could not be reopened; LastError carries the reason.
     /// </summary>
+    /// <summary>
+    /// Sends the CSV logs to one flight's folder, or back to the shared log folder when
+    /// <paramref name="directory"/> is null. A failure leaves them where they were.
+    /// </summary>
+    public void SetLogDirectory(string? directory)
+    {
+        string target = directory ?? GcsDataPaths.LogDataDirectory;
+
+        if (CsvLogger.MoveTo(target))
+        {
+            _logDirectory = target;
+            Alarms.Clear("csv.folder");
+            return;
+        }
+
+        Alarms.Raise("csv.folder", AlarmSeverity.Danger, "CSV LOGS NOT MOVED", CsvLogger.LastError ?? target);
+    }
+
+    private string _logDirectory = GcsDataPaths.LogDataDirectory;
+
     private bool RotateLogger(AppSettings settings)
     {
         if (CsvLogger.Options.TeamId == settings.TeamId)
@@ -1407,6 +1427,7 @@ public sealed class GcsAppServices : IDisposable
 
         var logger = new TelemetryCsvLogger(new CsvLogOptions
         {
+            Directory = _logDirectory,
             TeamId = settings.TeamId,
             PayloadCount = Profile.Payloads.Count,
         }, Profile);
@@ -1439,6 +1460,7 @@ public sealed class GcsAppServices : IDisposable
 
         var logger = new TelemetryCsvLogger(new CsvLogOptions
         {
+            Directory = _logDirectory,
             TeamId = Settings.TeamId,
             PayloadCount = profile.Payloads.Count,
         }, profile);

@@ -29,6 +29,12 @@ public sealed class WpfAppDialogs : IAppDialogs
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    public string? PickFolder(string title)
+    {
+        var dialog = new OpenFolderDialog { Title = title };
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
     public string? SaveFile(string title, string filter, string defaultFileName)
     {
         var dialog = new SaveFileDialog
