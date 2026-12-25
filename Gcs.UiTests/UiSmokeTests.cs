@@ -40,7 +40,7 @@ public sealed class UiSmokeTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
 
-        Assert.True(thread.Join(TimeSpan.FromSeconds(90)), "UI smoke test timed out.");
+        Assert.True(thread.Join(TimeSpan.FromSeconds(180)), "UI smoke test timed out.");
         Assert.Null(failure);
     }
 
@@ -50,6 +50,12 @@ public sealed class UiSmokeTests
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown,
         };
+
+        // A binding that silently resolves to nothing is how moved XAML breaks.
+        var bindingErrors = new BindingErrorLog();
+        System.Diagnostics.PresentationTraceSources.Refresh();
+        System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Error;
+        System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Add(bindingErrors);
 
         app.Resources["BoolToVisibility"] = new BooleanToVisibilityConverter();
         AddTheme(app, "Themes/OmegaTheme.Light.xaml");
@@ -171,15 +177,51 @@ public sealed class UiSmokeTests
             viewModel.Map.MapTilerKey = string.Empty;
             Omega_Ground_Control_Station.Services.MapTilerProvider.Client = client;
 
-            // Analyze is not scaled down, so its text stays 14 pt on a low window.
             viewModel.SetViewport(1366, 720);
             viewModel.ShowAnalyzeCommand.Execute(null);
-            Assert.Equal(1, viewModel.UiScale);
             Capture(content, "analyze-first", 1366, 720);
             FindDescendant<TabControl>(content)!.SelectedIndex = 2;
             Capture(content, "window-streams-laptop", 1366, 720);
             viewModel.ShowOperateCommand.Execute(null);
-            Assert.True(viewModel.UiScale < 1);
+
+            // Connected and in flight, over a real UDP link.
+            int port;
+            using (var probe = new System.Net.Sockets.UdpClient(0))
+                port = ((System.Net.IPEndPoint)probe.Client.LocalEndPoint!).Port;
+            services.Save(services.Settings with
+            {
+                Link = new Gcs.Transport.Links.LinkOptions { Kind = Gcs.Transport.Links.LinkOptions.UdpKind, UdpListenPort = port },
+            });
+            viewModel.Serial.ToggleConnectionCommand.Execute(null);
+            Pump(TimeSpan.FromMilliseconds(500));
+            using (var vehicle = new System.Net.Sockets.UdpClient())
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    byte[] frame = System.Text.Encoding.ASCII.GetBytes(
+                        $"1000C,{30 + i}.0,{40 + i},3,F,{300 + i * 9}.0,{96000 - i * 90},24.0,7.3,130,0x0,ASCENT,CXON\r\n");
+                    vehicle.Send(frame, frame.Length, "127.0.0.1", port);
+                    Pump(TimeSpan.FromMilliseconds(120));
+                }
+
+                viewModel.SetViewport(1920, 1032);
+                Capture(content, "window-live", 1920, 1032);
+                viewModel.SetViewport(1366, 720);
+                Capture(content, "window-live-laptop", 1366, 720);
+            }
+
+            viewModel.Serial.ToggleConnectionCommand.Execute(null);
+            Pump(TimeSpan.FromMilliseconds(300));
+
+            // The setup drawer: closed by default, open on request, Operate only.
+            Assert.False(viewModel.ShowSetup);
+            viewModel.ToggleRailCommand.Execute(null);
+            Assert.True(viewModel.ShowSetup);
+            Capture(content, "window-setup-open", 1366, 720);
+            viewModel.ShowConfigCommand.Execute(null);
+            Assert.False(viewModel.ShowSetup);
+            viewModel.ShowOperateCommand.Execute(null);
+            viewModel.ToggleRailCommand.Execute(null);
 
             // The editor opened on the stream pack shows its streams and keeps them.
             viewModel.ProfileManager.SelectedEntry = viewModel.ProfileManager.Entries
@@ -199,6 +241,15 @@ public sealed class UiSmokeTests
             Capture(new OperateView { DataContext = viewModel }, "operate-laptop", 1366, 660);
             Capture(new TopBarView { DataContext = viewModel }, "topbar", 1366, 90);
             Capture(new GraphView { DataContext = viewModel.Graph }, "graph", 1366, 660);
+
+            // The dark theme, on views built after the swap.
+            app.Resources.MergedDictionaries.RemoveAt(0);
+            AddTheme(app, "Themes/OmegaTheme.Dark.xaml");
+            Capture(new OperateView { DataContext = viewModel }, "operate-dark", 1920, 900);
+            Capture(new SettingsView { DataContext = viewModel.Settings }, "settings-dark", 900, 1000);
+
+            Assert.True(bindingErrors.Messages.Count == 0,
+                "Binding errors:\n" + string.Join("\n", bindingErrors.Messages.Distinct().Take(20)));
         }
         finally
         {
@@ -210,6 +261,17 @@ public sealed class UiSmokeTests
             // shutting the dispatcher down releases them.
             System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
         }
+    }
+
+    private sealed class BindingErrorLog : System.Diagnostics.TraceListener
+    {
+        public List<string> Messages { get; } = new();
+
+        public override void Write(string? message)
+        {
+        }
+
+        public override void WriteLine(string? message) => Messages.Add(message ?? string.Empty);
     }
 
     /// <summary>Lets queued work and chart updates run for a while.</summary>

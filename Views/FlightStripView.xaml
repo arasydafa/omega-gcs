@@ -1,0 +1,186 @@
+<UserControl x:Class="Omega_Ground_Control_Station.Views.FlightStripView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Style="{StaticResource Border.Card}" Padding="14,6">
+        <DockPanel>
+            <!-- The link: status in words and the one action that opens or closes it. -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border CornerRadius="{StaticResource Radius.Sm}" Padding="10,4" MaxWidth="380">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Brush.Danger}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Serial.IsConnected}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource Brush.Success}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding Serial.PortStatusText}"
+                               Foreground="{StaticResource Brush.OnAccent}"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Serial.PortStatusText}" />
+                </Border>
+                <Button Margin="8,0,0,0"
+                        Content="{Binding Serial.ConnectionActionText}"
+                        Command="{Binding Serial.ToggleConnectionCommand}"
+                        AutomationProperties.Name="{Binding Serial.ConnectionActionText, StringFormat={}{0} telemetry link}"
+                        ToolTip="Open or close the configured telemetry link">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.CtaSecondary}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Serial.IsConnected}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource Brush.Danger}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+
+            <WrapPanel VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Margin="0,0,28,0" VerticalAlignment="Center">
+                <TextBlock Text="Team" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding State.TeamIdText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,28,0" VerticalAlignment="Center">
+                <TextBlock Text="Mission time" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding State.MissionTime}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,28,0" VerticalAlignment="Center">
+                <TextBlock Text="State" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding State.SoftwareStateLabel}"
+                           ToolTip="{Binding State.SoftwareState}"
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding State.SoftwareStateSeverity}" Value="info">
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Info}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State.SoftwareStateSeverity}" Value="success">
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding State.SoftwareStateSeverity}" Value="warn">
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,28,0" VerticalAlignment="Center">
+                <TextBlock Text="Flight" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Border CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                        <Condition Binding="{Binding State.FlightIsOn}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                        <Condition Binding="{Binding State.FlightIsOn}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock HorizontalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+                                <Setter Property="Text" Value="{Binding State.FlightText}" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.FlightIsOn}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.FlightIsOn}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,28,0" VerticalAlignment="Center">
+                <TextBlock Text="Simulation" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Border CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                        <Condition Binding="{Binding State.SimulationIsActive}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                        <Condition Binding="{Binding State.SimulationIsActive}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock HorizontalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+                                <Setter Property="Text" Value="{Binding State.SimulationText}" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.SimulationIsActive}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                    </MultiDataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
+                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
+                                            <Condition Binding="{Binding State.SimulationIsActive}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+            </StackPanel>
+            </WrapPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

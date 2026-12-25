@@ -10,7 +10,7 @@
     <Border Background="{StaticResource Brush.Panel}"
             BorderBrush="{StaticResource Brush.Border}"
             BorderThickness="0,0,0,1"
-            Padding="24,10">
+            Padding="16,6">
         <DockPanel>
 
             <!-- Identity -->
@@ -18,16 +18,16 @@
                 <!-- Omega glyph badge: text + glyph identity, no external logo assets. -->
                 <Border Background="{StaticResource Brush.Navy}"
                         CornerRadius="{StaticResource Radius.Md}"
-                        Width="72" Height="72"
+                        Width="48" Height="48"
                         VerticalAlignment="Center">
                     <TextBlock Text="&#x3A9;"
-                               FontSize="44"
+                               FontSize="30"
                                Foreground="{StaticResource Brush.OnAccent}"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center" />
                 </Border>
 
-                <StackPanel Margin="20,0,0,0" VerticalAlignment="Center">
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Style.Triggers>
@@ -67,68 +67,43 @@
 
             <!-- Actions -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <!-- Rail and telemetry collapse controls stay in the top bar so they
-                     are reachable from every workspace. -->
-                <Button Style="{StaticResource Button.IconSecondary}"
-                        Command="{Binding ToggleRailCommand}"
-                        AutomationProperties.Name="{Binding RailToggleHint}"
-                        ToolTip="{Binding RailToggleHint}">
-                    <Grid Width="20" Height="20">
-                        <ContentControl>
-                            <ContentControl.Style>
-                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelLeftHide}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRailVisible}" Value="False">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ContentControl.Style>
-                        </ContentControl>
-                        <ContentControl>
-                            <ContentControl.Style>
-                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelLeftShow}">
+                <!-- Panels of the Operate screen, named for what they hold. -->
+                <Button Command="{Binding ToggleRailCommand}" Content="Setup"
+                        AutomationProperties.Name="{Binding RailToggleHint}" ToolTip="{Binding RailToggleHint}"
+                        Margin="0,0,8,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Toolbar}">
+                            <Setter Property="Padding" Value="10,4" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Workspace}" Value="Analyze">
                                     <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRailVisible}" Value="False">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ContentControl.Style>
-                        </ContentControl>
-                    </Grid>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Workspace}" Value="Config">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
                 </Button>
-
-                <Button Style="{StaticResource Button.IconSecondary}"
-                        Command="{Binding ToggleTelemetryCommand}"
-                        AutomationProperties.Name="{Binding TelemetryToggleHint}"
-                        ToolTip="{Binding TelemetryToggleHint}">
-                    <Grid Width="20" Height="20">
-                        <ContentControl>
-                            <ContentControl.Style>
-                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelRightHide}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsTelemetryVisible}" Value="False">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ContentControl.Style>
-                        </ContentControl>
-                        <ContentControl>
-                            <ContentControl.Style>
-                                <Style TargetType="ContentControl" BasedOn="{StaticResource Icon.PanelRightShow}">
+                <Button Command="{Binding ToggleTelemetryCommand}" Content="Telemetry"
+                        AutomationProperties.Name="{Binding TelemetryToggleHint}" ToolTip="{Binding TelemetryToggleHint}"
+                        Margin="0,0,12,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Toolbar}">
+                            <Setter Property="Padding" Value="10,4" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Workspace}" Value="Analyze">
                                     <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsTelemetryVisible}" Value="False">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ContentControl.Style>
-                        </ContentControl>
-                    </Grid>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Workspace}" Value="Config">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
                 </Button>
 
                 <!-- A flight session captures accepted live-link frames into the
@@ -250,16 +225,16 @@
                     </StackPanel>
                 </Button>
 
-                <Button Style="{StaticResource Button.Danger}"
+                <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding PowerCommand}"
                         AutomationProperties.Name="Exit the station"
                         ToolTip="Exit the station"
                         Margin="8,0,0,0">
                     <StackPanel Orientation="Horizontal">
                         <ContentControl Style="{StaticResource Icon.Power}" Width="20" Height="20"
-                                         Foreground="{StaticResource Brush.OnDanger}" />
+                                         Foreground="{StaticResource Brush.Danger}" />
                         <TextBlock Text="Power"
-                                   Foreground="{StaticResource Brush.OnDanger}"
+                                   Foreground="{StaticResource Brush.Danger}"
                                    VerticalAlignment="Center" Margin="8,0,0,0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">

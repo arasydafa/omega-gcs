@@ -468,6 +468,12 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SelectSatellite() => Layer = MapLayer.Satellite;
 
+    [RelayCommand]
+    private void ZoomIn() => Zoom = System.Math.Min(18, System.Math.Round(Zoom) + 1);
+
+    [RelayCommand]
+    private void ZoomOut() => Zoom = System.Math.Max(0, System.Math.Round(Zoom) - 1);
+
     private void OnMapSourceChanged(object? sender, System.EventArgs e)
     {
         MapProblem = string.Empty;
