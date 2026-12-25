@@ -48,6 +48,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         TcpPort = link.TcpPort;
         UdpListenPort = link.UdpListenPort;
         UdpRemoteHost = link.UdpRemoteHost;
+        UdpAllowedSender = link.UdpAllowedSender;
         UdpRemotePort = link.UdpRemotePort;
         AutoConnect = current.AutoConnect;
         AutoReconnect = current.AutoReconnect;
@@ -170,6 +171,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string udpRemoteHost = string.Empty;
 
     [ObservableProperty]
+    private string udpAllowedSender = string.Empty;
+
+    [ObservableProperty]
     private int udpRemotePort;
 
     /// <summary>Reopen the saved link on the next station start.</summary>
@@ -275,6 +279,15 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        if (LinkKind == LinkOptions.UdpKind
+            && !string.IsNullOrWhiteSpace(UdpAllowedSender)
+            && !System.Net.IPAddress.TryParse(UdpAllowedSender.Trim(), out _))
+        {
+            HasError = true;
+            Status = "The allowed UDP sender must be an IP address, or empty to accept any.";
+            return;
+        }
+
         if (BackupEnabled
             && (string.IsNullOrWhiteSpace(BackupHost) || BackupPort is < 1 or > 65535))
         {
@@ -341,6 +354,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 UdpListenPort = UdpListenPort,
                 UdpRemoteHost = UdpRemoteHost?.Trim() ?? string.Empty,
                 UdpRemotePort = UdpRemotePort,
+                UdpAllowedSender = UdpAllowedSender?.Trim() ?? string.Empty,
             },
             BackupLink = BackupEnabled
                 ? new LinkOptions

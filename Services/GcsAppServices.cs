@@ -447,6 +447,7 @@ public sealed class GcsAppServices : IDisposable
             return false;
 
         _wantLink = true;
+        _silentLink.Forget();
 
         if (serial is not null && Settings.Link.IsSerial && Settings.Serial != serial)
         {
@@ -493,6 +494,7 @@ public sealed class GcsAppServices : IDisposable
             return;
 
         _wantLink = false;
+        _silentLink.Forget();
         CancelReconnect();
 
         bool wasOpen = LinkConnected;
@@ -1283,7 +1285,8 @@ public sealed class GcsAppServices : IDisposable
         {
             LinkOptions.TcpKind => new TcpTelemetryLink(options.TcpHost, options.TcpPort),
             LinkOptions.UdpKind => new UdpTelemetryLink(
-                options.UdpListenPort, options.UdpRemoteHost, options.UdpRemotePort),
+                options.UdpListenPort, options.UdpRemoteHost, options.UdpRemotePort,
+                options.UdpAllowedSender),
 
             // Serial wraps the shared source, so the port picker in the status rail
             // and the pipeline see exactly the same connection.
@@ -1302,6 +1305,8 @@ public sealed class GcsAppServices : IDisposable
     {
         _wantLink = false;
         CancelReconnect();
+
+        _silentLink.Forget();
 
         var previous = _links;
         DetachLinkManager(previous);

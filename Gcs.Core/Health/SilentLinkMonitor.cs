@@ -10,6 +10,7 @@ public sealed class SilentLinkMonitor
 {
     private readonly object _gate = new();
     private bool _armed;
+    private bool _heard;
     private DateTimeOffset _lastProgressAt;
 
     /// <summary>Arms the monitor when a link opens. Call again after every reopen.</summary>
@@ -28,7 +29,22 @@ public sealed class SilentLinkMonitor
         lock (_gate)
         {
             if (_armed)
+            {
                 _lastProgressAt = at;
+                _heard = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Forgets that a frame was ever heard. For a connect or disconnect the operator
+    /// asked for; an automatic reopen keeps it, so a lost radio is retried again.
+    /// </summary>
+    public void Forget()
+    {
+        lock (_gate)
+        {
+            _heard = false;
         }
     }
 
@@ -42,8 +58,9 @@ public sealed class SilentLinkMonitor
     }
 
     /// <summary>
-    /// True when the armed link has produced nothing for at least
-    /// <paramref name="timeout"/>. A non-positive timeout disables the watchdog.
+    /// True when a link that has delivered frames before has produced nothing for at
+    /// least <paramref name="timeout"/>. A vehicle that has not been told to transmit
+    /// yet is silent, not broken. A non-positive timeout disables the watchdog.
     /// </summary>
     public bool ShouldRestart(DateTimeOffset now, TimeSpan timeout)
     {
@@ -52,7 +69,7 @@ public sealed class SilentLinkMonitor
 
         lock (_gate)
         {
-            return _armed && now - _lastProgressAt >= timeout;
+            return _armed && _heard && now - _lastProgressAt >= timeout;
         }
     }
 }

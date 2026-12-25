@@ -131,9 +131,10 @@ public sealed class TcpTelemetryLink : ITelemetryLink
     {
         try
         {
+            var lines = new BoundedLineReader(reader);
             while (!token.IsCancellationRequested)
             {
-                string? line = await reader.ReadLineAsync(token).ConfigureAwait(false);
+                string? line = await lines.ReadLineAsync(token).ConfigureAwait(false);
 
                 if (line is null)
                 {
@@ -141,8 +142,7 @@ public sealed class TcpTelemetryLink : ITelemetryLink
                     return;
                 }
 
-                if (line.Length > 0)
-                    LineReceived?.Invoke(this, line);
+                LineReceived?.Invoke(this, line);
             }
         }
         catch (OperationCanceledException)

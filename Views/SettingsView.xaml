@@ -194,6 +194,11 @@
                 <TextBox Text="{Binding UdpRemoteHost, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="UDP uplink host"
                          ToolTip="Host that receives commands; empty means receive-only" />
+                <TextBlock Text="Accept telemetry only from (IP)" Style="{StaticResource Text.Label}"
+                           Margin="0,12,0,0" />
+                <TextBox Text="{Binding UdpAllowedSender, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Allowed UDP sender address"
+                         ToolTip="Datagrams from other addresses are ignored; empty accepts any sender" />
             </StackPanel>
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
