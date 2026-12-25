@@ -228,6 +228,21 @@ The key is encrypted for the Windows user. MapTiler's free plan is for non-comme
 and research, and its terms allow only a temporary personal tile cache, so check them before
 relying on cached MapTiler tiles in the field.
 
+For a field without internet, point Config, then Settings, at a raster `.mbtiles` file you
+made or are licensed to use (QGIS can export one), then pick the Offline layer. Vector
+(`pbf`) files are refused. The station does not download map areas itself.
+
+## On the Operate screen
+
+- **Station position:** the Station button above the map places the station by a map click,
+  from the vehicle while it is still beside you, or from Windows. Without any of these,
+  distance is measured from the first position heard live and says so. That position does
+  not drive the geofence. A position set this way lasts until the app closes.
+- **Readouts:** choose which values the small tiles show, including fields the mission
+  profile declares. The choice is saved per profile.
+- **Short windows** (laptops) show one row of commands with More, and give the readiness
+  row to the map while a flight runs.
+
 ## License
 
 Copyright (C) 2026 Arasy Dafa Sulistya Kurniawan
