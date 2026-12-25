@@ -23,6 +23,58 @@ public sealed class CommandLedgerTests
         Assert.Equal(entry.Id, resolved.Id);
     }
 
+    private static Dictionary<string, SourceBaseline> Probe(int count, string echo)
+        => new() { ["pocketqube"] = new SourceBaseline(count, echo, "F") };
+
+    [Fact]
+    public void A_Second_Source_Is_Judged_Against_Its_Own_Baseline()
+    {
+        var ledger = new CommandLedger();
+        // The primary counter is far ahead of the second source's.
+        ledger.RecordSent("CX ON", "CMD,2722,CX,ON", 1, 500, T0, secondary: Probe(40, "CXOFF"));
+
+        ledger.Observe(Container(cmdEcho: "CXON", packetCount: 40, mode: "F"), T0.AddSeconds(1), true, "pocketqube");
+        Assert.Equal(CommandOutcomeState.Pending, Assert.Single(ledger.Entries).State);
+
+        ledger.Observe(Container(cmdEcho: "CXON", packetCount: 41, mode: "F"), T0.AddSeconds(2), true, "pocketqube");
+        CommandLedgerEntry confirmed = Assert.Single(ledger.Entries);
+        Assert.Equal(CommandOutcomeState.Confirmed, confirmed.State);
+        Assert.Equal("telemetry CMD echo from pocketqube", confirmed.Evidence);
+    }
+
+    [Fact]
+    public void An_Echo_The_Second_Source_Already_Showed_Is_Not_Evidence()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent("CX ON", "CMD,2722,CX,ON", 1, 500, T0, secondary: Probe(40, "CXON"));
+
+        ledger.Observe(Container(cmdEcho: "CXON", packetCount: 41, mode: "F"), T0.AddSeconds(1), true, "pocketqube");
+
+        Assert.Equal(CommandOutcomeState.Pending, Assert.Single(ledger.Entries).State);
+    }
+
+    [Fact]
+    public void A_Source_Unheard_Before_The_Send_Cannot_Confirm()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent("CX ON", "CMD,2722,CX,ON", 1, 500, T0);
+
+        ledger.Observe(Container(cmdEcho: "CXON", packetCount: 900, mode: "F"), T0.AddSeconds(1), true, "pocketqube");
+
+        Assert.Equal(CommandOutcomeState.Pending, Assert.Single(ledger.Entries).State);
+    }
+
+    [Fact]
+    public void A_Reset_Is_Confirmed_By_A_Second_Source_Whose_Counter_Restarted()
+    {
+        var ledger = new CommandLedger();
+        ledger.RecordSent("RESET", "CMD,2722,RESET", 1, 500, T0, secondary: Probe(40, "CXON"));
+
+        ledger.Observe(Container(cmdEcho: "RESET", packetCount: 1, mode: "F"), T0.AddSeconds(1), true, "pocketqube");
+
+        Assert.Equal(CommandOutcomeState.Confirmed, Assert.Single(ledger.Entries).State);
+    }
+
     [Fact]
     public void A_Mode_Change_Confirms_A_Sim_Command_Without_Echo()
     {
