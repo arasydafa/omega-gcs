@@ -48,8 +48,8 @@ the app must run on a VM/physical PC where SAC is off.
 - [ ] Set the station team id, GCS position and radial geofence.
 - [ ] Configure the serial port, baud, **frame terminator** and **command terminator**.
       The reference firmware uses `\n\r` frames and a `~` footer.
-- [ ] Pan/zoom to the launch area, press **Cache view**, and wait for the tile count.
-      Repeat for every layer/zoom area the operation needs.
+- [ ] While still online, open the launch area at each zoom level and layer the operation
+      needs, then disconnect and confirm the map still draws it.
 - [ ] Start a short ground test: connect, watch LIVE, send a safe command and confirm
       ECHO SEEN or UNCONFIRMED is shown honestly.
 - [ ] Verify **Start flight** creates a session folder and that **End flight** closes it.
