@@ -31,7 +31,7 @@ public sealed partial class FlightDataViewModel : ObservableObject
     private double _maxAltitude;
     private double _altitude;
     private double _temperature;
-    private double _gpsAltitude;
+    private double _gpsAltitude = double.NaN;
     private bool _hasFrame;
 
     public FlightDataViewModel(GcsAppServices services, FlightState state)
@@ -188,7 +188,6 @@ public sealed partial class FlightDataViewModel : ObservableObject
 
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
-            _gpsAltitude = packet.Container.GpsAltitude;
             ShowPosition(packet);
         });
     }
@@ -201,8 +200,9 @@ public sealed partial class FlightDataViewModel : ObservableObject
         GpsLatitude = hasFix ? F(container.Latitude, "0.0000") : "—";
         GpsLongitude = hasFix ? F(container.Longitude, "000.0000") : "—";
         GpsTime = container.GpsTime;
-        GpsAltitude = packet.Has(FieldRoles.GpsAltitude)
-            ? Units.FormatAltitude(container.GpsAltitude, _services.UnitSystem) : "—";
+        _gpsAltitude = packet.Has(FieldRoles.GpsAltitude) ? container.GpsAltitude : double.NaN;
+        GpsAltitude = double.IsNaN(_gpsAltitude)
+            ? "—" : Units.FormatAltitude(_gpsAltitude, _services.UnitSystem);
         GpsSatellites = packet.Has(FieldRoles.Satellites) ? F(container.GpsSatellites, "00") : "—";
     }
 
@@ -212,7 +212,6 @@ public sealed partial class FlightDataViewModel : ObservableObject
         {
             _altitude = container.Altitude;
             _temperature = container.Temperature;
-            _gpsAltitude = container.GpsAltitude;
             _hasFrame = true;
 
             VoltageValue = packet.Has(FieldRoles.Voltage) ? F(container.Voltage, "0.00") : "—";
@@ -262,7 +261,8 @@ public sealed partial class FlightDataViewModel : ObservableObject
             AltitudeValue = Units.FormatAltitude(_altitude, _services.UnitSystem);
             AltitudeMaxValue = Units.FormatAltitude(_maxAltitude, _services.UnitSystem);
             TemperatureValue = Units.FormatTemperature(_temperature, _services.UnitSystem);
-            GpsAltitude = Units.FormatAltitude(_gpsAltitude, _services.UnitSystem);
+            GpsAltitude = double.IsNaN(_gpsAltitude)
+                ? "—" : Units.FormatAltitude(_gpsAltitude, _services.UnitSystem);
         }
 
         foreach (PayloadCardViewModel card in Payloads)

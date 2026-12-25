@@ -71,6 +71,9 @@ public sealed class MissionPackEndToEndTests : IDisposable
         Assert.True(_services.StartSimulation(_ => true), _services.SimulationError);
         Assert.Equal("CMD,1000,SIMP,101325\r\n", Receive(22));
 
+        // Preflight reads the position from the second source.
+        Assert.Equal("pocketqube", _services.LastPositionPacket!.Stream);
+
         SessionTrackPoint point = Assert.Single(FlightSessionRecorder.ReadTrack(session.TrackPath));
         Assert.Equal(37.2, point.Latitude);
         Assert.Equal(-80.4, point.Longitude);

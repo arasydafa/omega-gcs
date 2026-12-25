@@ -103,7 +103,28 @@ public sealed class UiSmokeTests
             StreamCard container = viewModel.Streams.Streams[0];
             Assert.Equal(100.5, container.Charts.Single(chart => chart.Title == "ALTITUDE (m)").Points[0].Y);
 
+            // A container frame far above the PocketQube must not move the map's altitude.
+            double pocketQubeAltitude = viewModel.Map.ContainerAltitude;
+            Assert.True(services.ApplyReplayLine(
+                "1000C,20.0,21,2,F,900.0,98000,25.1,7.4,120,0x0,ASCENT,CXON", 1000));
+            Pump(TimeSpan.FromMilliseconds(200));
+            Assert.Equal(pocketQubeAltitude, viewModel.Map.ContainerAltitude);
             Assert.Equal("37.2000", viewModel.FlightData.GpsLatitude); // from the second stream
+
+            // The whole window, rails and top bar included, at laptop and minimum size.
+            var shell = new MainWindow();
+            var content = (FrameworkElement)shell.Content;
+            shell.Content = null;
+            content.DataContext = viewModel;
+            content.Resources.MergedDictionaries.Add(shell.Resources);
+            foreach ((string name, int width, int height) in
+                     new[] { ("window-laptop", 1366, 720), ("window-minimum", 1024, 720) })
+            {
+                viewModel.SetViewport(width);
+                Capture(content, name, width, height);
+            }
+
+            Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-tall", 1366, 3400);
 
             Capture(new StreamsView { DataContext = viewModel.Streams }, "streams", 1920, 1080);
             Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-laptop", 1366, 768);
@@ -184,6 +205,7 @@ public sealed class UiSmokeTests
         finally
         {
             window.Close();
+            host.Child = null;
         }
     }
 

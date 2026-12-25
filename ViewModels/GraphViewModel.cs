@@ -163,6 +163,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         _services.FrameAccepted += OnFrameAccepted;
         _services.ProfileChanged += OnProfileChanged;
+        _services.StreamFrameAccepted += OnStreamFrame;
         _services.UnitsChanged += OnUnitsChanged;
     }
 
@@ -176,6 +177,9 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     /// </summary>
     private void RebuildFromProfile()
     {
+        // Nothing received under this profile yet: a stream mission shows no number.
+        _gpsChip.Value = _services.Profile.Streams.Count > 0 ? "—" : "000.0";
+
         int payloadCount = _services.Profile.Payloads.Count;
 
         _payloadAltitude = new PointBuffer[payloadCount];
@@ -394,6 +398,26 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         // Serial reader and replay timer raise this on background threads.
         // One dispatcher hop per packet updates every series and chip together.
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Apply(packet));
+    }
+
+    /// <summary>GPS altitude from a second source, when that one reports the position.</summary>
+    private void OnStreamFrame(object? sender, TelemetryPacket packet)
+    {
+        if (packet.IsPrimary || !packet.SuppliesPosition || !packet.Has(FieldRoles.GpsAltitude))
+            return;
+
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed)
+                return;
+
+            if (!_clock.IsRunning)
+                _clock.Start();
+
+            double altitude = Units.Altitude(packet.Container.GpsAltitude, _services.UnitSystem);
+            _gpsAltitude.Push(_clock.Elapsed.TotalSeconds, altitude);
+            _gpsChip.Value = Units.FormatAltitude(packet.Container.GpsAltitude, _services.UnitSystem);
+        });
     }
 
     private void Apply(TelemetryPacket packet)
@@ -716,6 +740,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.StreamFrameAccepted -= OnStreamFrame;
         _services.ProfileChanged -= OnProfileChanged;
         _services.UnitsChanged -= OnUnitsChanged;
         _clock.Stop();

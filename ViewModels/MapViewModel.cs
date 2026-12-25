@@ -534,8 +534,13 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         AttitudePitch = attitude.Pitch;
         AttitudeRoll = attitude.Roll;
 
+        // When another source reports position, this frame must not move the marker:
+        // mixing its altitude with those coordinates would place the vehicle nowhere.
+        if (!packet.SuppliesPosition && _services.Profile.PositionStream() is not null)
+            return;
+
         // A frame without a position keeps the last one rather than jumping to 0/0.
-        if (packet.SuppliesPosition && packet.Has(FieldRoles.Latitude) && packet.Has(FieldRoles.Longitude))
+        if (packet.Has(FieldRoles.Latitude) && packet.Has(FieldRoles.Longitude))
         {
             ContainerLatitude = packet.Container.Latitude;
             ContainerLongitude = packet.Container.Longitude;
