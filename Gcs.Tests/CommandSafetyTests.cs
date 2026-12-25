@@ -34,6 +34,10 @@ public class CommandSafetyTests
     }
 
     [Fact]
+    public void A_Mission_Command_That_Forgets_The_Flag_Still_Asks()
+        => Assert.True(CommandSafety.RequiresConfirmation(new CommandDefinition { Id = "fire" }));
+
+    [Fact]
     public void The_Legacy_Command_Set_Follows_The_Safety_Policy()
     {
         var commands = LegacyMissionProfile.Create().Commands;

@@ -11,7 +11,10 @@ param(
 
     [string]$Iscc = "",
 
-    [string]$SignThumbprint = ""
+    [string]$SignThumbprint = "",
+
+    # Replaced by the release script tests; normally the signer next to this file.
+    [string]$SignScript = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -68,6 +71,24 @@ if ($relativePublish.Contains(' ')) {
     throw "Publish path '$relativePublish' contains spaces; use a path without spaces or edit PublishDir in the .iss file."
 }
 
+if ([string]::IsNullOrWhiteSpace($SignScript)) {
+    $SignScript = Join-Path $PSScriptRoot "sign.ps1"
+}
+
+# Inno Setup copies the files into the installer when it compiles, so the binaries have
+# to be signed first. Third-party binaries that already carry a signature keep it.
+if (-not [string]::IsNullOrWhiteSpace($SignThumbprint)) {
+    $unsigned = @(
+        Get-ChildItem $PublishDir -Recurse -File |
+            Where-Object { $_.Extension -in ".exe", ".dll" } |
+            Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne "Valid" } |
+            ForEach-Object { $_.FullName }
+    )
+    if ($unsigned.Count -gt 0) {
+        & $SignScript -Path $unsigned -Thumbprint $SignThumbprint
+    }
+}
+
 Write-Host "Building installer $Version from $PublishDir"
 & $Iscc "/DMyAppVersion=$Version" "/DPublishDir=$relativePublish" (Join-Path $installerDir "OmegaGCS.iss")
 if ($LASTEXITCODE -ne 0) {
@@ -80,13 +101,7 @@ if (-not (Test-Path $installer)) {
 }
 
 if (-not [string]::IsNullOrWhiteSpace($SignThumbprint)) {
-    $appDll = Join-Path $PublishDir "Omega Ground Control Station.dll"
-    $files = @($exe, $installer)
-    if (Test-Path $appDll) {
-        $files = @($exe, $appDll, $installer)
-    }
-
-    & (Join-Path $PSScriptRoot "sign.ps1") -Path $files -Thumbprint $SignThumbprint
+    & $SignScript -Path @($installer) -Thumbprint $SignThumbprint
 }
 
 Write-Host "Installer: $installer"

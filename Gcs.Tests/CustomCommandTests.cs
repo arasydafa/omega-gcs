@@ -107,7 +107,8 @@ public class CustomCommandTests
         CommandDefinition chute = reloaded.Commands.Single(c => c.Id == "deployChute");
         Assert.Equal("Deploy Chute", chute.Label);
         Assert.Equal(3, chute.SendCount);
-        Assert.False(chute.Confirm);
+        Assert.Null(chute.Confirm);
+        Assert.True(CommandSafety.RequiresConfirmation(chute));
         Assert.True(reloaded.Commands.Single(c => c.Id == "armDrogue").Confirm);
 
         // The palette draft of the reloaded command is ready to type/send.

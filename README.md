@@ -176,7 +176,14 @@ reference profile leaves `checksum` null, so its wire is unchanged.
   flight session recorder.
 - Commands require an open link and, when telemetry is older than five seconds (or has not
   arrived yet), a confirmation that the operator is sending blind.
-- Critical profile commands always confirm, even if an older profile says otherwise.
+- Critical profile commands always confirm, even if an older profile says otherwise. A
+  mission-defined command also confirms unless its profile sets `"confirm": false`.
+- Confirmation dialogs default to **Cancel**.
+- A simulation replay is transmitted only after the operator approves it, only for values
+  that are plausible pressures, and the approval is lost when the link drops. A pressure
+  profile may hold one value per line or `CMD,$,SIMP,<pascals>` lines.
+- A CSV row that cannot be written raises an alarm, and leaving the station while a flight
+  is being recorded asks first.
 - Session review is blocked while the live link is connected or a live session is recording;
   scrubbing counts as review, and stopping/finishing clears the historical map and graphs
   before live data resumes.
