@@ -109,7 +109,7 @@
                                             <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Label}"
                                                        FontSize="19" />
                                             <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Muted}"
-                                                       FontSize="19" MaxWidth="150"
+                                                       FontSize="19" MaxWidth="150" TextWrapping="NoWrap"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Border>
