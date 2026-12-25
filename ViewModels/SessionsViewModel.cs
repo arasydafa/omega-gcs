@@ -505,8 +505,8 @@ public sealed partial class SessionsViewModel : ObservableObject, IDisposable
 
         if (!_dialogs.Confirm(
                 $"Delete the saved session {session.Id}?\n\n" +
-                "The folder, manifest, track, frame log and events are removed permanently. " +
-                "This does not delete the cumulative CSV logs.",
+                "The folder, manifest, track, frame log, events and this flight's CSV logs are removed " +
+                "permanently. Export the CSV logs first if you still need them.",
                 "Delete flight session"))
         {
             return;
