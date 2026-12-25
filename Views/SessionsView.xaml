@@ -639,6 +639,10 @@
                                         Command="{Binding ExportSummaryCommand}"
                                         Style="{StaticResource Button.CtaSecondary}"
                                         ToolTip="Write a Markdown summary next to the session" />
+                                <Button Content="Export CSV"
+                                        Command="{Binding ExportCsvCommand}"
+                                        Style="{StaticResource Button.CtaSecondary}"
+                                        ToolTip="Copy this flight's CSV logs to a folder or USB drive" />
                                 <Button Content="Export GPX track"
                                         Command="{Binding ExportTrackCommand}"
                                         Style="{StaticResource Button.CtaSecondary}"
@@ -656,7 +660,7 @@
                                         Command="{Binding DeleteSessionCommand}"
                                         Style="{StaticResource Button.Toolbar}"
                                         Foreground="{StaticResource Brush.Danger}"
-                                        ToolTip="Delete this session folder permanently (the cumulative CSV logs are not touched)" />
+                                        ToolTip="Delete this session folder permanently, including this flight's CSV logs" />
                             </WrapPanel>
                             <TextBlock Text="{Binding SelectedSession.DirectoryPath}"
                                        Style="{StaticResource Text.Mono}" FontSize="10"

@@ -24,7 +24,14 @@ public sealed record CommandLedgerEntry(
     DateTimeOffset? ResolvedAt,
     string? Evidence,
     string? BaselineEcho,
-    string? BaselineMode);
+    string? BaselineMode)
+{
+    /// <summary>What each second telemetry source last showed before the send, by stream name.</summary>
+    public IReadOnlyDictionary<string, SourceBaseline>? Secondary { get; init; }
+}
+
+/// <summary>A source's counter, echo and mode just before a command was written.</summary>
+public sealed record SourceBaseline(int PacketCount, string? Echo, string? Mode);
 
 /// <summary>
 /// Correlates commands with telemetry without inventing a wire acknowledgement. A
@@ -68,7 +75,8 @@ public sealed class CommandLedger
         int baselinePacketCount,
         DateTimeOffset at,
         string? baselineEcho = null,
-        string? baselineMode = null)
+        string? baselineMode = null,
+        IReadOnlyDictionary<string, SourceBaseline>? secondary = null)
     {
         CommandLedgerEntry entry = NewEntry(
             label,
@@ -78,7 +86,7 @@ public sealed class CommandLedger
             at,
             CommandOutcomeState.Pending,
             baselineEcho,
-            baselineMode);
+            baselineMode) with { Secondary = secondary };
         Add(entry);
         return entry;
     }
@@ -113,10 +121,14 @@ public sealed class CommandLedger
     }
 
     /// <summary>
-    /// Checks one accepted container frame against every pending command. A command
-    /// sent before the baseline frame is not allowed to match an older echo.
+    /// Checks one accepted frame against every pending command. A command sent before
+    /// the baseline frame is not allowed to match an older echo.
+    /// <paramref name="secondary"/> names the stream when the frame is not from the
+    /// primary source; it is then compared with that source's own baseline, and cannot
+    /// confirm anything if it had not been heard before the send.
     /// </summary>
-    public void Observe(ContainerTelemetry container, DateTimeOffset at, bool hasPacketCount = true)
+    public void Observe(
+        ContainerTelemetry container, DateTimeOffset at, bool hasPacketCount = true, string? secondary = null)
     {
         if (_disposed)
             return;
@@ -132,16 +144,24 @@ public sealed class CommandLedger
                 if (entry.State != CommandOutcomeState.Pending)
                     continue;
 
+                var baseline = new SourceBaseline(
+                    entry.BaselinePacketCount, entry.BaselineEcho, entry.BaselineMode);
+                if (secondary is not null
+                    && (entry.Secondary is null || !entry.Secondary.TryGetValue(secondary, out baseline!)))
+                {
+                    continue;
+                }
+
                 // A counter reset makes every later frame look older than the send, so
                 // for a reset command a lower count is the expected newer frame.
-                if (!hasPacketCount && entry.BaselinePacketCount > 0)
+                if (!hasPacketCount && baseline.PacketCount > 0)
                     continue;
 
-                bool counterRestarted = container.PacketCount < entry.BaselinePacketCount
+                bool counterRestarted = container.PacketCount < baseline.PacketCount
                     && entry.Payload.Contains("RESET", StringComparison.OrdinalIgnoreCase);
 
-                if (container.PacketCount <= entry.BaselinePacketCount
-                    && entry.BaselinePacketCount > 0
+                if (container.PacketCount <= baseline.PacketCount
+                    && baseline.PacketCount > 0
                     && !counterRestarted)
                 {
                     continue;
@@ -151,8 +171,8 @@ public sealed class CommandLedger
                     entry.Payload,
                     echo,
                     container.Mode,
-                    Normalize(entry.BaselineEcho ?? string.Empty),
-                    entry.BaselineMode);
+                    Normalize(baseline.Echo ?? string.Empty),
+                    baseline.Mode);
                 if (evidence is null)
                     continue;
 
@@ -160,7 +180,7 @@ public sealed class CommandLedger
                 {
                     State = CommandOutcomeState.Confirmed,
                     ResolvedAt = at,
-                    Evidence = evidence,
+                    Evidence = secondary is null ? evidence : $"{evidence} from {secondary}",
                 };
                 changed = true;
             }

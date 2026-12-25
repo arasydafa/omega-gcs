@@ -14,6 +14,7 @@ public sealed class UdpTelemetryLink : ITelemetryLink
     private readonly int _listenPort;
     private readonly string? _remoteHost;
     private readonly int _remotePort;
+    private readonly string _allowedSender;
     private readonly object _gate = new();
 
     private UdpClient? _udp;
@@ -25,8 +26,13 @@ public sealed class UdpTelemetryLink : ITelemetryLink
     /// <param name="listenPort">Local port to bind; 0 picks an ephemeral port (see <see cref="BoundPort"/>).</param>
     /// <param name="remoteHost">Optional uplink target; without it <see cref="Send"/> refuses.</param>
     /// <param name="remotePort">Uplink target port.</param>
-    public UdpTelemetryLink(int listenPort, string? remoteHost = null, int remotePort = 0)
+    /// <param name="allowedSender">
+    /// When set, only datagrams from this IP address are accepted, whatever their port.
+    /// </param>
+    public UdpTelemetryLink(
+        int listenPort, string? remoteHost = null, int remotePort = 0, string? allowedSender = null)
     {
+        _allowedSender = allowedSender?.Trim() ?? string.Empty;
         _listenPort = listenPort;
         _remoteHost = remoteHost;
         _remotePort = remotePort;
@@ -62,6 +68,14 @@ public sealed class UdpTelemetryLink : ITelemetryLink
             _lastError = null;
         }
 
+        // A filter that cannot be read must not silently become "accept everyone".
+        IPAddress? allowed = null;
+        if (_allowedSender.Length > 0 && !IPAddress.TryParse(_allowedSender, out allowed))
+        {
+            Fail($"'{_allowedSender}' is not an IP address; fix the allowed UDP sender.");
+            return false;
+        }
+
         try
         {
             var udp = new UdpClient(new IPEndPoint(IPAddress.Any, _listenPort));
@@ -75,7 +89,7 @@ public sealed class UdpTelemetryLink : ITelemetryLink
                 _health = LinkHealth.Up;
             }
 
-            _ = Task.Run(() => ReceiveLoopAsync(udp, cts.Token));
+            _ = Task.Run(() => ReceiveLoopAsync(udp, allowed, cts.Token));
             return true;
         }
         catch (Exception ex)
@@ -122,13 +136,16 @@ public sealed class UdpTelemetryLink : ITelemetryLink
 
     public void Dispose() => Close();
 
-    private async Task ReceiveLoopAsync(UdpClient udp, CancellationToken token)
+    private async Task ReceiveLoopAsync(UdpClient udp, IPAddress? allowed, CancellationToken token)
     {
         try
         {
             while (!token.IsCancellationRequested)
             {
                 UdpReceiveResult frame = await udp.ReceiveAsync(token).ConfigureAwait(false);
+
+                if (allowed is not null && !allowed.Equals(frame.RemoteEndPoint.Address))
+                    continue;
 
                 // One datagram = one frame; strip any stray line terminators.
                 string line = Encoding.ASCII.GetString(frame.Buffer).TrimEnd('\r', '\n');
