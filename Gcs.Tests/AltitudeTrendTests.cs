@@ -34,4 +34,14 @@ public sealed class AltitudeTrendTests
 
         Assert.Equal(20, trend.Shape().Max);
     }
+
+    [Fact]
+    public void A_Slow_Link_Still_Draws_A_Line()
+    {
+        var trend = new AltitudeTrend();
+        for (int i = 0; i < 6; i++)
+            trend.Add(T0.AddSeconds(5 * i), 100 + i);
+
+        Assert.Equal(6, Assert.Single(trend.Shape().Segments).Count);
+    }
 }

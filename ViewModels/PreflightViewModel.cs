@@ -172,7 +172,10 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
                 $"Logs armed; {mqttText}",
                 "session");
 
-            Error = null;
+            // An error keeps the readiness row on screen, also on a short window.
+            Error = !mqttStarted && _logs.MqttConfigured
+                ? "MQTT failed to start. The flight is recording without it."
+                : null;
             Status = mqttStarted
                 ? "Flight started: session recording, logs armed, MQTT running."
                 : $"Flight started: session recording and logs armed; {mqttText}.";

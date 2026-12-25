@@ -1,4 +1,5 @@
 using Gcs.Core.Models;
+using Gcs.Core.Parsing;
 using Gcs.Core.Profile;
 using Gcs.Core.Units;
 
@@ -37,5 +38,30 @@ public sealed class ReadoutsTests
         };
 
         Assert.Equal("41.5", Readouts.Read(Catalog[3], packet, UnitSystem.Metric));
+    }
+
+    [Fact]
+    public void A_Built_In_Readout_Finds_Its_Limit_Under_The_Streams_Own_Column_Name()
+    {
+        var profile = new MissionProfile
+        {
+            Streams = new[]
+            {
+                new StreamDefinition
+                {
+                    Name = "main",
+                    Fields = new[] { new StreamField { Name = "BATT_V", Role = FieldRoles.Voltage } },
+                },
+            },
+        };
+        var packet = new TelemetryPacket
+        {
+            RawLine = string.Empty,
+            RawFields = System.Array.Empty<string>(),
+            Stream = "main",
+        };
+
+        Assert.Equal(("main", "BATT_V"), Readouts.LimitTarget(Catalog[0], profile, packet));
+        Assert.Equal(("container", "fuel"), Readouts.LimitTarget(Catalog[3], profile, packet));
     }
 }

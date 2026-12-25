@@ -14,7 +14,10 @@ public sealed class AltitudeTrend
 {
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(2);
 
-    /// <summary>A silence longer than this is drawn as a break, not a straight line.</summary>
+    /// <summary>
+    /// The shortest silence drawn as a break rather than a straight line; a slow link needs
+    /// longer, see <see cref="BreakAfter"/>.
+    /// </summary>
     public static readonly TimeSpan Gap = TimeSpan.FromSeconds(3);
 
     private static readonly TimeSpan Resolution = TimeSpan.FromMilliseconds(200);
@@ -40,6 +43,14 @@ public sealed class AltitudeTrend
 
     public void Clear() => _samples.Clear();
 
+    /// <summary>Two and a half usual intervals, never less than <see cref="Gap"/>.</summary>
+    private TimeSpan BreakAfter()
+    {
+        TimeSpan[] intervals = _samples.Zip(_samples.Skip(1), (a, b) => b.At - a.At).Order().ToArray();
+        TimeSpan usual = intervals[(intervals.Length - 1) / 2] * 2.5;
+        return usual > Gap ? usual : Gap;
+    }
+
     public TrendShape Shape()
     {
         if (_samples.Count < 2)
@@ -50,13 +61,14 @@ public sealed class AltitudeTrend
         double range = max - min;
         DateTimeOffset newest = _samples[^1].At;
 
+        TimeSpan gap = BreakAfter();
         var segments = new List<IReadOnlyList<TrendPoint>>();
         var current = new List<TrendPoint>();
         DateTimeOffset previous = _samples[0].At;
 
         foreach ((DateTimeOffset at, double altitude) in _samples)
         {
-            if (at - previous > Gap && current.Count > 0)
+            if (at - previous > gap && current.Count > 0)
             {
                 segments.Add(current);
                 current = new List<TrendPoint>();

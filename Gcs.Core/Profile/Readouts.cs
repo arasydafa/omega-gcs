@@ -35,12 +35,17 @@ public static class Readouts
             list.Add(new("custom:" + binding.Field, label, binding.Unit, "container", binding.Field));
         }
 
-        foreach (StreamDefinition stream in profile.Streams)
+        string? positionStream = profile.PositionStream();
+        for (int i = 0; i < profile.Streams.Count; i++)
         {
+            StreamDefinition stream = profile.Streams[i];
             foreach (StreamField field in stream.Fields)
             {
-                // A field with a role already has its own place on the screen.
-                if (field.Name.Length == 0 || !string.IsNullOrEmpty(field.Role))
+                // The first stream's role fields, and the position, already have their own place.
+                bool onScreen = !string.IsNullOrEmpty(field.Role)
+                    && (i == 0 || (stream.Name == positionStream
+                        && field.Role is FieldRoles.Latitude or FieldRoles.Longitude));
+                if (field.Name.Length == 0 || onScreen)
                     continue;
 
                 list.Add(new(
@@ -50,6 +55,27 @@ public static class Readouts
         }
 
         return list;
+    }
+
+    /// <summary>
+    /// Where the profile's limit for a readout is declared. A stream names its own columns,
+    /// so a built-in readout finds them through the role.
+    /// </summary>
+    public static (string Scope, string Field) LimitTarget(
+        ReadoutDefinition readout, MissionProfile profile, TelemetryPacket packet)
+    {
+        string? role = readout.Id switch
+        {
+            Voltage => FieldRoles.Voltage,
+            Temperature => FieldRoles.Temperature,
+            Packets => FieldRoles.PacketCount,
+            _ => null,
+        };
+        StreamDefinition? stream = profile.Streams.FirstOrDefault(entry => entry.Name == packet.Stream);
+
+        return role is null || stream is null
+            ? (readout.Scope, readout.Field)
+            : (stream.Name, stream.Fields.FirstOrDefault(column => column.Role == role)?.Name ?? string.Empty);
     }
 
     /// <summary>The saved choice without ids the profile no longer offers; the defaults when none is left.</summary>

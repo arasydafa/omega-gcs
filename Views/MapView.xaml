@@ -111,35 +111,22 @@
             <ToggleButton x:Name="ShowRoute" Content="Route" Style="{StaticResource Toggle.Toolbar}" Padding="10,2" Margin="0,0,14,0" VerticalAlignment="Center"
                           AutomationProperties.Name="Show the reference route tools" />
 
-            <ToggleButton x:Name="ShowStation" Content="Station" Style="{StaticResource Toggle.Toolbar}" Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center"
-                          AutomationProperties.Name="Show the station position tools" />
-
-            <!-- One line for the ground station: location state, position, distance. -->
-            <TextBlock Text="{Binding LocationStatus}" VerticalAlignment="Center" Margin="0,0,10,0">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+            <ToggleButton x:Name="ShowStation" Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Show the station position tools">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton" BasedOn="{StaticResource Toggle.Toolbar}">
+                        <Setter Property="Content" Value="No station position" />
                         <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding LocationOk}" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                <Setter Property="Content" Value="Station" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </TextBlock.Style>
-            </TextBlock>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"
-                        Visibility="{Binding LocationOk, Converter={StaticResource MapTilerVisibility}}">
-                <TextBlock Text="GCS" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                        Visibility="{Binding HasDistance, Converter={StaticResource MapTilerVisibility}}">
-                <TextBlock Text="Distance" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding DistanceUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
-                <TextBlock Text="{Binding DistanceNote}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="8,0,0,0" />
-            </StackPanel>
+                </ToggleButton.Style>
+            </ToggleButton>
+
         </WrapPanel>
 
         <StackPanel Grid.Row="1">
@@ -169,7 +156,12 @@
         </WrapPanel>
         <WrapPanel Margin="0,0,0,4"
                    Visibility="{Binding IsChecked, ElementName=ShowStation, Converter={StaticResource MapTilerVisibility}}">
-            <TextBlock Text="Station position:" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="{Binding LocationStatus}" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"
+                        Visibility="{Binding LocationOk, Converter={StaticResource MapTilerVisibility}}">
+                <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" />
+            </StackPanel>
             <Button Content="Pick on map" Command="{Binding PickStationCommand}" Style="{StaticResource Button.Toolbar}" />
             <Button Content="Use vehicle position" Command="{Binding UseVehicleAsStationCommand}" Style="{StaticResource Button.Toolbar}"
                     ToolTip="While the vehicle is still on the ground next to you" />

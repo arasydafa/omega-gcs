@@ -68,7 +68,7 @@ public sealed partial class ReadoutsViewModel : ObservableObject, IDisposable
             [_services.Profile.Name] = Choices.Where(choice => choice.IsChosen)
                 .Select(choice => choice.Id).ToArray(),
         };
-        _services.Save(_services.Settings with { Readouts = all });
+        _services.SaveReadouts(all);
         Build();
     }
 
@@ -96,7 +96,8 @@ public sealed partial class ReadoutsViewModel : ObservableObject, IDisposable
                 continue;
 
             tile.Value = text;
-            tile.Severity = FlightDataViewModel.SeverityOf(alarms, tile.Definition.Scope, tile.Definition.Field);
+            (string scope, string field) = Readouts.LimitTarget(tile.Definition, _services.Profile, packet);
+            tile.Severity = FlightDataViewModel.SeverityOf(alarms, scope, field);
         }
     }
 

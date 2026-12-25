@@ -138,6 +138,7 @@ public sealed class GMapHost : IDisposable
         _map.OnPositionChanged += OnMapPositionChanged;
         _map.OnMapTypeChanged += OnMapProviderChanged;
         MapTilerProvider.TileAnswered += OnMapTileAnswered;
+        viewModel.OfflineMapChanged += OnOfflineMapChanged;
         _map.SizeChanged += OnMapSizeChanged;
 
         // GMap settles Core.RenderOffset on its render pass, which runs *after* this
@@ -214,12 +215,6 @@ public sealed class GMapHost : IDisposable
 
                 case nameof(MapViewModel.Layer):
                     ApplyLayer(_viewModel.Layer);
-                    break;
-
-                case nameof(MapViewModel.OfflineCredit):
-                    // A different file behind the same provider: ask for the tiles again.
-                    GMaps.Instance.MemoryCache.Clear();
-                    _map.ReloadMap();
                     break;
 
                 case nameof(MapViewModel.MapTilerKey):
@@ -459,6 +454,13 @@ public sealed class GMapHost : IDisposable
         _ => GoogleSatelliteMapProvider.Instance,
     };
 
+    /// <summary>A different file behind the same provider: ask for the tiles again.</summary>
+    private void OnOfflineMapChanged(object? sender, EventArgs e) => OnUi(() =>
+    {
+        GMaps.Instance.MemoryCache.Clear();
+        _map.ReloadMap();
+    });
+
     private void OnMapTileAnswered(string key, int status) => OnUi(() => _viewModel.ReportMapTile(key, status));
 
     private void ApplyZoom(double zoom)
@@ -598,6 +600,7 @@ public sealed class GMapHost : IDisposable
         _map.OnPositionChanged -= OnMapPositionChanged;
         _map.OnMapTypeChanged -= OnMapProviderChanged;
         MapTilerProvider.TileAnswered -= OnMapTileAnswered;
+        _viewModel.OfflineMapChanged -= OnOfflineMapChanged;
         _map.SizeChanged -= OnMapSizeChanged;
         GC.SuppressFinalize(this);
     }

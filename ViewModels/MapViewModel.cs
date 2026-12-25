@@ -304,6 +304,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     /// <summary>The key the 2D map uses; empty means the Google map.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UsesMapTiler))]
+    [NotifyPropertyChangedFor(nameof(ShowsMapTilerCredit))]
     private string _mapTilerKey = string.Empty;
 
     /// <summary>Why MapTiler tiles are missing; empty while they arrive.</summary>
@@ -332,7 +333,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     private void LoadOfflineMap()
     {
         string path = _services.Settings.OfflineMapPath;
-        if (path == _offlinePath)
+        if (path == _offlinePath && (path.Length == 0 || HasOfflineMap))
             return;
 
         _offlinePath = path;
@@ -357,10 +358,20 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         if (next is null && Layer == MapLayer.Offline)
             Layer = MapLayer.Satellite;
         MapProblem = problem;
+        KeepZoomInsideFile();
         OfflineMapChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private string _offlinePath = string.Empty;
+
+    /// <summary>A file covers only some zoom levels; outside them the map would be blank.</summary>
+    private void KeepZoomInsideFile()
+    {
+        if (Layer == MapLayer.Offline && MbTilesProvider.Instance.File is { } file)
+            Zoom = System.Math.Clamp(Zoom, file.Info.MinZoom, System.Math.Max(file.Info.MinZoom, file.Info.MaxZoom));
+    }
+
+    partial void OnZoomChanged(double value) => KeepZoomInsideFile();
 
     /// <summary>A different offline file is behind the map.</summary>
     public event EventHandler? OfflineMapChanged;
@@ -608,6 +619,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     {
         MapProblem = string.Empty;
         OnPropertyChanged(nameof(ShowsMapTilerCredit));
+        KeepZoomInsideFile();
     }
 
     /// <summary>One answer from MapTiler. Answers for a key no longer in use are ignored.</summary>
