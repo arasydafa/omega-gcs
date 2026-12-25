@@ -84,6 +84,9 @@ public sealed class SerialTelemetrySource : ISerialTelemetrySource
                 {
                     ReadBufferSize = 4096,
                     WriteBufferSize = 4096,
+                    // Commands are written from the UI thread; a stalled adapter must
+                    // fail the write instead of freezing the station.
+                    WriteTimeout = 1000,
                 };
                 port.DataReceived += OnDataReceived;
                 port.Open();

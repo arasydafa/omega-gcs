@@ -240,6 +240,7 @@ public sealed partial class LogViewModel : ObservableObject
             // Stopping is best effort; IsRunning below reflects the truth.
         }
 
+        _services.Alarms.Clear("mqtt.down");
         Mutate(() => MqttRunning = _services.Mqtt.IsRunning);
     }
 
@@ -250,7 +251,7 @@ public sealed partial class LogViewModel : ObservableObject
         {
             MqttRunning = _services.Mqtt.IsRunning;
             HasError = true;
-            Status = $"MQTT: {message}";
+            Status = $"MQTT: {message} Retrying.";
         });
     }
 

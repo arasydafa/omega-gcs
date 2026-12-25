@@ -104,25 +104,59 @@ public class MqttPublisherTests
     }
 
     [Fact]
-    public async Task An_Unreachable_Broker_Faults_Instead_Of_Throwing()
+    public async Task An_Unreachable_Broker_Faults_Once_And_Keeps_Retrying()
     {
         var transport = new FakeMqttTransport
         {
             ConnectFailure = new InvalidOperationException("broker down"),
         };
-        var publisher = new MqttTelemetryPublisher(new MqttOptions { Enabled = true }, transport);
-        var faulted = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        publisher.Faulted += (_, message) => faulted.TrySetResult(message);
+        var publisher = new MqttTelemetryPublisher(
+            new MqttOptions { Enabled = true }, transport, _ => TimeSpan.FromMilliseconds(10));
+        var messages = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        publisher.Faulted += (_, message) => messages.Enqueue(message);
 
         Assert.True(publisher.Start());
-        string message = await faulted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(publisher.Publish("frame-1"));
+        await Until(() => transport.ConnectCount >= 3);
 
-        Assert.Equal("broker down", message);
+        Assert.Equal("broker down", Assert.Single(messages));
+        Assert.True(publisher.IsRunning);
+        Assert.False(publisher.IsConnected);
+
+        await publisher.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(publisher.IsRunning);
-        Assert.False(publisher.Publish("frame-1"));
         Assert.Equal(1, publisher.DroppedCount);
+    }
 
+    [Fact]
+    public async Task Queued_Frames_Go_Out_When_The_Broker_Comes_Back()
+    {
+        var transport = new FakeMqttTransport
+        {
+            ConnectFailure = new InvalidOperationException("broker down"),
+        };
+        var publisher = new MqttTelemetryPublisher(
+            new MqttOptions { Enabled = true }, transport, _ => TimeSpan.FromMilliseconds(10));
+        int recovered = 0;
+        publisher.Recovered += (_, _) => Interlocked.Increment(ref recovered);
+
+        Assert.True(publisher.Start());
+        Assert.True(publisher.Publish("frame-1"));
+        await Until(() => transport.ConnectCount >= 2);
+        transport.ConnectFailure = null;
+        await Until(() => publisher.PublishedCount == 1);
+
+        Assert.Equal(1, recovered);
+        Assert.True(publisher.IsConnected);
         await publisher.StopAsync();
+    }
+
+    private static async Task Until(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!condition() && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+        Assert.True(condition(), "Condition was not reached in time.");
     }
 
     [Fact]
@@ -147,7 +181,7 @@ public class MqttPublisherTests
 
         public bool HoldConnect { get; init; }
 
-        public Exception? ConnectFailure { get; init; }
+        public Exception? ConnectFailure { get; set; }
 
         public bool IsConnected { get; private set; }
 
