@@ -215,6 +215,12 @@ public sealed class GMapHost : IDisposable
                     ApplyLayer(_viewModel.Layer);
                     break;
 
+                case nameof(MapViewModel.OfflineCredit):
+                    // A different file behind the same provider: ask for the tiles again.
+                    GMaps.Instance.MemoryCache.Clear();
+                    _map.ReloadMap();
+                    break;
+
                 case nameof(MapViewModel.MapTilerKey):
                     ApplyLayer(_viewModel.Layer);
                     // A corrected key keeps the same provider, so ask for the tiles again.
@@ -434,6 +440,7 @@ public sealed class GMapHost : IDisposable
     /// <summary>MapTiler once the operator has entered a key, otherwise Google as before.</summary>
     public static GMapProvider ProviderFor(MapLayer layer, bool mapTiler) => (layer, mapTiler) switch
     {
+        (MapLayer.Offline, _) => MbTilesProvider.Instance,
         (MapLayer.Default, true) => MapTilerProvider.Street,
         (MapLayer.Terrain, true) => MapTilerProvider.Terrain,
         (_, true) => MapTilerProvider.Satellite,

@@ -219,9 +219,28 @@
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round" />
 
+                    <Border Panel.ZIndex="11" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Background="#D9FFFFFF" Padding="6,3">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Layer}" Value="Offline" />
+                                            <Condition Binding="{Binding HasOfflineMap}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding OfflineCredit}" Foreground="#1F2A37" FontSize="19" />
+                    </Border>
+
                     <!-- MapTiler's attribution terms: logo and both copyright links. -->
                     <Grid Panel.ZIndex="11"
-                          Visibility="{Binding UsesMapTiler, Converter={StaticResource MapTilerVisibility}}">
+                          Visibility="{Binding ShowsMapTilerCredit, Converter={StaticResource MapTilerVisibility}}">
                         <Border HorizontalAlignment="Left"
                                 VerticalAlignment="Bottom"
                                 Background="#D9FFFFFF"
@@ -349,6 +368,23 @@
                                                FontSize="{StaticResource Size.Xs}"
                                                Margin="7,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
+                            </Button>
+
+                            <Button Content="Offline" Command="{Binding SelectOfflineCommand}" Padding="10,0" Height="38"
+                                    ToolTip="The MBTiles file chosen in Settings"
+                                    AutomationProperties.Name="Offline map layer"
+                                    Visibility="{Binding HasOfflineMap, Converter={StaticResource MapTilerVisibility}}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Layer}" Value="Offline">
+                                                <Setter Property="Background" Value="{StaticResource Brush.NavyBg}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+                                                <Setter Property="BorderThickness" Value="2" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
                             </Button>
                         </StackPanel>
                         <StackPanel HorizontalAlignment="Right" Margin="0,6,0,0" Width="44">

@@ -1,4 +1,5 @@
 using Gcs.Core.Parsing;
+using System.IO;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -19,6 +20,7 @@ public enum MapLayer
     Satellite,
     Default,
     Terrain,
+    Offline,
 }
 
 /// <summary>Which scene occupies the map card's centre stage.</summary>
@@ -101,6 +103,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services.UnitsChanged += OnUnitsChanged;
         _services.MapSourceChanged += OnMapSourceChanged;
         MapTilerKey = _services.Settings.MapTilerKey;
+        LoadOfflineMap();
         _services.GeofenceChanged += OnUnitsChanged;
 
         // Seed the empty state from the link that is already configured, so a cold
@@ -308,6 +311,59 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     private string _mapProblem = string.Empty;
 
     public bool UsesMapTiler => MapTilerKey.Length > 0;
+
+    /// <summary>True while the tiles on screen come from MapTiler, which must be credited.</summary>
+    public bool ShowsMapTilerCredit => UsesMapTiler && Layer != MapLayer.Offline;
+
+    [ObservableProperty]
+    private bool _hasOfflineMap;
+
+    /// <summary>The credit the offline file asks for, shown while it is on screen.</summary>
+    [ObservableProperty]
+    private string _offlineCredit = string.Empty;
+
+    [RelayCommand]
+    private void SelectOffline()
+    {
+        if (HasOfflineMap)
+            Layer = MapLayer.Offline;
+    }
+
+    private void LoadOfflineMap()
+    {
+        string path = _services.Settings.OfflineMapPath;
+        if (path == _offlinePath)
+            return;
+
+        _offlinePath = path;
+        MbTilesFile? previous = MbTilesProvider.Instance.File;
+        MbTilesFile? next = null;
+        string problem = string.Empty;
+        try
+        {
+            if (path.Length > 0)
+                next = MbTilesFile.Open(path);
+        }
+        catch (IOException ex)
+        {
+            problem = ex.Message;
+        }
+
+        MbTilesProvider.Instance.File = next;
+        previous?.Dispose();
+        HasOfflineMap = next is not null;
+        OfflineCredit = next is null ? string.Empty
+            : string.Join(" \u00B7 ", new[] { next.Info.Name, next.Info.Attribution }.Where(text => text.Length > 0));
+        if (next is null && Layer == MapLayer.Offline)
+            Layer = MapLayer.Satellite;
+        MapProblem = problem;
+        OfflineMapChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private string _offlinePath = string.Empty;
+
+    /// <summary>A different offline file is behind the map.</summary>
+    public event EventHandler? OfflineMapChanged;
 
     /// <summary>True while the active telemetry link is open.</summary>
     [ObservableProperty]
@@ -544,9 +600,15 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     {
         MapProblem = string.Empty;
         MapTilerKey = _services.Settings.MapTilerKey;
+        OnPropertyChanged(nameof(ShowsMapTilerCredit));
+        LoadOfflineMap();
     }
 
-    partial void OnLayerChanged(MapLayer value) => MapProblem = string.Empty;
+    partial void OnLayerChanged(MapLayer value)
+    {
+        MapProblem = string.Empty;
+        OnPropertyChanged(nameof(ShowsMapTilerCredit));
+    }
 
     /// <summary>One answer from MapTiler. Answers for a key no longer in use are ignored.</summary>
     public void ReportMapTile(string key, int status)

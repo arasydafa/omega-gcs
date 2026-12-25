@@ -367,7 +367,8 @@ public sealed class GcsAppServices : IDisposable
                 Settings.Units, settings.Units, StringComparison.OrdinalIgnoreCase);
             bool geofenceChanged = Settings.GeofenceRadiusMeters != settings.GeofenceRadiusMeters;
 
-            bool mapKeyChanged = Settings.MapTilerKey != settings.MapTilerKey;
+            bool mapKeyChanged = Settings.MapTilerKey != settings.MapTilerKey
+                || Settings.OfflineMapPath != settings.OfflineMapPath;
 
             Settings = settings;
 

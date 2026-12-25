@@ -9,4 +9,16 @@ namespace Omega_Ground_Control_Station.Views;
 public partial class SettingsView : UserControl
 {
     public SettingsView() => InitializeComponent();
+
+    private void OnBrowseOfflineMap(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose an offline map",
+            Filter = "MBTiles (*.mbtiles)|*.mbtiles|All files (*.*)|*.*",
+        };
+
+        if (dialog.ShowDialog() == true && DataContext is ViewModels.SettingsViewModel settings)
+            settings.OfflineMapPath = dialog.FileName;
+    }
 }

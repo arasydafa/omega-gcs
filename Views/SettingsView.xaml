@@ -300,6 +300,16 @@
             <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
                        Text="Leave empty to keep the Google map. MapTiler's free plan is for non-commercial use and research." />
 
+            <TextBlock Text="Offline map file (.mbtiles)" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource Button.Secondary}"
+                        Margin="8,0,0,0" Click="OnBrowseOfflineMap" />
+                <TextBox Text="{Binding OfflineMapPath, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Offline map file" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="Raster tiles you made or are licensed to use, for example exported from QGIS. Save, then pick the Offline layer on the map. The station does not download map areas itself." />
+
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
             <TextBlock Text="Appearance" Style="{StaticResource Text.Heading}"

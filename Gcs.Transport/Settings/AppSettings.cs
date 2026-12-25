@@ -48,6 +48,9 @@ public sealed record AppSettings
     /// </summary>
     public int SilentLinkTimeoutSeconds { get; init; } = 15;
 
+    /// <summary>A raster MBTiles file for use without an internet connection; empty means none.</summary>
+    public string OfflineMapPath { get; init; } = string.Empty;
+
     /// <summary>Readout tiles chosen on Operate, by mission profile name.</summary>
     public IReadOnlyDictionary<string, string[]> Readouts { get; init; } = new Dictionary<string, string[]>();
 
