@@ -141,10 +141,15 @@ public sealed class UiSmokeTests
     {
         var host = new Border { Width = width, Height = height, Child = view };
         host.SetResourceReference(Border.BackgroundProperty, "Brush.Bg");
+        // Windows caps a window at the screen size, which on a build machine is small.
+        // A canvas lets the view keep the requested size regardless.
+        var surface = new Canvas();
+        surface.Children.Add(host);
         var window = new Window
         {
-            Content = host,
-            SizeToContent = SizeToContent.WidthAndHeight,
+            Content = surface,
+            Width = 400,
+            Height = 300,
             WindowStyle = WindowStyle.None,
             ShowInTaskbar = false,
             ShowActivated = false,
