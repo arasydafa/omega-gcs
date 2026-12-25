@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Gcs.Core.Health;
 using Gcs.Core.Models;
+using Gcs.Core.Parsing;
+using Gcs.Core.Units;
 using Gcs.Core.Profile;
 using Omega_Ground_Control_Station.Services;
 
@@ -12,6 +15,14 @@ public sealed partial class ReadoutsViewModel : ObservableObject, IDisposable
 {
     private readonly GcsAppServices _services;
     private TelemetryPacket? _last;
+    private readonly AltitudeTrend _trend = new();
+    private TelemetryOrigin _trendOrigin;
+
+    [ObservableProperty]
+    private TrendShape trendShape = TrendShape.Empty;
+
+    [ObservableProperty]
+    private string trendRange = string.Empty;
 
     public ReadoutsViewModel(GcsAppServices services)
     {
@@ -73,7 +84,10 @@ public sealed partial class ReadoutsViewModel : ObservableObject, IDisposable
     private void Apply(TelemetryPacket packet)
     {
         if (packet.IsPrimary)
+        {
             _last = packet;
+            Track(packet);
+        }
 
         IReadOnlyList<LimitAlarm> alarms = FieldLimits.Evaluate(_services.Profile.Limits, packet);
         foreach (ReadoutTileViewModel tile in Tiles)
@@ -86,7 +100,37 @@ public sealed partial class ReadoutsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnShapeChanged(object? sender, EventArgs e) => OnUi(Build);
+    private void Track(TelemetryPacket packet)
+    {
+        if (!packet.Has(FieldRoles.Altitude))
+            return;
+
+        // A replayed curve and a live one must never join.
+        if (packet.Origin != _trendOrigin)
+        {
+            _trend.Clear();
+            _trendOrigin = packet.Origin;
+        }
+
+        _trend.Add(DateTimeOffset.UtcNow, packet.Container.Altitude);
+        TrendShape = _trend.Shape();
+        DescribeRange();
+    }
+
+    private void DescribeRange()
+    {
+        UnitSystem units = _services.UnitSystem;
+        TrendRange = TrendShape.Segments.Count == 0
+            ? string.Empty
+            : $"{Gcs.Core.Units.Units.FormatAltitude(TrendShape.Min, units)} to "
+              + $"{Gcs.Core.Units.Units.FormatAltitude(TrendShape.Max, units)} {Gcs.Core.Units.Units.AltitudeUnit(units)}";
+    }
+
+    private void OnShapeChanged(object? sender, EventArgs e) => OnUi(() =>
+    {
+        Build();
+        DescribeRange();
+    });
 
     private static void OnUi(Action action)
     {

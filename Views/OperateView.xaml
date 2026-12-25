@@ -34,7 +34,20 @@
             <!-- Preflight: verdict and first blocker on one line; the checks open on demand. -->
             <Border Grid.Row="0" Padding="12,3" Margin="0,0,0,4" AutomationProperties.Name="Flight readiness">
                 <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Border.Card}" />
+                    <Style TargetType="Border" BasedOn="{StaticResource Border.Card}">
+                        <Style.Triggers>
+                            <!-- A short window gives this row to the map once the flight runs;
+                                 "End flight" moves to the command dock. An error brings it back. -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsShort}" Value="True" />
+                                    <Condition Binding="{Binding Preflight.IsFlightActive}" Value="True" />
+                                    <Condition Binding="{Binding Preflight.Error}" Value="{x:Null}" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
                 </Border.Style>
                 <StackPanel>
                     <DockPanel LastChildFill="True">
@@ -308,8 +321,22 @@
 
                     <!-- Palette: clicking a chip drafts the line into the CMD input below;
                          sending stays manual (tooltip = wire template). -->
-                    <ItemsControl Grid.Row="0" Margin="0,0,0,4"
-                                  ItemsSource="{Binding Cmd.Palette}">
+                    <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,0,0,0" Padding="10,2"
+                                Content="{Binding PaletteToggleText}" Command="{Binding ToggleCommandsCommand}"
+                                Style="{StaticResource Button.Toolbar}"
+                                Visibility="{Binding IsShort, Converter={StaticResource BoolToVisibility}}"
+                                ToolTip="Show all commands of the mission profile" />
+                        <ItemsControl ItemsSource="{Binding Cmd.Palette}" VerticalAlignment="Top" ClipToBounds="True">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsPaletteCollapsed}" Value="True">
+                                        <Setter Property="MaxHeight" Value="43" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel />
@@ -325,6 +352,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </DockPanel>
 
                     <Grid Grid.Row="1" Margin="0,0,0,6">
                         <Grid.ColumnDefinitions>
@@ -363,6 +391,23 @@
 
                             <DockPanel Grid.Row="2">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                                    <Button Content="{Binding Preflight.ActionLabel}" Command="{Binding Preflight.ToggleFlightCommand}"
+                                            IsEnabled="{Binding Preflight.CanAct}" Padding="8,0" Margin="0,0,8,0">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource Button.Toolbar}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsShort}" Value="True" />
+                                                            <Condition Binding="{Binding Preflight.IsFlightActive}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                     <Button Content="{Binding LogToggleText}" Command="{Binding ToggleLogCommand}"
                                             Style="{StaticResource Button.Toolbar}" Padding="8,0" Margin="0"
                                             ToolTip="Show or hide the command transcript and link console" />
@@ -862,6 +907,13 @@
                                 </StackPanel>
                             </Grid>
                         </Grid>
+                        <StackPanel Margin="0,8,0,0">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Readouts.TrendRange}" Style="{StaticResource Text.Muted}" />
+                                <TextBlock Text="Altitude, last 2 min" Style="{StaticResource Text.Muted}" />
+                            </DockPanel>
+                            <views:TrendLine Height="56" Shape="{Binding Readouts.TrendShape}" Stroke="{StaticResource Brush.Navy}" />
+                        </StackPanel>
                         </StackPanel>
                     </Border>
 

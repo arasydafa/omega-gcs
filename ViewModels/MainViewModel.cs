@@ -166,6 +166,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void SetViewport(double width, double height = double.PositiveInfinity)
     {
         IsCompact = width < 1500;
+        IsShort = height < 850;
         _viewportWidth = width;
         OnPropertyChanged(nameof(ShowTelemetry));
         OnPropertyChanged(nameof(IsTitleHidden));
@@ -180,6 +181,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool ShowSetup => IsRailVisible && Workspace == GcsWorkspace.Operate;
 
     private double _viewportWidth = double.PositiveInfinity;
+
+    /// <summary>A laptop-height window: the map gets the room, extras fold away.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPaletteCollapsed))]
+    private bool _isShort;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPaletteCollapsed))]
+    [NotifyPropertyChangedFor(nameof(PaletteToggleText))]
+    private bool _showAllCommands;
+
+    public bool IsPaletteCollapsed => IsShort && !ShowAllCommands;
+
+    public string PaletteToggleText => ShowAllCommands ? "Fewer" : "More";
+
+    [RelayCommand]
+    private void ToggleCommands() => ShowAllCommands = !ShowAllCommands;
 
     public bool IsTitleHidden => _viewportWidth < 1200;
 
