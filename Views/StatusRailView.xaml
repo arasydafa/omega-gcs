@@ -329,7 +329,7 @@
                                         <Setter Property="Text" Value="Show panel" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Camera.IsVisible}" Value="True">
-                                                <Setter Property="Text" Value="Hide panel" />
+                                                <Setter Property="Text" Value="Hide" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

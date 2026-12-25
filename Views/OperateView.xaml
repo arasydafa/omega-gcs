@@ -108,9 +108,20 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Label}"
                                                        FontSize="19" />
-                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Muted}"
-                                                       FontSize="19" MaxWidth="150"
-                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" FontSize="19" MaxWidth="150"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                                                        <Style.Triggers>
+                                                            <!-- The tooltip keeps the detail on a low window. -->
+                                                            <DataTrigger Binding="{Binding DataContext.IsShort, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                         Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>
@@ -438,8 +449,8 @@
                                 Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Thermometer}"
-                                                 Width="34" Height="34"
-                                                 Margin="0,0,10,0" />
+                                                 Width="24" Height="34"
+                                                 Margin="0,0,4,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Temp" Style="{StaticResource Text.Muted}"
                                                ToolTip="Container temperature" />
@@ -1023,7 +1034,7 @@
                                     VerticalAlignment="Center">
                             <ContentControl Style="{StaticResource Icon.Code}" Width="24" Height="24"
                                             Foreground="{StaticResource Brush.Navy}" />
-                            <TextBlock Text="Link Console" Style="{StaticResource Text.Heading}"
+                            <TextBlock Text="Console" Style="{StaticResource Text.Heading}"
                                        Foreground="{StaticResource Brush.Navy}"
                                        Margin="8,0,0,0"
                                        VerticalAlignment="Center" />

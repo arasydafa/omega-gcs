@@ -127,7 +127,7 @@ public sealed class UiSmokeTests
             foreach ((string name, int width, int height) in
                      new[] { ("window-full", 1920, 1032), ("window-laptop", 1366, 720), ("window-minimum", 1024, 720) })
             {
-                viewModel.SetViewport(width);
+                viewModel.SetViewport(width, height);
                 Capture(content, name, width, height);
             }
 

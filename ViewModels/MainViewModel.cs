@@ -141,6 +141,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _isTelemetryVisible = true;
 
     /// <summary>Narrow chrome: short wordmark instead of the full station name.</summary>
+    /// <summary>True on a low window, where panels drop detail so the map keeps room.</summary>
+    [ObservableProperty]
+    private bool _isShort;
+
     [ObservableProperty]
     private bool _isCompact;
 
@@ -159,8 +163,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// telemetry column goes first (the health pill stays visible everywhere), then
     /// the station rail. A manual toggle pins the choice so a resize does not undo it.
     /// </summary>
-    public void SetViewport(double width)
+    public void SetViewport(double width, double height = double.PositiveInfinity)
     {
+        IsShort = height < 900;
         IsCompact = width < 1320;
         if (!_railPinned)
             IsRailVisible = width >= 1120;
