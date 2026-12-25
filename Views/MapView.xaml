@@ -180,7 +180,7 @@
                         AutomationProperties.Name="Satellite map layer"
                         AutomationProperties.HelpText="Show satellite imagery"
                         Command="{Binding SelectSatelliteCommand}"
-                        Padding="8,0" Margin="0,0,0,4" Width="104" Height="38">
+                        Padding="8,0" Margin="0,0,0,4" Width="132" Height="38">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
                             <Style.Triggers>
@@ -205,7 +205,7 @@
                         AutomationProperties.Name="Default map layer"
                         AutomationProperties.HelpText="Show the standard street map"
                         Command="{Binding SelectDefaultCommand}"
-                        Padding="8,0" Margin="0,0,0,4" Width="104" Height="38">
+                        Padding="8,0" Margin="0,0,0,4" Width="132" Height="38">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
                             <Style.Triggers>
@@ -230,7 +230,7 @@
                         AutomationProperties.Name="Terrain map layer"
                         AutomationProperties.HelpText="Show terrain relief"
                         Command="{Binding SelectTerrainCommand}"
-                        Padding="8,0" Width="104" Height="38">
+                        Padding="8,0" Width="132" Height="38">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
                             <Style.Triggers>
@@ -256,7 +256,7 @@
                  on TRAJ and GLOBE too, so the same toggle / clear controls stay here.
                  One compact count + clear row keeps the whole column above the fold on
                  a 768p window. -->
-            <StackPanel Margin="0,4,0,0" Width="104" HorizontalAlignment="Center">
+            <StackPanel Margin="0,4,0,0" Width="132" HorizontalAlignment="Center">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -308,7 +308,7 @@
                            Foreground="{StaticResource Brush.Navy}"
                            Margin="0,10,0,2" />
                 <TextBlock Text="{Binding RouteSummary}" Style="{StaticResource Text.Muted}"
-                           FontSize="19" TextWrapping="Wrap" MaxWidth="104" />
+                           FontSize="19" TextWrapping="Wrap" MaxWidth="132" />
                 <Button Content="{Binding WaypointPickLabel}"
                         Command="{Binding ToggleWaypointPickCommand}"
                         Style="{StaticResource Button.Toolbar}"
@@ -332,7 +332,7 @@
                         Margin="0,4,0,0" Padding="6,3"
                         AutomationProperties.Name="Clear the reference route" />
                 <TextBlock Text="{Binding RouteError}" Foreground="{StaticResource Brush.Danger}"
-                           FontSize="19" TextWrapping="Wrap" MaxWidth="104" />
+                           FontSize="19" TextWrapping="Wrap" MaxWidth="132" />
             </StackPanel>
         </StackPanel>
         </ScrollViewer>
