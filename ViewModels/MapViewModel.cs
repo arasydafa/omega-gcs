@@ -278,7 +278,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     /// <summary>Legacy status strings, unchanged: red until the service answers.</summary>
     [ObservableProperty]
-    private string _locationStatus = "Can't get GCS location";
+    private string _locationStatus = "No GCS location";
 
     [ObservableProperty]
     private string _gcsLatitudeText = "—";
@@ -861,7 +861,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             GcsLatitudeText = "—";
             GcsLongitudeText = "—";
             LocationOk = false;
-            LocationStatus = "Can't get GCS location";
+            LocationStatus = "No GCS location";
         }
 
         UpdateDistance();
