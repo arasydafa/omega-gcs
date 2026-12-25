@@ -133,7 +133,7 @@ public sealed class UiSmokeTests
             }
 
             services.Alarms.Raise("shot", Gcs.Core.Health.AlarmSeverity.Danger,
-                "LIMIT · pocketqube VOLTAGE", "Outside 3.5 to 4.3");
+                "LIMIT · pocketqube VOLTAGE", "Outside 3.5 to 4.3", reading: "3.2 V");
             Pump(TimeSpan.FromMilliseconds(200));
 
             Capture(new SessionsView { DataContext = viewModel.Sessions }, "sessions", 1366, 900);
@@ -201,6 +201,11 @@ public sealed class UiSmokeTests
                     byte[] frame = System.Text.Encoding.ASCII.GetBytes(
                         $"1000C,{30 + i}.0,{40 + i},3,F,{300 + i * 9}.0,{96000 - i * 90},24.0,7.3,130,0x0,ASCENT,CXON\r\n");
                     vehicle.Send(frame, frame.Length, "127.0.0.1", port);
+                    // The PocketQube reports the position, on the same link.
+                    byte[] position = System.Text.Encoding.ASCII.GetBytes(string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"1000P,F,{30 + i}.0,{40 + i},2,{300 + i * 9}.5,-1.5,100120,3.9,80,10:11:{12 + i},120.0,{37.2 + i * 0.001:0.0000},-80.4,9,0.1,0.2,0.3,0.001,0.002,9.810,10,20,30,4.10,4.05,0x3,CXON,0.5,42\r\n"));
+                    vehicle.Send(position, position.Length, "127.0.0.1", port);
                     Pump(TimeSpan.FromMilliseconds(120));
                 }
 
@@ -208,6 +213,8 @@ public sealed class UiSmokeTests
                 Capture(content, "window-live", 1920, 1032);
                 viewModel.SetViewport(1366, 720);
                 Capture(content, "window-live-laptop", 1366, 720);
+                // No Windows location on the runner, so distance is from the first live fix.
+                Assert.True(viewModel.Map.LocationOk || viewModel.Map.DistanceNote == "from first fix");
             }
 
             viewModel.Serial.ToggleConnectionCommand.Execute(null);
