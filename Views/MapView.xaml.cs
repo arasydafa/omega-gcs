@@ -69,12 +69,15 @@ public partial class MapView : UserControl
 
     private void OnMapPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (DataContext is not MapViewModel viewModel || !viewModel.IsWaypointPicking)
+        if (DataContext is not MapViewModel viewModel || !(viewModel.IsWaypointPicking || viewModel.IsStationPicking))
             return;
 
         Point point = e.GetPosition(Map);
         var geo = Map.FromLocalToLatLng((int)point.X, (int)point.Y);
-        viewModel.AddWaypointAt(geo.Lat, geo.Lng, viewModel.ContainerAltitude);
+        if (viewModel.IsStationPicking)
+            viewModel.SetStation(geo.Lat, geo.Lng);
+        else
+            viewModel.AddWaypointAt(geo.Lat, geo.Lng, viewModel.ContainerAltitude);
         e.Handled = true;
     }
 

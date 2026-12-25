@@ -133,7 +133,7 @@ public sealed class UiSmokeTests
             }
 
             services.Alarms.Raise("shot", Gcs.Core.Health.AlarmSeverity.Danger,
-                "LIMIT · pocketqube VOLTAGE", "Outside 3.5 to 4.3");
+                "LIMIT · pocketqube VOLTAGE", "Outside 3.5 to 4.3", reading: "3.2 V");
             Pump(TimeSpan.FromMilliseconds(200));
 
             Capture(new SessionsView { DataContext = viewModel.Sessions }, "sessions", 1366, 900);
@@ -184,6 +184,12 @@ public sealed class UiSmokeTests
             Capture(content, "window-streams-laptop", 1366, 720);
             viewModel.ShowOperateCommand.Execute(null);
 
+            // A limit, so a real frame raises the alarm with its measured value.
+            Assert.True(services.ApplyProfile(pack! with
+            {
+                Limits = new[] { new FieldLimit { Scope = "pocketqube", Field = "VOLTAGE", Min = 3.5, Max = 4.3 } },
+            }, null));
+
             // Connected and in flight, over a real UDP link.
             int port;
             using (var probe = new System.Net.Sockets.UdpClient(0))
@@ -201,13 +207,75 @@ public sealed class UiSmokeTests
                     byte[] frame = System.Text.Encoding.ASCII.GetBytes(
                         $"1000C,{30 + i}.0,{40 + i},3,F,{300 + i * 9}.0,{96000 - i * 90},24.0,7.3,130,0x0,ASCENT,CXON\r\n");
                     vehicle.Send(frame, frame.Length, "127.0.0.1", port);
+                    // The PocketQube reports the position, on the same link.
+                    byte[] position = System.Text.Encoding.ASCII.GetBytes(string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"1000P,F,{30 + i}.0,{40 + i},2,{300 + i * 9}.5,-1.5,100120,3.9,80,10:11:{12 + i},120.0,{37.2 + i * 0.001:0.0000},-80.4,9,0.1,0.2,0.3,0.001,0.002,9.810,10,20,30,4.10,4.05,0x3,CXON,0.5,42\r\n"));
+                    vehicle.Send(position, position.Length, "127.0.0.1", port);
                     Pump(TimeSpan.FromMilliseconds(120));
                 }
+
+                byte[] low = System.Text.Encoding.ASCII.GetBytes(
+                    "1000P,F,42.0,52,2,408.5,-1.5,100120,3.2,80,10:11:24,120.0,37.2110,-80.4,9,0.1,0.2,0.3,0.001,0.002,9.810,10,20,30,4.10,4.05,0x3,CXON,0.5,42\r\n");
+                vehicle.Send(low, low.Length, "127.0.0.1", port);
+                Pump(TimeSpan.FromMilliseconds(300));
+                Assert.Equal("3.2 V", services.Alarms.Active.Single(alarm => alarm.Key == "limit.pocketqube.VOLTAGE").Reading);
 
                 viewModel.SetViewport(1920, 1032);
                 Capture(content, "window-live", 1920, 1032);
                 viewModel.SetViewport(1366, 720);
                 Capture(content, "window-live-laptop", 1366, 720);
+                // No Windows location on the runner, so distance is from the first live fix.
+                Assert.True(viewModel.Map.LocationOk || viewModel.Map.DistanceNote == "from first fix");
+
+                // A running flight on a short window: the readiness row goes, "End flight" moves.
+                void Frame(int i)
+                {
+                    vehicle.Send(System.Text.Encoding.ASCII.GetBytes(
+                        $"1000C,{i}.0,{i + 10},3,F,420.0,95000,24.0,7.3,130,0x0,ASCENT,CXON\r\n"),
+                        "127.0.0.1", port);
+                    Pump(TimeSpan.FromMilliseconds(150));
+                }
+
+                for (int i = 43; i < 53; i++)
+                    Frame(i);
+                viewModel.Preflight.ToggleFlightCommand.Execute(null);
+                for (int i = 53; i < 60; i++)
+                    Frame(i);
+                Assert.True(viewModel.Preflight.IsFlightActive, viewModel.Preflight.Status);
+                Capture(content, "window-flight-laptop", 1366, 720);
+
+                viewModel.ToggleCommandsCommand.Execute(null);
+                var station = (System.Windows.Controls.Primitives.ToggleButton)LogicalTreeHelper.FindLogicalNode(content, "ShowStation")!;
+                var readouts = (System.Windows.Controls.Primitives.ToggleButton)LogicalTreeHelper.FindLogicalNode(content, "ChooseReadouts")!;
+                station.IsChecked = true;
+                readouts.IsChecked = true;
+                Frame(60);
+                Capture(content, "window-flight-laptop-open", 1366, 720);
+                station.IsChecked = false;
+                readouts.IsChecked = false;
+
+                // A value chosen from the profile appears as a tile and follows the frames.
+                // ...without touching the recording or MQTT of the running flight.
+                var publisher = services.Mqtt;
+                var logger = services.CsvLogger;
+                viewModel.Readouts.Choices.Single(choice => choice.Label == "container PRESSURE").IsChosen = true;
+                Assert.Same(publisher, services.Mqtt);
+                Assert.Same(logger, services.CsvLogger);
+                Frame(61);
+                Assert.Equal("95000", viewModel.Readouts.Tiles.Single(tile => tile.Label == "container PRESSURE").Value);
+                viewModel.Readouts.Choices.Single(choice => choice.Label == "container PRESSURE").IsChosen = false;
+                Assert.Equal(3, viewModel.Readouts.Tiles.Count);
+
+                viewModel.Map.UseVehicleAsStationCommand.Execute(null);
+                Assert.True(viewModel.Map.LocationOk);
+                Assert.Equal(string.Empty, viewModel.Map.DistanceNote);
+                Assert.Equal("0000", viewModel.Map.DistanceText);
+                viewModel.ToggleCommandsCommand.Execute(null);
+
+                viewModel.Preflight.ToggleFlightCommand.Execute(null);
+                Pump(TimeSpan.FromMilliseconds(300));
+                Assert.False(viewModel.Preflight.IsFlightActive);
             }
 
             viewModel.Serial.ToggleConnectionCommand.Execute(null);
@@ -218,6 +286,22 @@ public sealed class UiSmokeTests
             viewModel.ToggleRailCommand.Execute(null);
             Assert.True(viewModel.ShowSetup);
             Capture(content, "window-setup-open", 1366, 720);
+            viewModel.ToggleRailCommand.Execute(null);
+
+            // No Windows location on the runner: distance comes from the first live fix.
+            // Then the offline map, a saved file behind the Offline layer.
+            string mbtiles = MbTilesTests.Create(MapTilerProviderTests.FakeTiles.Tile(), wholeWorld: true);
+            services.Save(services.Settings with { OfflineMapPath = mbtiles });
+            viewModel.Map.SelectOfflineCommand.Execute(null);
+            // The file holds zoom 2 only, so the map goes there by itself.
+            Assert.Equal(2, viewModel.Map.Zoom);
+            Capture(content, "window-offline-map", 1366, 720);
+            Capture(content, "window-offline-map-full", 1920, 1032);
+            viewModel.Map.SelectSatelliteCommand.Execute(null);
+            viewModel.Map.Zoom = 10;
+            Capture(content, "window-after-offline", 1366, 720);
+            services.Save(services.Settings with { OfflineMapPath = string.Empty });
+            viewModel.ToggleRailCommand.Execute(null);
             viewModel.ShowConfigCommand.Execute(null);
             Capture(new ConfigView { DataContext = viewModel }, "config-laptop", 1366, 610);
             Assert.False(viewModel.ShowSetup);

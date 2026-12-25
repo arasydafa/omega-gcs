@@ -15,6 +15,8 @@ public enum AlarmChangeKind
     Updated,
     Acknowledged,
     Cleared,
+    /// <summary>Only the live reading changed: not a new event, so nothing is logged or sounded.</summary>
+    Refreshed,
 }
 
 /// <summary>
@@ -29,7 +31,12 @@ public sealed record Alarm(
     string Message,
     DateTimeOffset RaisedAt,
     bool Acknowledged,
-    DateTimeOffset? ClearedAt);
+    DateTimeOffset? ClearedAt)
+{
+    /// <summary>The latest measured value. Kept out of <see cref="Message"/> so a moving number
+    /// does not turn an acknowledged alarm into a new one.</summary>
+    public string Reading { get; init; } = string.Empty;
+}
 
 /// <summary>One registry transition, consumed by the alarm view model.</summary>
 public sealed record AlarmChange(AlarmChangeKind Kind, Alarm Alarm);
@@ -115,7 +122,9 @@ public sealed class AlarmRegistry
     /// Raises or updates an alarm. A same-severity, same-message repeat is ignored so a
     /// one-second health poll does not spam the history.
     /// </summary>
-    public void Raise(string key, AlarmSeverity severity, string title, string message, DateTimeOffset? at = null)
+    public void Raise(
+        string key, AlarmSeverity severity, string title, string message,
+        DateTimeOffset? at = null, string reading = "")
     {
         if (string.IsNullOrWhiteSpace(key))
             return;
@@ -131,17 +140,30 @@ public sealed class AlarmRegistry
                     && string.Equals(existing.Message, message, StringComparison.Ordinal)
                     && string.Equals(existing.Title, title, StringComparison.Ordinal))
                 {
-                    return;
-                }
+                    if (string.Equals(existing.Reading, reading, StringComparison.Ordinal))
+                        return;
 
-                var updated = new Alarm(key, severity, title ?? string.Empty, message ?? string.Empty, now, false, null);
-                _active[key] = updated;
-                AddHistory(updated);
-                change = new AlarmChange(AlarmChangeKind.Updated, updated);
+                    Alarm refreshed = existing with { Reading = reading };
+                    _active[key] = refreshed;
+                    change = new AlarmChange(AlarmChangeKind.Refreshed, refreshed);
+                }
+                else
+                {
+                    var updated = new Alarm(key, severity, title ?? string.Empty, message ?? string.Empty, now, false, null)
+                    {
+                        Reading = reading,
+                    };
+                    _active[key] = updated;
+                    AddHistory(updated);
+                    change = new AlarmChange(AlarmChangeKind.Updated, updated);
+                }
             }
             else
             {
-                var raised = new Alarm(key, severity, title ?? string.Empty, message ?? string.Empty, now, false, null);
+                var raised = new Alarm(key, severity, title ?? string.Empty, message ?? string.Empty, now, false, null)
+                {
+                    Reading = reading,
+                };
                 _active[key] = raised;
                 AddHistory(raised);
                 change = new AlarmChange(AlarmChangeKind.Raised, raised);

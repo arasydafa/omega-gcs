@@ -329,6 +329,18 @@ public sealed class GcsAppServices : IDisposable
     /// Returns false only when the file could not be written (reason in SettingsStore.LastError);
     /// the in-memory settings are updated either way.
     /// </summary>
+    /// <summary>
+    /// Saves which readouts are shown. Display only, so the parser, links, loggers and MQTT
+    /// of a running flight are left exactly as they are.
+    /// </summary>
+    public bool SaveReadouts(IReadOnlyDictionary<string, string[]> readouts)
+    {
+        lock (_gate)
+            Settings = Settings with { Readouts = readouts };
+
+        return SettingsStore.Save(Settings);
+    }
+
     public bool Save(AppSettings settings)
     {
         lock (_gate)
@@ -367,7 +379,10 @@ public sealed class GcsAppServices : IDisposable
                 Settings.Units, settings.Units, StringComparison.OrdinalIgnoreCase);
             bool geofenceChanged = Settings.GeofenceRadiusMeters != settings.GeofenceRadiusMeters;
 
-            bool mapKeyChanged = Settings.MapTilerKey != settings.MapTilerKey;
+            bool mapKeyChanged = Settings.MapTilerKey != settings.MapTilerKey
+                || Settings.OfflineMapPath != settings.OfflineMapPath
+                // A file that failed to open is tried again on the next save.
+                || settings.OfflineMapPath.Length > 0;
 
             Settings = settings;
 

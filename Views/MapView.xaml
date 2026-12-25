@@ -111,31 +111,26 @@
             <ToggleButton x:Name="ShowRoute" Content="Route" Style="{StaticResource Toggle.Toolbar}" Padding="10,2" Margin="0,0,14,0" VerticalAlignment="Center"
                           AutomationProperties.Name="Show the reference route tools" />
 
-            <!-- One line for the ground station: location state, position, distance. -->
-            <TextBlock Text="{Binding LocationStatus}" VerticalAlignment="Center" Margin="0,0,10,0">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+            <ToggleButton x:Name="ShowStation" Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Show the station position tools">
+                <ToggleButton.Style>
+                    <Style TargetType="ToggleButton" BasedOn="{StaticResource Toggle.Toolbar}">
+                        <Setter Property="Content" Value="No station position" />
                         <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding LocationOk}" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                                <Setter Property="Content" Value="Station" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </TextBlock.Style>
-            </TextBlock>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                        Visibility="{Binding LocationOk, Converter={StaticResource MapTilerVisibility}}">
-                <TextBlock Text="GCS" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,14,0" />
-                <TextBlock Text="Distance" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding DistanceUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
-            </StackPanel>
+                </ToggleButton.Style>
+            </ToggleButton>
+
         </WrapPanel>
 
-        <WrapPanel Grid.Row="1" Margin="0,0,0,4">
+        <StackPanel Grid.Row="1">
+        <WrapPanel Margin="0,0,0,4">
             <WrapPanel.Style>
                 <Style TargetType="WrapPanel">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -159,6 +154,22 @@
                     Padding="8,2" Margin="0,0,12,0" AutomationProperties.Name="Clear the reference route" />
             <TextBlock Text="{Binding RouteError}" Foreground="{StaticResource Brush.Danger}" VerticalAlignment="Center" />
         </WrapPanel>
+        <WrapPanel Margin="0,0,0,4"
+                   Visibility="{Binding IsChecked, ElementName=ShowStation, Converter={StaticResource MapTilerVisibility}}">
+            <TextBlock Text="{Binding LocationStatus}" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0"
+                        Visibility="{Binding LocationOk, Converter={StaticResource MapTilerVisibility}}">
+                <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" />
+            </StackPanel>
+            <Button Content="Pick on map" Command="{Binding PickStationCommand}" Style="{StaticResource Button.Toolbar}" />
+            <Button Content="Use vehicle position" Command="{Binding UseVehicleAsStationCommand}" Style="{StaticResource Button.Toolbar}"
+                    ToolTip="While the vehicle is still on the ground next to you" />
+            <Button Content="Use Windows location" Command="{Binding UseWindowsStationCommand}" Style="{StaticResource Button.Toolbar}" />
+            <TextBlock Text="Click the map to place the station." Style="{StaticResource Text.Muted}" VerticalAlignment="Center"
+                       Visibility="{Binding IsStationPicking, Converter={StaticResource MapTilerVisibility}}" />
+        </WrapPanel>
+        </StackPanel>
 
             <!-- The map itself; MapView.xaml.cs hands it to GMapHost on Loaded. The
                  trail polyline floats above it and is projected point-by-point by the
@@ -200,9 +211,28 @@
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round" />
 
+                    <Border Panel.ZIndex="11" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Background="#D9FFFFFF" Padding="6,3">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Layer}" Value="Offline" />
+                                            <Condition Binding="{Binding HasOfflineMap}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding OfflineCredit}" Foreground="#1F2A37" FontSize="19" />
+                    </Border>
+
                     <!-- MapTiler's attribution terms: logo and both copyright links. -->
                     <Grid Panel.ZIndex="11"
-                          Visibility="{Binding UsesMapTiler, Converter={StaticResource MapTilerVisibility}}">
+                          Visibility="{Binding ShowsMapTilerCredit, Converter={StaticResource MapTilerVisibility}}">
                         <Border HorizontalAlignment="Left"
                                 VerticalAlignment="Bottom"
                                 Background="#D9FFFFFF"
@@ -330,6 +360,23 @@
                                                FontSize="{StaticResource Size.Xs}"
                                                Margin="7,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
+                            </Button>
+
+                            <Button Content="Offline" Command="{Binding SelectOfflineCommand}" Padding="10,0" Height="38"
+                                    ToolTip="The MBTiles file chosen in Settings"
+                                    AutomationProperties.Name="Offline map layer"
+                                    Visibility="{Binding HasOfflineMap, Converter={StaticResource MapTilerVisibility}}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Layer}" Value="Offline">
+                                                <Setter Property="Background" Value="{StaticResource Brush.NavyBg}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+                                                <Setter Property="BorderThickness" Value="2" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
                             </Button>
                         </StackPanel>
                         <StackPanel HorizontalAlignment="Right" Margin="0,6,0,0" Width="44">

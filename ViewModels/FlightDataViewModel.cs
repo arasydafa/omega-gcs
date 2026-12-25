@@ -351,7 +351,8 @@ public sealed partial class FlightDataViewModel : ObservableObject
                     ? AlarmSeverity.Danger
                     : AlarmSeverity.Warning,
                 $"LIMIT · {scope} {field}",
-                $"Outside {range}");
+                $"Outside {range}",
+                reading: alarm.Value.ToString("0.##", CultureInfo.InvariantCulture) + UnitOf(alarm.Scope, alarm.Field));
         }
 
         // One stream's frame says nothing about another stream's alarms.
@@ -378,7 +379,7 @@ public sealed partial class FlightDataViewModel : ObservableObject
         if (limit is null)
             return "the configured limit";
 
-        string unit = UnitFor(field);
+        string unit = UnitOf(scope, field);
         if (limit is { Min: double min, Max: double max })
             return $"{min.ToString("0.##", CultureInfo.InvariantCulture)}{unit} – {max.ToString("0.##", CultureInfo.InvariantCulture)}{unit}";
 
@@ -389,6 +390,16 @@ public sealed partial class FlightDataViewModel : ObservableObject
             return $"≤ {upper.ToString("0.##", CultureInfo.InvariantCulture)}{unit}";
 
         return "the configured limit";
+    }
+
+    /// <summary>The unit a stream declares for its column, else the canonical one.</summary>
+    private string UnitOf(string scope, string field)
+    {
+        StreamField? column = _services.Profile.Streams
+            .FirstOrDefault(stream => string.Equals(stream.Name, scope, StringComparison.OrdinalIgnoreCase))
+            ?.Fields.FirstOrDefault(entry => string.Equals(entry.Name, field, StringComparison.OrdinalIgnoreCase));
+
+        return column is { Unit.Length: > 0 } ? " " + column.Unit : UnitFor(field);
     }
 
     private static string UnitFor(string field) => field switch

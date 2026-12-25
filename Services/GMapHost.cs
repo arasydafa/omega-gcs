@@ -91,6 +91,7 @@ public sealed class GMapHost : IDisposable
         map.Markers.Clear();
         map.Markers.Add(_containerMarker);
         map.Markers.Add(_gcsMarker);
+        ShowGcsMarkerWhenLocated();
 
         ApplyLayer(viewModel.Layer);
         ApplyZoom(viewModel.Zoom);
@@ -137,6 +138,7 @@ public sealed class GMapHost : IDisposable
         _map.OnPositionChanged += OnMapPositionChanged;
         _map.OnMapTypeChanged += OnMapProviderChanged;
         MapTilerProvider.TileAnswered += OnMapTileAnswered;
+        viewModel.OfflineMapChanged += OnOfflineMapChanged;
         _map.SizeChanged += OnMapSizeChanged;
 
         // GMap settles Core.RenderOffset on its render pass, which runs *after* this
@@ -227,6 +229,7 @@ public sealed class GMapHost : IDisposable
                     break;
 
                 case nameof(MapViewModel.LocationOk):
+                    ShowGcsMarkerWhenLocated();
                     // Legacy centred the map on the watcher position (L765).
                     if (_viewModel.LocationOk)
                         _map.Position = new PointLatLng(_viewModel.GcsLatitude, _viewModel.GcsLongitude);
@@ -289,6 +292,14 @@ public sealed class GMapHost : IDisposable
     {
         _gcsMarker.Position = new PointLatLng(_viewModel.GcsLatitude, _viewModel.GcsLongitude);
         SetToolTip(_gcsMarker, GcsToolTipText(_viewModel));
+        ShowGcsMarkerWhenLocated();
+    }
+
+    /// <summary>Without a position the marker would sit at 0/0, a place nobody is.</summary>
+    private void ShowGcsMarkerWhenLocated()
+    {
+        if (_gcsMarker.Shape is UIElement shape)
+            shape.Visibility = _viewModel.LocationOk ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ----- flight trail ----------------------------------------------------
@@ -434,6 +445,7 @@ public sealed class GMapHost : IDisposable
     /// <summary>MapTiler once the operator has entered a key, otherwise Google as before.</summary>
     public static GMapProvider ProviderFor(MapLayer layer, bool mapTiler) => (layer, mapTiler) switch
     {
+        (MapLayer.Offline, _) => MbTilesProvider.Instance,
         (MapLayer.Default, true) => MapTilerProvider.Street,
         (MapLayer.Terrain, true) => MapTilerProvider.Terrain,
         (_, true) => MapTilerProvider.Satellite,
@@ -441,6 +453,13 @@ public sealed class GMapHost : IDisposable
         (MapLayer.Terrain, false) => GoogleTerrainMapProvider.Instance,
         _ => GoogleSatelliteMapProvider.Instance,
     };
+
+    /// <summary>A different file behind the same provider: ask for the tiles again.</summary>
+    private void OnOfflineMapChanged(object? sender, EventArgs e) => OnUi(() =>
+    {
+        GMaps.Instance.MemoryCache.Clear();
+        _map.ReloadMap();
+    });
 
     private void OnMapTileAnswered(string key, int status) => OnUi(() => _viewModel.ReportMapTile(key, status));
 
@@ -581,6 +600,7 @@ public sealed class GMapHost : IDisposable
         _map.OnPositionChanged -= OnMapPositionChanged;
         _map.OnMapTypeChanged -= OnMapProviderChanged;
         MapTilerProvider.TileAnswered -= OnMapTileAnswered;
+        _viewModel.OfflineMapChanged -= OnOfflineMapChanged;
         _map.SizeChanged -= OnMapSizeChanged;
         GC.SuppressFinalize(this);
     }

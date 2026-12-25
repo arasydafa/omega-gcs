@@ -41,6 +41,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Logs = new LogViewModel(services);
         Simulation = new SimulationViewModel(services, State, dialogs);
         Map = new MapViewModel(services);
+        Readouts = new ReadoutsViewModel(services);
         PayloadTwin = new PayloadTwinViewModel(services, Map);
         Graph = new GraphViewModel(services);
         Camera = new CameraViewModel(services, dialogs);
@@ -82,6 +83,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Map tab (container + GCS markers, zoom and Google layers).</summary>
     public MapViewModel Map { get; }
+
+    public ReadoutsViewModel Readouts { get; }
 
     /// <summary>PAYLOAD TWIN card in the Operate column: the container as a live 3D model.</summary>
     public PayloadTwinViewModel PayloadTwin { get; }
@@ -163,6 +166,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void SetViewport(double width, double height = double.PositiveInfinity)
     {
         IsCompact = width < 1500;
+        IsShort = height < 850;
         _viewportWidth = width;
         OnPropertyChanged(nameof(ShowTelemetry));
         OnPropertyChanged(nameof(IsTitleHidden));
@@ -177,6 +181,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool ShowSetup => IsRailVisible && Workspace == GcsWorkspace.Operate;
 
     private double _viewportWidth = double.PositiveInfinity;
+
+    /// <summary>A laptop-height window: the map gets the room, extras fold away.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPaletteCollapsed))]
+    private bool _isShort;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPaletteCollapsed))]
+    [NotifyPropertyChangedFor(nameof(PaletteToggleText))]
+    private bool _showAllCommands;
+
+    public bool IsPaletteCollapsed => IsShort && !ShowAllCommands;
+
+    public string PaletteToggleText => ShowAllCommands ? "Fewer" : "More";
+
+    [RelayCommand]
+    private void ToggleCommands() => ShowAllCommands = !ShowAllCommands;
 
     public bool IsTitleHidden => _viewportWidth < 1200;
 
@@ -291,6 +312,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Alarms.Dispose();
         Cmd.Dispose();
         Map.Dispose();
+        Readouts.Dispose();
         PayloadTwin.Dispose();
         Graph.Dispose();
         Camera.Dispose();

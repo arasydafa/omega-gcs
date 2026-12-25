@@ -34,6 +34,22 @@ public class SettingsTests : IDisposable
 
     private static AppSettingsStore Store(string path) => new(new TestSecretProtector(), path);
 
+    [Fact]
+    public void Readout_Choices_And_The_Offline_Map_Survive_A_Restart()
+    {
+        string path = Temp("appsettings.json");
+        Assert.True(Store(path).Save(new AppSettings
+        {
+            OfflineMapPath = "C:/maps/field.mbtiles",
+            Readouts = new Dictionary<string, string[]> { ["CanSat"] = new[] { "voltage", "custom:fuel" } },
+        }));
+
+        AppSettings loaded = Store(path).Load();
+
+        Assert.Equal("C:/maps/field.mbtiles", loaded.OfflineMapPath);
+        Assert.Equal(new[] { "voltage", "custom:fuel" }, loaded.Readouts["CanSat"]);
+    }
+
     private sealed class TestSecretProtector : ISecretProtector
     {
         private const string Prefix = "test:";

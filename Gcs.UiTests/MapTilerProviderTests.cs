@@ -34,7 +34,7 @@ public class MapTilerProviderTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(Send(request, cancellationToken));
 
-        private static byte[] Tile()
+        internal static byte[] Tile()
         {
             var pixels = new byte[256 * 256 * 3];
             Array.Fill(pixels, (byte)0x9A);
@@ -108,13 +108,15 @@ public class MapTilerProviderTests
     [Fact]
     public void Without_A_Key_The_Map_Stays_On_Google()
     {
-        foreach (var layer in Enum.GetValues<MapLayer>())
+        // The offline layer is the operator's file whether or not there is a key.
+        MapLayer[] online = Enum.GetValues<MapLayer>().Where(layer => layer != MapLayer.Offline).ToArray();
+        foreach (var layer in online)
         {
             Assert.IsNotType<MapTilerProvider>(GMapHost.ProviderFor(layer, mapTiler: false));
             var provider = Assert.IsType<MapTilerProvider>(GMapHost.ProviderFor(layer, mapTiler: true));
             Assert.True(provider.MaxZoom is null or >= 18, $"{provider.Name} stops at zoom {provider.MaxZoom}.");
         }
 
-        Assert.Equal(3, Enum.GetValues<MapLayer>().Select(l => GMapHost.ProviderFor(l, true).DbId).Distinct().Count());
+        Assert.Equal(3, online.Select(l => GMapHost.ProviderFor(l, true).DbId).Distinct().Count());
     }
 }

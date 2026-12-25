@@ -57,6 +57,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         BackupEnabled = current.BackupLink is not null;
         BackupHost = current.BackupLink?.TcpHost ?? "127.0.0.1";
         BackupPort = current.BackupLink?.TcpPort ?? 5000;
+        OfflineMapPath = current.OfflineMapPath;
         GcsLatitudeText = current.GcsLatitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
         GcsLongitudeText = current.GcsLongitude?.ToString("0.######", CultureInfo.InvariantCulture) ?? string.Empty;
         GeofenceRadiusMeters = current.GeofenceRadiusMeters;
@@ -149,6 +150,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string password = string.Empty;
 
     /// <summary>Stored as DPAPI ciphertext like the password; empty keeps the Google map.</summary>
+    [ObservableProperty]
+    private string offlineMapPath = string.Empty;
+
     [ObservableProperty]
     private string mapTilerKey = string.Empty;
 
@@ -348,6 +352,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 NewLine = ParseTerminator(SerialFrameTerminator),
                 CommandTerminator = ParseTerminator(SerialCommandTerminator),
             },
+            OfflineMapPath = OfflineMapPath.Trim().Trim('"'),
             GcsLatitude = gcsLatitude,
             GcsLongitude = gcsLongitude,
             GeofenceRadiusMeters = GeofenceRadiusMeters,

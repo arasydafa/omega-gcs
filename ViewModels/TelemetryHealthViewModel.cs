@@ -46,6 +46,9 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
 
     /// <summary>"NO DATA" / "LIVE 0.4 s" / "STALE 5 s" / "LOST 12 s".</summary>
     [ObservableProperty]
+    private string lossText = "—";
+
+    [ObservableProperty]
     private string pillText = "NO DATA";
 
     /// <summary>neutral / success / warn / danger — the view maps it to a brush.</summary>
@@ -140,6 +143,7 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
         };
 
         DetailText = BuildDetail(snapshot, age, sequence);
+        LossText = DescribeLoss(sequence, now);
 
         // Link health is one alarm family. The registry dedupes repeated polls and the
         // alarm center decides how the banner/audio/history present it.
@@ -272,6 +276,18 @@ public sealed partial class TelemetryHealthViewModel : ObservableObject, IDispos
             : string.Empty;
         return $"Last frame {age} ago | {snapshot.AcceptedFrames} accepted{rejects}{rate}{gaps}{resets}.";
     }
+    /// <summary>Loss over the last minute; a dash when the profile has no packet counter.</summary>
+    private string DescribeLoss(PacketSequenceSnapshot sequence, DateTimeOffset now)
+    {
+        if (sequence.LastPacketCount is null)
+            return "—";
+
+        (int received, int missing) = _services.Sequence.Recent(now, TimeSpan.FromSeconds(60));
+        return received + missing == 0
+            ? "—"
+            : (100.0 * missing / (received + missing)).ToString("0.#", CultureInfo.InvariantCulture) + " %";
+    }
+
     private static string FormatAge(TimeSpan? age)
     {
         if (age is null)
