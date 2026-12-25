@@ -84,13 +84,28 @@ public sealed class UiSmokeTests
             Assert.True(pack is not null, loader.LastError);
             Assert.True(services.ApplyProfile(pack!, null));
 
-            var parser = new TelemetryParser(pack!.ToParserOptions(), pack.ToTelemetrySchema());
-            viewModel.Streams.Apply(parser.Parse(
-                "1000C,12.3,7,2,F,101.5,100100,25.1,7.4,120,0x0,ASCENT,CXON").Packet!);
+            // A short flight through the real pipeline, so every view model has data.
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.True(services.ApplyReplayLine(
+                    $"1000C,{i}.0,{i + 1},2,F,{100 + i * 7}.5,{100100 - i * 80},25.1,7.4,120,0x0,ASCENT,CXON",
+                    services.Settings.TeamId is null ? null : 1000));
+                Assert.True(services.ApplyReplayLine(
+                    $"1000P,F,{i}.0,{i + 1},2,{99 + i * 7}.5,-{i}.5,100120,3.9,80,10:11:12,120.0,37.2,-80.4,9," +
+                    "0.1,0.2,0.3,0.001,0.002,9.810,10,20,30,4.10,4.05,0x3,CXON,0.5,42",
+                    services.Settings.TeamId is null ? null : 1000));
+                Pump(TimeSpan.FromMilliseconds(30));
+            }
 
             StreamCard container = viewModel.Streams.Streams[0];
-            Assert.Equal(101.5, container.Charts.Single(chart => chart.Title == "ALTITUDE (m)").Points[0].Y);
-            AssertView(new StreamsView { DataContext = viewModel.Streams });
+            Assert.Equal(100.5, container.Charts.Single(chart => chart.Title == "ALTITUDE (m)").Points[0].Y);
+
+            Capture(new StreamsView { DataContext = viewModel.Streams }, "streams", 1920, 1080);
+            Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-laptop", 1366, 768);
+            Capture(new OperateView { DataContext = viewModel }, "operate", 1920, 940);
+            Capture(new OperateView { DataContext = viewModel }, "operate-laptop", 1366, 660);
+            Capture(new TopBarView { DataContext = viewModel }, "topbar", 1366, 90);
+            Capture(new GraphView { DataContext = viewModel.Graph }, "graph", 1366, 660);
         }
         finally
         {
@@ -101,6 +116,64 @@ public sealed class UiSmokeTests
             // the thread pool and would wait forever, starving the tests that follow;
             // shutting the dispatcher down releases them.
             System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+        }
+    }
+
+    /// <summary>Lets queued work and chart updates run for a while.</summary>
+    private static void Pump(TimeSpan duration)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = duration };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
+    /// <summary>
+    /// Shows a view in a real window and, when OMEGAGCS_SCREENSHOTS names a folder,
+    /// saves what it drew, so layouts can be looked at without a desktop session.
+    /// </summary>
+    private static void Capture(FrameworkElement view, string name, int width, int height)
+    {
+        var host = new Border { Width = width, Height = height, Child = view };
+        host.SetResourceReference(Border.BackgroundProperty, "Brush.Bg");
+        var window = new Window
+        {
+            Content = host,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStyle = WindowStyle.None,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Left = -10000,
+            Top = 0,
+        };
+        window.Show();
+
+        try
+        {
+            Pump(TimeSpan.FromSeconds(2));
+            Assert.True(view.ActualWidth > 0, $"{name} did not measure.");
+
+            if (Environment.GetEnvironmentVariable("OMEGAGCS_SCREENSHOTS") is not { Length: > 0 } folder)
+                return;
+
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(host);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+
+            Directory.CreateDirectory(folder);
+            using FileStream file = File.Create(Path.Combine(folder, name + ".png"));
+            png.Save(file);
+        }
+        finally
+        {
+            window.Close();
         }
     }
 
