@@ -130,16 +130,6 @@ public sealed class UiSmokeTests
                 "LIMIT · pocketqube VOLTAGE", "Outside 3.5 to 4.3");
             Pump(TimeSpan.FromMilliseconds(200));
 
-            // Start flight and End flight move the CSV logs; nothing else here calls that.
-            Assert.True(services.CsvLogger.Start(Gcs.Logging.CsvLogKind.Container));
-            Assert.True(viewModel.Sessions.StartSession(), viewModel.Sessions.Error);
-            string flightCsv = services.CsvLogger.Options.Directory;
-            Assert.EndsWith(Gcs.Logging.FlightCsvExport.FolderName, flightCsv);
-            viewModel.Sessions.StopSession();
-            Assert.Equal(GcsDataPaths.LogDataDirectory, services.CsvLogger.Options.Directory);
-            Assert.Single(Directory.GetFiles(flightCsv, "Flight_1000C.csv"));
-            viewModel.Sessions.RefreshSessionsCommand.Execute(null);
-
             Capture(new SessionsView { DataContext = viewModel.Sessions }, "sessions", 1366, 900);
             viewModel.Settings.LinkKind = Gcs.Transport.Links.LinkOptions.UdpKind;
             Capture(new SettingsView { DataContext = viewModel.Settings }, "settings", 900, 1800);
@@ -294,7 +284,7 @@ public sealed class UiSmokeTests
         Assert.True(view.ActualWidth > 0, $"{view.GetType().Name} did not measure.");
     }
 
-    private sealed class NoDialogs : IAppDialogs
+    internal sealed class NoDialogs : IAppDialogs
     {
         public bool Confirm(string message, string title) => true;
 
