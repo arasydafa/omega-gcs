@@ -26,7 +26,7 @@
             <RowDefinition Height="1.7*" />
             <!-- Command strip: 348 on a tall screen. On a laptop it gives height back to the
                  map, which would otherwise be squeezed to a line. -->
-            <RowDefinition Height="*" MinHeight="285" MaxHeight="348" />
+            <RowDefinition Height="*" MinHeight="300" MaxHeight="348" />
         </Grid.RowDefinitions>
 
         <!-- Ground track: map with trail, markers, zoom and layer controls. -->
@@ -916,6 +916,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBox Grid.Column="0"
                                  Style="{StaticResource TextBox.Mono}"
@@ -934,41 +935,37 @@
                         <Button Grid.Column="1" Content="Send" Style="{StaticResource Button.Cta}"
                                 AutomationProperties.Name="Send command"
                                 Command="{Binding Cmd.SubmitCommand}" Margin="8,0,0,0" />
+                        <Button Grid.Column="2"
+                                Content="Resend last"
+                                Command="{Binding Cmd.ResendLastCommand}"
+                                Style="{StaticResource Button.Toolbar}"
+                                Padding="8,2"
+                                Margin="6,0,0,0"
+                                FontSize="11"
+                                AutomationProperties.Name="Resend the last command"
+                                ToolTip="Write the newest ledger payload again after confirmation" />
                     </Grid>
 
-                    <StackPanel Grid.Row="3" Margin="0,5,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding Cmd.LastCommandStatus}"
-                                       Style="{StaticResource Text.Muted}"
-                                       FontSize="10"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center" />
-                            <Button Grid.Column="1"
-                                    Content="Resend last"
-                                    Command="{Binding Cmd.ResendLastCommand}"
-                                    Style="{StaticResource Button.Toolbar}"
-                                    Padding="6,2"
-                                    Margin="6,0,0,0"
-                                    FontSize="10"
-                                    AutomationProperties.Name="Resend the last command"
-                                    ToolTip="Write the newest ledger payload again after confirmation" />
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding Cmd.RecentCommands}" Margin="0,4,0,0">
+                    <ScrollViewer Grid.Row="3" Margin="0,5,0,0"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Cmd.LastCommandStatus}"
+                                   Style="{StaticResource Text.Muted}"
+                                   FontSize="11"
+                                   Margin="0,0,8,0"
+                                   VerticalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding Cmd.RecentCommands}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
+                                    <StackPanel Orientation="Horizontal" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Style="{StaticResource Border.Chip}"
                                             Padding="6,3"
-                                            Margin="0,0,5,3"
+                                            Margin="0,0,5,0"
                                             ToolTip="{Binding Evidence}">
                                         <StackPanel>
                                             <TextBlock Text="{Binding StatusText}">
@@ -1003,7 +1000,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Border>
 

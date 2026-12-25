@@ -112,6 +112,13 @@ public sealed class UiSmokeTests
             Assert.Equal("37.2000", viewModel.FlightData.GpsLatitude); // from the second stream
 
             // The whole window, rails and top bar included, at laptop and minimum size.
+            // Some history, so the command card is judged when in use.
+            foreach (string line in new[] { "CMD,1000,CX,ON", "CMD,1000,SIM,ENABLE", "CMD,1000,SIM,ACTIVATE" })
+            {
+                viewModel.Cmd.CommandInput = line;
+                viewModel.Cmd.SubmitCommand.Execute(null);
+            }
+
             var shell = new MainWindow();
             var content = (FrameworkElement)shell.Content;
             shell.Content = null;
