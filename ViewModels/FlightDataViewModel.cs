@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Geo;
 using Gcs.Core.Health;
+using Gcs.Core.Navigation;
 using Gcs.Core.Models;
 using Gcs.Core.Profile;
 using Gcs.Core.Units;
@@ -29,6 +30,10 @@ public sealed partial class FlightDataViewModel : ObservableObject
     private readonly GcsAppServices _services;
     private readonly HashSet<string> _activeLimitAlarmKeys = new(StringComparer.Ordinal);
     private double _maxAltitude;
+    private readonly VerticalRate _rate = new();
+
+    [ObservableProperty]
+    private string verticalRateText = string.Empty;
     private double _altitude;
     private double _temperature;
     private double _gpsAltitude = double.NaN;
@@ -224,6 +229,14 @@ public sealed partial class FlightDataViewModel : ObservableObject
                 ? Units.FormatTemperature(_temperature, _services.UnitSystem) : "—";
             AltitudeValue = packet.Has(FieldRoles.Altitude)
                 ? Units.FormatAltitude(_altitude, _services.UnitSystem) : "—";
+
+            double? rate = packet.Has(FieldRoles.Altitude)
+                ? _rate.Add(container.MissionTime, container.Altitude)
+                : null;
+            VerticalRateText = rate is { } metres
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"{Units.Altitude(metres, _services.UnitSystem):+0.0;-0.0;0.0} {Units.AltitudeUnit(_services.UnitSystem)}/s")
+                : string.Empty;
 
             if (packet.Has(FieldRoles.Altitude) && _altitude > _maxAltitude)
             {

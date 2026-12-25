@@ -98,7 +98,12 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
     private void ToggleHistory() => IsHistoryOpen = !IsHistoryOpen;
 
     [RelayCommand]
-    private void ToggleMute() => Muted = !Muted;
+    private void ToggleMute()
+    {
+        Muted = !Muted;
+        if (Muted)
+            AlarmSpeech.Stop();
+    }
 
     private void OnAlarmChanged(object? sender, AlarmChange change)
     {
@@ -121,7 +126,11 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
             && change.Kind is AlarmChangeKind.Raised or AlarmChangeKind.Updated
             && !change.Alarm.Acknowledged)
         {
-            PlayCue(change.Alarm.Severity);
+            // A new alarm is named aloud; a change to one already known only beeps.
+            if (change.Kind is AlarmChangeKind.Raised && change.Alarm.Severity != AlarmSeverity.Info)
+                _ = SpeakAsync(change.Alarm);
+            else
+                PlayCue(change.Alarm.Severity);
         }
     }
 
@@ -229,6 +238,12 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
             message,
             alarm.Message,
             "alarm");
+    }
+
+    private static async Task SpeakAsync(Alarm alarm)
+    {
+        if (!await AlarmSpeech.TrySpeakAsync(alarm.Title.Replace('·', ',')))
+            PlayCue(alarm.Severity);
     }
 
     private static void PlayCue(AlarmSeverity severity)

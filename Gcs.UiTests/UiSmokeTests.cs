@@ -131,6 +131,16 @@ public sealed class UiSmokeTests
                 Capture(content, name, width, height);
             }
 
+            // The editor opened on the stream pack shows its streams and keeps them.
+            viewModel.ProfileManager.SelectedEntry = viewModel.ProfileManager.Entries
+                .First(entry => entry.Profile?.Streams.Count == 2);
+            Pump(TimeSpan.FromMilliseconds(200));
+            Assert.True(viewModel.ProfileManager.HasStreams);
+            Assert.Contains("\"pocketqube\"", viewModel.ProfileManager.StreamsJson);
+            viewModel.ProfileManager.ValidateDraftCommand.Execute(null);
+            Assert.Equal("Profile is valid.", viewModel.ProfileManager.Status);
+            Capture(new ProfileManagerView { DataContext = viewModel.ProfileManager }, "profile-editor", 900, 1500);
+
             Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-tall", 1366, 3400);
 
             Capture(new StreamsView { DataContext = viewModel.Streams }, "streams", 1920, 1080);
