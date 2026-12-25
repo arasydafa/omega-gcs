@@ -1,0 +1,37 @@
+// An example of a very different vehicle: one source, semicolon separated, no team id,
+// its own states and commands. Copy it and change the columns to match your firmware.
+{
+  "version": 1,
+  "name": "Rocket (example)",
+  "wire": { "header": "$", "footer": "", "delimiter": ";", "requireFieldCount": 0 },
+  "streams": [
+    {
+      "name": "flight",
+      "exportFile": "Rocket_{team}.csv",
+      "fields": [
+        { "name": "TIME", "index": 0, "unit": "s", "role": "missionTime" },
+        { "name": "COUNT", "index": 1, "type": "int", "role": "packetCount" },
+        { "name": "STATE", "index": 2, "role": "state" },
+        { "name": "ALTITUDE", "index": 3, "type": "double", "unit": "m", "role": "altitude" },
+        { "name": "VELOCITY", "index": 4, "type": "double", "unit": "m/s" },
+        { "name": "ACCEL", "index": 5, "type": "double", "unit": "m/s2" },
+        { "name": "LAT", "index": 6, "type": "double", "unit": "deg", "role": "latitude" },
+        { "name": "LON", "index": 7, "type": "double", "unit": "deg", "role": "longitude" },
+        { "name": "SATS", "index": 8, "type": "int", "role": "satellites" },
+        { "name": "BATTERY", "index": 9, "type": "double", "unit": "V", "role": "voltage" }
+      ]
+    }
+  ],
+  "commands": [
+    { "id": "arm", "label": "ARM recovery", "template": "ARM", "sendCount": 3, "confirm": true },
+    { "id": "disarm", "label": "DISARM recovery", "template": "DISARM", "sendCount": 3, "confirm": false },
+    { "id": "beacon", "label": "Recovery beacon", "template": "BEACON", "sendCount": 1, "confirm": false }
+  ],
+  "states": [
+    { "value": "PAD", "label": "On pad", "severity": "info" },
+    { "value": "BOOST", "label": "Boost", "severity": "success" },
+    { "value": "COAST", "label": "Coast", "severity": "success" },
+    { "value": "DESCENT", "label": "Descent", "severity": "success" },
+    { "value": "LANDED", "label": "Landed", "severity": "info" }
+  ]
+}

@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using Gcs.Core.Profile;
 using Gcs.Core.Storage;
 using Gcs.Transport.Links;
 using Omega_Ground_Control_Station.Services;
@@ -65,6 +66,36 @@ public sealed class SimulationUplinkTests : IDisposable
         string wire = Receive(TimeSpan.FromSeconds(8), until: "101000");
         Assert.Contains("SIMP,101325~", wire);
         Assert.Contains("SIMP,101000~", wire);
+    }
+
+    [Fact]
+    public void A_Profile_Chooses_How_A_Simulated_Value_Is_Sent()
+    {
+        Assert.True(_services.ApplyProfile(
+            LegacyMissionProfile.Create() with
+            {
+                SimulationCommand = "SIM;PRESSURE,{value}",
+                Wire = LegacyMissionProfile.Create().Wire with { Header = "<", Footer = ">" },
+            },
+            null));
+        Import("101325", "101000");
+        Connect();
+
+        Assert.True(_services.StartSimulation(_ => true), _services.SimulationError);
+
+        Assert.Contains("<SIM;PRESSURE,101325>", Receive(TimeSpan.FromSeconds(8), until: "101325>"));
+    }
+
+    [Fact]
+    public void The_Laptop_Stays_Awake_Only_While_Connected()
+    {
+        Assert.False(_services.KeepsAwake);
+        Connect();
+        Assert.True(_services.KeepsAwake);
+
+        _services.DisconnectLink();
+
+        Assert.False(_services.KeepsAwake);
     }
 
     [Fact]

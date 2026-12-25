@@ -83,6 +83,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
 
         _map.PrepareForReplay();
         _graph.ResetSeries();
+        _services.ResetHistory();
         _state.ResetToBoot();
         _historyOnMap = false;
         SetReplayOwnership(false);
@@ -308,6 +309,7 @@ public sealed partial class SessionPlaybackViewModel : ObservableObject, IDispos
             _index = 0;
             _map.PrepareForReplay();
             _graph.ResetSeries();
+            _services.ResetHistory();
             _state.ResetToBoot();
         }
 

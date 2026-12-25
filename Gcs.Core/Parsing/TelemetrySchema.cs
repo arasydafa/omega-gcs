@@ -53,6 +53,12 @@ public sealed class PayloadSchema
 /// </summary>
 public sealed class TelemetrySchema
 {
+    /// <summary>Packet kinds with their own layouts; empty means the single container frame.</summary>
+    public IReadOnlyList<StreamDefinition> Streams { get; init; } = Array.Empty<StreamDefinition>();
+
+    /// <summary>The stream the map and track follow; null if none declares a position.</summary>
+    public string? PositionStream { get; init; }
+
     /// <summary>Canonical container field names (the whole <c>ContainerTelemetry</c> model).</summary>
     public static IReadOnlyList<string> ContainerFieldNames { get; } =
         new ReadOnlyCollection<string>(new List<string>

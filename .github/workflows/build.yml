@@ -32,7 +32,18 @@ jobs:
         run: dotnet test Gcs.Tests\Gcs.Tests.csproj -c Release --no-build --nologo
 
       - name: Test UI
+        env:
+          OMEGAGCS_SCREENSHOTS: ${{ github.workspace }}\artifacts\screenshots
         run: dotnet test Gcs.UiTests\Gcs.UiTests.csproj -c Release --no-build --nologo
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: artifacts/screenshots
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Publish
         run: dotnet publish "Omega Ground Control Station.csproj" -c Release -r win-x64 --self-contained false -o artifacts\publish\ci --nologo

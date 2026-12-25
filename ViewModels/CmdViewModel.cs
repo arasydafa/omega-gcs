@@ -603,8 +603,7 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
     /// <summary>The framed wire payload of a command (profile envelope included).</summary>
     private string Preview(CommandDefinition command, IReadOnlyDictionary<string, string> arguments)
     {
-        var wire = _services.Profile.Wire;
-        return wire.Header + command.Render(TeamToken, arguments) + wire.Footer;
+        return _services.Profile.Wire.Frame(command.Render(TeamToken, arguments));
     }
 
     /// <summary>

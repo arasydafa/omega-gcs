@@ -57,6 +57,7 @@
          Web/Globe/cesium/LICENSE.md), served to WebView2 through a virtual host
          mapping - never fetched from a CDN at runtime. -->
     <Content Include="Web\Globe\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Profiles\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

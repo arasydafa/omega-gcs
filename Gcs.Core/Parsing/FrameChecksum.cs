@@ -16,6 +16,12 @@ public sealed record ChecksumProfile
     public int FieldIndex { get; init; } = -1;
 
     /// <summary>
+    /// The checksum is the last column, whatever the frame length. For profiles whose
+    /// streams differ in length; <see cref="FieldIndex"/> is then ignored.
+    /// </summary>
+    public bool LastField { get; init; }
+
+    /// <summary>
     /// "fields" (default) hashes every field except the checksum itself; "prefix"
     /// hashes only the fields before the checksum (the common trailing-checksum case).
     /// </summary>
@@ -51,10 +57,10 @@ public static class FrameChecksum
         if (!IsKnownKind(spec.Kind))
             return $"Unknown checksum kind '{spec.Kind}'; use xor8, sum8, crc16-ccitt or crc32.";
 
-        if (spec.FieldIndex < 0)
+        if (!spec.LastField && spec.FieldIndex < 0)
             return "Checksum field index must be zero or greater.";
 
-        if (fieldCount > 0 && spec.FieldIndex >= fieldCount)
+        if (!spec.LastField && fieldCount > 0 && spec.FieldIndex >= fieldCount)
             return $"Checksum field index {spec.FieldIndex} is outside a {fieldCount}-field frame.";
 
         string scope = spec.Scope?.Trim().ToLowerInvariant() ?? string.Empty;
@@ -77,6 +83,9 @@ public static class FrameChecksum
         char delimiter,
         ChecksumProfile spec)
     {
+        if (spec.LastField)
+            spec = spec with { FieldIndex = fields.Count - 1, LastField = false };
+
         string? specError = ValidateSpec(spec, fields.Count);
         if (specError is not null)
             return specError;

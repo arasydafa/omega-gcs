@@ -139,7 +139,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         _altitudeChip = new LegendChip("Altitude", Units.AltitudeUnit(units), "Icon.Box", "#FF9933", "000.0");
         _temperatureChip = new LegendChip("Temperature", Units.TemperatureUnit(units), "Icon.Box", "#FF9933", "00.0");
         _voltageChip = new LegendChip("Voltage", "Volt", "Icon.Box", "#FF9933", "0.00");
-        _gpsChip = new LegendChip("GPS Altitude", Units.AltitudeUnit(units), "Icon.Gps", "#34A853", "000.0");
+        _gpsChip = new LegendChip("GPS Altitude", Units.AltitudeUnit(units), "Icon.Gps", "#34A853", _services.Profile.Streams.Count > 0 ? "—" : "000.0");
 
         // Series, payload buffers and payload legend chips follow the mission profile
         // and are rebuilt in place when the operator swaps the profile live.
@@ -163,6 +163,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         _services.FrameAccepted += OnFrameAccepted;
         _services.ProfileChanged += OnProfileChanged;
+        _services.StreamFrameAccepted += OnStreamFrame;
         _services.UnitsChanged += OnUnitsChanged;
     }
 
@@ -176,6 +177,9 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     /// </summary>
     private void RebuildFromProfile()
     {
+        // Nothing received under this profile yet: a stream mission shows no number.
+        _gpsChip.Value = _services.Profile.Streams.Count > 0 ? "—" : "000.0";
+
         int payloadCount = _services.Profile.Payloads.Count;
 
         _payloadAltitude = new PointBuffer[payloadCount];
@@ -396,6 +400,26 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Apply(packet));
     }
 
+    /// <summary>GPS altitude from a second source, when that one reports the position.</summary>
+    private void OnStreamFrame(object? sender, TelemetryPacket packet)
+    {
+        if (packet.IsPrimary || !packet.SuppliesPosition || !packet.Has(FieldRoles.GpsAltitude))
+            return;
+
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (_disposed)
+                return;
+
+            if (!_clock.IsRunning)
+                _clock.Start();
+
+            double altitude = Units.Altitude(packet.Container.GpsAltitude, _services.UnitSystem);
+            _gpsAltitude.Push(_clock.Elapsed.TotalSeconds, altitude);
+            _gpsChip.Value = Units.FormatAltitude(packet.Container.GpsAltitude, _services.UnitSystem);
+        });
+    }
+
     private void Apply(TelemetryPacket packet)
     {
         if (_disposed)
@@ -410,15 +434,30 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         // Container series + chips. Values are converted for display; the wire and logs
         // remain canonical metric.
-        _containerAltitude.Push(x, Units.Altitude(container.Altitude, units));
-        _containerTemperature.Push(x, Units.Temperature(container.Temperature, units));
-        _containerVoltage.Push(x, container.Voltage);
-        _gpsAltitude.Push(x, Units.Altitude(container.GpsAltitude, units));
+        // A value the frame does not carry leaves its chart and chip as they were.
+        if (packet.Has(FieldRoles.Altitude))
+        {
+            _containerAltitude.Push(x, Units.Altitude(container.Altitude, units));
+            _altitudeChip.Value = Units.FormatAltitude(container.Altitude, units);
+        }
 
-        _altitudeChip.Value = Units.FormatAltitude(container.Altitude, units);
-        _temperatureChip.Value = Units.FormatTemperature(container.Temperature, units);
-        _voltageChip.Value = F(container.Voltage, "0.00");
-        _gpsChip.Value = Units.FormatAltitude(container.GpsAltitude, units);
+        if (packet.Has(FieldRoles.Temperature))
+        {
+            _containerTemperature.Push(x, Units.Temperature(container.Temperature, units));
+            _temperatureChip.Value = Units.FormatTemperature(container.Temperature, units);
+        }
+
+        if (packet.Has(FieldRoles.Voltage))
+        {
+            _containerVoltage.Push(x, container.Voltage);
+            _voltageChip.Value = F(container.Voltage, "0.00");
+        }
+
+        if (packet.Has(FieldRoles.GpsAltitude))
+        {
+            _gpsAltitude.Push(x, Units.Altitude(container.GpsAltitude, units));
+            _gpsChip.Value = Units.FormatAltitude(container.GpsAltitude, units);
+        }
 
         // Payload series + chips; a short payload list (should not happen — the parser
         // emits one entry per schema block) just leaves the remaining charts at zero.
@@ -511,7 +550,10 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         Labeler = static v => v.ToString("0.#", CultureInfo.InvariantCulture),
     };
 
-    /// <summary>Y axis: legacy title, min 0, auto max, subtle grid.</summary>
+    /// <summary>
+    /// Y axis: legacy title, auto range, subtle grid. No fixed minimum, so a temperature
+    /// below zero or an altitude below the pad is drawn instead of clipped.
+    /// </summary>
     private static Axis MakeYAxis(string name) => new()
     {
         Name = name,
@@ -521,7 +563,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         TextSize = 11d,
         SeparatorsPaint = GridPaint(),
         ShowSeparatorLines = true,
-        MinLimit = 0d,
+        MinLimit = null,
         MaxLimit = null,
         Labeler = static v => v.ToString("0.###", CultureInfo.InvariantCulture),
     };
@@ -698,6 +740,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.StreamFrameAccepted -= OnStreamFrame;
         _services.ProfileChanged -= OnProfileChanged;
         _services.UnitsChanged -= OnUnitsChanged;
         _clock.Stop();

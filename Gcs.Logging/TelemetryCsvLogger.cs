@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Gcs.Core.Models;
+using Gcs.Core.Parsing;
 using Gcs.Core.Profile;
 
 namespace Gcs.Logging;
@@ -40,6 +41,12 @@ public sealed class TelemetryCsvLogger : IDisposable
     /// <summary>Column headers appended after the legacy columns, per payload block.</summary>
     private readonly string[][] _payloadColumns;
 
+    /// <summary>Stream profiles: one file per stream, all under the container switch.</summary>
+    private readonly IReadOnlyList<StreamDefinition> _streams;
+
+    private readonly Dictionary<string, StreamWriter> _streamWriters = new(StringComparer.Ordinal);
+    private bool _streamsEnabled;
+
     private bool _disposed;
 
     public TelemetryCsvLogger(CsvLogOptions? options = null, MissionProfile? profile = null)
@@ -49,6 +56,7 @@ public sealed class TelemetryCsvLogger : IDisposable
         // Custom columns come from the same profile the parser runs on, so header and
         // row order always agree. A logger without a profile logs the legacy columns only.
         _containerColumns = ColumnHeaders(profile?.CustomContainerFields());
+        _streams = profile?.Streams ?? Array.Empty<StreamDefinition>();
         _payloadColumns = profile is null
             ? Array.Empty<string[]>()
             : new string[profile.Payloads.Count][];
@@ -83,7 +91,9 @@ public sealed class TelemetryCsvLogger : IDisposable
     {
         lock (_gate)
         {
-            return _writers.ContainsKey(kind);
+            return _streams.Count > 0
+                ? kind.IsContainer && _streamsEnabled
+                : _writers.ContainsKey(kind);
         }
     }
 
@@ -103,12 +113,18 @@ public sealed class TelemetryCsvLogger : IDisposable
         {
             lock (_gate)
             {
-                return _writers.Keys.ToArray();
+                return _streamsEnabled ? [CsvLogKind.Container] : _writers.Keys.ToArray();
             }
         }
     }
 
-    public string FilePath(CsvLogKind kind) => Options.FilePath(kind);
+    public string FilePath(CsvLogKind kind)
+        => _streams.Count > 0 ? StreamFilePath(_streams[0]) : Options.FilePath(kind);
+
+    /// <summary>Where the rows of one stream go.</summary>
+    public string StreamFilePath(StreamDefinition stream)
+        => Path.Combine(Options.Directory, stream.ExportFileName(
+            Options.TeamId?.ToString(CultureInfo.InvariantCulture) ?? Options.SessionId));
 
     /// <summary>Opens (or appends to) the log and writes the header, exactly like toggling the switch on.</summary>
     public bool Start(CsvLogKind kind)
@@ -120,6 +136,18 @@ public sealed class TelemetryCsvLogger : IDisposable
 
             if (_writers.ContainsKey(kind))
                 return true;
+
+            // Stream files open on their first frame.
+            if (_streams.Count > 0)
+            {
+                if (kind.IsContainer && !_streamsEnabled)
+                {
+                    _streamsEnabled = true;
+                    _rows[kind] = 0;
+                }
+
+                return true;
+            }
 
             try
             {
@@ -148,6 +176,17 @@ public sealed class TelemetryCsvLogger : IDisposable
         lock (_gate)
         {
             _writeErrors.Remove(kind);
+            if (_streams.Count > 0)
+            {
+                if (kind.IsContainer)
+                {
+                    _streamsEnabled = false;
+                    CloseStreamWriters();
+                }
+
+                return true;
+            }
+
             if (!_writers.Remove(kind, out StreamWriter? writer))
                 return true;
 
@@ -186,6 +225,12 @@ public sealed class TelemetryCsvLogger : IDisposable
     /// <summary>Writes whichever of the container/payload rows have their log enabled.</summary>
     public void Write(TelemetryPacket packet)
     {
+        if (packet.Stream is not null)
+        {
+            WriteStream(packet);
+            return;
+        }
+
         WriteContainer(packet.Container);
 
         for (int i = 0; i < packet.Payloads.Count; i++)
@@ -247,8 +292,93 @@ public sealed class TelemetryCsvLogger : IDisposable
             }
 
             _writers.Clear();
+            CloseStreamWriters();
             _disposed = true;
         }
+    }
+
+    private void WriteStream(TelemetryPacket packet)
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_streamsEnabled)
+                return;
+
+            StreamDefinition? stream = _streams.FirstOrDefault(candidate => candidate.Name == packet.Stream);
+            if (stream is null)
+                return;
+
+            try
+            {
+                if (!_streamWriters.TryGetValue(stream.Name, out StreamWriter? writer))
+                {
+                    Directory.CreateDirectory(Options.Directory);
+                    var names = stream.Fields.ToDictionary(column => column.Index, column => column.Name);
+                    string header = string.Join(',', Enumerable.Range(0, stream.ExpectedFields)
+                        .Select(index => EscapeCsv(names.GetValueOrDefault(index, $"COL_{index + 1}"))));
+
+                    var file = new FileStream(
+                        PathMatching(StreamFilePath(stream), header),
+                        FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                    writer = new StreamWriter(file, Options.Encoding) { AutoFlush = true };
+
+                    // Appending to an earlier run must not repeat the header mid-file.
+                    if (file.Length == 0)
+                        writer.Write(header + "\r\n");
+
+                    _streamWriters[stream.Name] = writer;
+                }
+
+                writer.Write(string.Join(',', packet.RawFields.Select(text => EscapeCsv(text.Trim()))) + "\r\n");
+                _rows[CsvLogKind.Container] = _rows.GetValueOrDefault(CsvLogKind.Container) + 1;
+                _writeErrors.Remove(CsvLogKind.Container);
+            }
+            catch (Exception ex)
+            {
+                LastError = $"Cannot write the {stream.Name} log: {ex.Message}";
+                _writeErrors[CsvLogKind.Container] = LastError;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The file to append to: <paramref name="path"/>, or a numbered sibling when that
+    /// one was written with other columns, so rows never land under the wrong names.
+    /// </summary>
+    private string PathMatching(string path, string header)
+    {
+        string candidate = path;
+
+        for (int attempt = 2; File.Exists(candidate) && new FileInfo(candidate).Length > 0; attempt++)
+        {
+            using var shared = new FileStream(candidate, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(shared, Options.Encoding);
+            if (reader.ReadLine() == header)
+                break;
+
+            candidate = Path.Combine(
+                Path.GetDirectoryName(path) ?? string.Empty,
+                $"{Path.GetFileNameWithoutExtension(path)}_{attempt}{Path.GetExtension(path)}");
+        }
+
+        return candidate;
+    }
+
+    private void CloseStreamWriters()
+    {
+        foreach (StreamWriter writer in _streamWriters.Values)
+        {
+            try
+            {
+                writer.Dispose();
+            }
+            catch
+            {
+                // Closing is best-effort.
+            }
+        }
+
+        _streamWriters.Clear();
     }
 
     private string HeaderFor(CsvLogKind kind)
