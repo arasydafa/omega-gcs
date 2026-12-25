@@ -219,6 +219,7 @@ public sealed class UiSmokeTests
             Assert.True(viewModel.ShowSetup);
             Capture(content, "window-setup-open", 1366, 720);
             viewModel.ShowConfigCommand.Execute(null);
+            Capture(new ConfigView { DataContext = viewModel }, "config-laptop", 1366, 610);
             Assert.False(viewModel.ShowSetup);
             viewModel.ShowOperateCommand.Execute(null);
             viewModel.ToggleRailCommand.Execute(null);

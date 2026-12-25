@@ -165,6 +165,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsCompact = width < 1500;
         _viewportWidth = width;
         OnPropertyChanged(nameof(ShowTelemetry));
+        OnPropertyChanged(nameof(IsTitleHidden));
         // On a low window the transcripts would take the map's height; command status stays.
         if (!_logPinned)
             ShowLog = height >= 850;
@@ -176,6 +177,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool ShowSetup => IsRailVisible && Workspace == GcsWorkspace.Operate;
 
     private double _viewportWidth = double.PositiveInfinity;
+
+    public bool IsTitleHidden => _viewportWidth < 1200;
 
     /// <summary>On a narrow window the open drawer borrows the telemetry column's width.</summary>
     public bool ShowTelemetry => IsTelemetryVisible && !(ShowSetup && _viewportWidth < 1700);

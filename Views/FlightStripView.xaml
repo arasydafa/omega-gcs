@@ -211,6 +211,25 @@
                             </Style.Triggers>
                         </Style>
                     </WrapPanel.Style>
+                    <Border CornerRadius="{StaticResource Radius.Sm}" Padding="8,2" Margin="0,0,14,0" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Setter Property="Background" Value="{StaticResource Brush.WarningBg}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Telemetry.IsStale}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Telemetry.IsLost}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Telemetry.PillText, StringFormat='Last known · {0}'}"
+                                   Style="{StaticResource Text.Label}" />
+                    </Border>
                 <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
                     <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <TextBlock Text="{Binding FlightData.AltitudeValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
