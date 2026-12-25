@@ -358,6 +358,20 @@
                     CommandParameter="{Binding SelectedItem, ElementName=LimitGrid}" />
         </StackPanel>
 
+        <StackPanel Margin="0,16,0,0"
+                    Visibility="{Binding HasStreams, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="Telemetry streams and their limits (JSON)" Style="{StaticResource Text.Label}"
+                       Margin="0,0,0,4" />
+            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="This profile declares streams, so the section grids above do not apply to them. A limit names a stream in scope and a numeric column in field." />
+            <TextBox Text="{Binding StreamsJson, UpdateSourceTrigger=PropertyChanged}"
+                     Style="{StaticResource TextBox.Mono}"
+                     AcceptsReturn="True" AcceptsTab="True" Height="360"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                     VerticalContentAlignment="Top"
+                     AutomationProperties.Name="Streams and limits JSON" />
+        </StackPanel>
+
         <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
         <StackPanel Orientation="Horizontal">

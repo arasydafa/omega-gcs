@@ -49,7 +49,22 @@
                                                     <TextBlock DockPanel.Dock="Left" Text="{Binding Name}"
                                                                Style="{StaticResource Text.Default}" FontSize="19" />
                                                     <TextBlock Text="{Binding Value}" HorizontalAlignment="Right"
-                                                               Style="{StaticResource Text.MonoValue}" FontSize="20" />
+                                                               FontSize="20">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Severity}" Value="warn">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                                        <Setter Property="TextDecorations" Value="Underline" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding Severity}" Value="danger">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                                        <Setter Property="TextDecorations" Value="Underline" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </DockPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

@@ -319,6 +319,14 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
     partial void OnRequireFieldCountChanged(string value) => MarkDirty();
 
+    /// <summary>Streams and their limits as JSON; used by profiles that declare streams.</summary>
+    [ObservableProperty]
+    private string streamsJson = string.Empty;
+
+    public bool HasStreams => _original.Streams.Count > 0;
+
+    partial void OnStreamsJsonChanged(string value) => MarkDirty();
+
     // ----- picker commands ---------------------------------------------------
 
     [RelayCommand]
@@ -516,7 +524,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     [RelayCommand]
     private void ValidateDraft()
     {
-        var errors = BuildDraft().Validate();
+        var errors = DraftErrors(BuildDraft());
 
         if (errors.Count == 0)
             SetStatus("Profile is valid.", error: false);
@@ -556,7 +564,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     {
         var draft = BuildDraft();
 
-        var errors = draft.Validate();
+        var errors = DraftErrors(draft);
         if (errors.Count > 0)
         {
             SetStatus(string.Join("  ", errors.Take(4)), error: true);
@@ -638,6 +646,11 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         UpdateActiveSummary();
     }
 
+    private IReadOnlyList<string> DraftErrors(MissionProfile draft)
+        => HasStreams && StreamsDocument.Read(StreamsJson, out string? error) is null
+            ? [error!]
+            : draft.Validate();
+
     /// <summary>Folds the editor state into a profile record (commands etc. ride along).</summary>
     private MissionProfile BuildDraft()
     {
@@ -656,8 +669,11 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             };
         }
 
+        StreamsDocument? streams = HasStreams ? StreamsDocument.Read(StreamsJson, out _) : null;
+
         return _original with
         {
+            Streams = streams?.Streams ?? _original.Streams,
             Name = ProfileName.Trim(),
             ContainerModel = NullIfEmpty(Sections[0].Model),
             Wire = _original.Wire with
@@ -672,7 +688,8 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
             },
             Container = _containerRows.Select(r => r.ToBinding()).ToArray(),
             Payloads = payloads,
-            Limits = BuildLimits(),
+            // The section grids know nothing of streams, so their limits come from the JSON.
+            Limits = HasStreams ? streams?.Limits ?? _original.Limits : BuildLimits(),
         };
     }
 
@@ -722,6 +739,8 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
         _loading = true;
         _loadedEntry = source;
         _original = profile;
+        StreamsJson = HasStreams ? StreamsDocument.Write(profile) : string.Empty;
+        OnPropertyChanged(nameof(HasStreams));
 
         ProfileName = profile.Name;
         WireHeader = profile.Wire.Header;

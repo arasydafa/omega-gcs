@@ -274,8 +274,6 @@ public sealed record MissionProfile
         if (Streams.Count == 0)
             return;
 
-        if (Limits.Count > 0)
-            errors.Add("Dashboard limits are not supported with streams yet; remove them.");
         if (Container.Count > 0 || Payloads.Count > 0)
             errors.Add("A profile declares either streams or container/payload blocks, not both.");
         if (Wire.RequireFieldCount != 0)
@@ -529,6 +527,28 @@ public sealed record MissionProfile
     {
         foreach (FieldLimit limit in Limits)
         {
+            if (limit.Min is double low && limit.Max is double high && low > high)
+                errors.Add($"Limit for '{limit.Field}' has min {low} above max {high}.");
+
+            if (!string.Equals(limit.Severity, "warn", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(limit.Severity, "danger", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add($"Limit severity '{limit.Severity}' is unknown; use 'warn' or 'danger'.");
+            }
+
+            // With streams, a limit names a stream and one of its numeric columns.
+            if (Streams.Count > 0)
+            {
+                StreamDefinition? target = Streams.FirstOrDefault(
+                    stream => string.Equals(stream.Name, limit.Scope, StringComparison.OrdinalIgnoreCase));
+                if (target is null)
+                    errors.Add($"Unknown limit scope '{limit.Scope}'; use a stream name.");
+                else if (!target.Fields.Any(column => column.IsNumeric
+                             && string.Equals(column.Name, limit.Field, StringComparison.OrdinalIgnoreCase)))
+                    errors.Add($"Limit field '{limit.Field}' is not a numeric field of {target.Name}.");
+                continue;
+            }
+
             bool isContainer = string.Equals(limit.Scope, "container", StringComparison.OrdinalIgnoreCase);
             PayloadBinding? scopeBlock = Payloads
                 .FirstOrDefault(block => string.Equals(block.Name, limit.Scope, StringComparison.OrdinalIgnoreCase));
@@ -548,15 +568,6 @@ public sealed record MissionProfile
 
             if (string.IsNullOrWhiteSpace(limit.Field) || !known)
                 errors.Add($"Limit field '{limit.Field}' is not a {limit.Scope} field.");
-
-            if (limit.Min is double min && limit.Max is double max && min > max)
-                errors.Add($"Limit for '{limit.Field}' has min {min} above max {max}.");
-
-            if (!string.Equals(limit.Severity, "warn", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(limit.Severity, "danger", StringComparison.OrdinalIgnoreCase))
-            {
-                errors.Add($"Limit severity '{limit.Severity}' is unknown; use 'warn' or 'danger'.");
-            }
         }
     }
 
