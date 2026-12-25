@@ -58,6 +58,8 @@
          mapping - never fetched from a CDN at runtime. -->
     <Content Include="Web\Globe\**\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Profiles\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Licence texts travel with every build. -->
+    <Content Include="LICENSE;THIRD-PARTY-NOTICES.md;Assets\Fonts\OFL-*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
