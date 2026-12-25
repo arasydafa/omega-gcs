@@ -13,14 +13,50 @@
                                 <DataTrigger Binding="{Binding Serial.IsConnected}" Value="True">
                                     <Setter Property="Background" Value="{StaticResource Brush.Success}" />
                                 </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Serial.IsConnected}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsStale}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="{StaticResource Brush.Warning}" />
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Serial.IsConnected}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsLost}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Background" Value="{StaticResource Brush.Warning}" />
+                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <TextBlock Text="{Binding Serial.PortStatusText}"
-                               Foreground="{StaticResource Brush.OnAccent}"
+                    <TextBlock Foreground="{StaticResource Brush.OnAccent}"
                                FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Serial.PortStatusText}" />
+                               ToolTip="{Binding Serial.PortStatusText}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Default}">
+                                <Setter Property="Text" Value="{Binding Serial.PortStatusText}" />
+                                <Setter Property="Foreground" Value="{StaticResource Brush.OnAccent}" />
+                                <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Serial.IsConnected}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsStale}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Text" Value="{Binding Telemetry.PillText, StringFormat='Link open · {0}'}" />
+                                </MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Serial.IsConnected}" Value="True" />
+                                        <Condition Binding="{Binding Telemetry.IsLost}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Text" Value="{Binding Telemetry.PillText, StringFormat='Link open · {0}'}" />
+                                </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </Border>
                 <Button Margin="8,0,0,0"
                         Content="{Binding Serial.ConnectionActionText}"
@@ -141,14 +177,6 @@
                                     </MultiDataTrigger.Conditions>
                                     <Setter Property="Background" Value="{StaticResource Brush.SuccessBg}" />
                                 </MultiDataTrigger>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
-                                        <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
-                                        <Condition Binding="{Binding State.SimulationIsActive}" Value="False" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
-                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
@@ -166,20 +194,50 @@
                                         </MultiDataTrigger.Conditions>
                                         <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
                                     </MultiDataTrigger>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding State.HasTelemetry}" Value="True" />
-                                            <Condition Binding="{Binding Telemetry.IsLive}" Value="True" />
-                                            <Condition Binding="{Binding State.SimulationIsActive}" Value="False" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
-                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
                 </Border>
             </StackPanel>
+                <!-- The telemetry column is hidden on a narrow window: these must not go with it. -->
+                <WrapPanel>
+                    <WrapPanel.Style>
+                        <Style TargetType="WrapPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowTelemetry}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </WrapPanel.Style>
+                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                    <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding FlightData.AltitudeValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding FlightData.AltitudeUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                    <TextBlock Text="Rate" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding FlightData.VerticalRateText}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                    <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding FlightData.VoltageValue}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
+                    <TextBlock Text="V" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                    <TextBlock Text="Sats" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding FlightData.GpsSatellites}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                    <TextBlock Text="Lat" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding FlightData.GpsLatitude}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                    <TextBlock Text="Lon" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding FlightData.GpsLongitude}" Style="{StaticResource Text.MonoValue}" FontSize="24" VerticalAlignment="Center" />
+                </StackPanel>
+                </WrapPanel>
             </WrapPanel>
         </DockPanel>
     </Border>

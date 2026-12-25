@@ -367,7 +367,7 @@
                                             Style="{StaticResource Button.Toolbar}" Padding="8,0" Margin="0"
                                             ToolTip="Show or hide the command transcript and link console" />
                                 </StackPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding State.CmdEcho}"
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding State.CmdEcho, StringFormat='Echo {0}'}"
                                            Style="{StaticResource Text.MonoValue}" FontSize="19"
                                            Foreground="{StaticResource Brush.Danger}" Margin="10,0,0,0"
                                            MaxWidth="220" TextTrimming="CharacterEllipsis"
@@ -621,27 +621,34 @@
               Margin="8,0,0,0"
               Visibility="{Binding ShowTelemetry, Converter={StaticResource BoolToVisibility}}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <ScrollViewer Grid.Row="0"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          PanningMode="VerticalOnly">
-                <!-- A stale readout is not current data; dim it so the operator cannot
-                     mistake the last accepted frame for a live one. -->
-                <ScrollViewer.Style>
-                    <Style TargetType="ScrollViewer">
+            <!-- Old readings keep full contrast (recovery relies on them) and are labelled. -->
+            <Border Grid.Row="0" CornerRadius="{StaticResource Radius.Sm}" Padding="10,4" Margin="0,0,0,6">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Setter Property="Background" Value="{StaticResource Brush.WarningBg}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Telemetry.IsStale}" Value="True">
-                                <Setter Property="Opacity" Value="0.55" />
+                                <Setter Property="Visibility" Value="Visible" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Telemetry.IsLost}" Value="True">
-                                <Setter Property="Opacity" Value="0.35" />
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Setter Property="Background" Value="{StaticResource Brush.DangerBg}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </ScrollViewer.Style>
+                </Border.Style>
+                <TextBlock Text="{Binding Telemetry.PillText, StringFormat='Last known values · {0}'}"
+                           Style="{StaticResource Text.Label}" />
+            </Border>
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          PanningMode="VerticalOnly">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -842,7 +849,7 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0">
-                                    <TextBlock Text="Altitude" Style="{StaticResource Text.Muted}" />
+                                    <TextBlock Text="GPS altitude" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding FlightData.GpsAltitude}" FontSize="20">
                                             <TextBlock.Style>
@@ -1095,7 +1102,7 @@
             <!-- Camera card: docked bottom-right (was a floating panel over the map);
                  the rail's Show/Hide button and the ✕ in its header toggle it, the
                  stream state lives in CameraViewModel. -->
-            <views:CameraView Grid.Row="1"
+            <views:CameraView Grid.Row="2"
                               DataContext="{Binding Camera}"
                               Margin="0,8,0,0" />
         </Grid>
