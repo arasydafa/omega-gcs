@@ -540,9 +540,9 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     {
         Name = "Second",
         NamePaint = NamePaint(),
-        NameTextSize = 12d,
+        NameTextSize = 19d,
         LabelsPaint = LabelPaint(),
-        TextSize = 11d,
+        TextSize = 19d,
         SeparatorsPaint = GridPaint(),
         ShowSeparatorLines = true,
         MinLimit = 0d,
@@ -558,9 +558,9 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
     {
         Name = name,
         NamePaint = NamePaint(),
-        NameTextSize = 12d,
+        NameTextSize = 19d,
         LabelsPaint = LabelPaint(),
-        TextSize = 11d,
+        TextSize = 19d,
         SeparatorsPaint = GridPaint(),
         ShowSeparatorLines = true,
         MinLimit = null,
