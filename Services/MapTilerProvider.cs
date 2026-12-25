@@ -80,15 +80,6 @@ public sealed class MapTilerProvider(MapTilerStyle style, Guid id, string name) 
             throw new IOException($"MapTiler tile {zoom}/{pos.X}/{pos.Y} could not be fetched.");
         }
 
-        // The buffer is exposed because GMap writes it into its tile cache.
-        var data = new MemoryStream(bytes, 0, bytes.Length, writable: false, publiclyVisible: true);
-        var image = TileImageProxy.FromStream(data);
-        if (image != null)
-        {
-            data.Position = 0;
-            image.Data = data;
-        }
-
-        return image;
+        return GetTileImageFromArray(bytes);
     }
 }
