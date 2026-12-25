@@ -9,6 +9,9 @@ public interface IAppDialogs
     /// <summary>OK/Cancel confirmation (Power and Restart buttons). True = user confirmed.</summary>
     bool Confirm(string message, string title);
 
+    /// <summary>Folder picker, for example a USB drive. Null when cancelled.</summary>
+    string? PickFolder(string title);
+
     /// <summary>CSV file picker. Null when cancelled. Legacy title "Import CSV File".</summary>
     string? PickCsvFile(string title = "Import CSV File");
 
