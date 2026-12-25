@@ -270,7 +270,7 @@
             <TextBlock Text="MapTiler API key (encrypted for this Windows user)" Style="{StaticResource Text.Label}" />
             <PasswordBox services:PasswordBoxBinding.BoundPassword="{Binding MapTilerKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="MapTiler API key" />
-            <TextBlock Style="{StaticResource Text.Label}" TextWrapping="Wrap" Margin="0,4,0,0"
+            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
                        Text="Leave empty to keep the Google map. MapTiler's free plan is for non-commercial use and research." />
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
