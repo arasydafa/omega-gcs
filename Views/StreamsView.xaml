@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF">
     <!-- Latest values of every stream the mission profile declares. -->
+    <!-- The display to read in the sun: nothing here is smaller than 19 (14 pt). -->
     <Grid>
         <TextBlock Text="The active profile has a single telemetry frame. Profiles that declare streams show one card per stream here."
                    TextWrapping="Wrap"
@@ -31,24 +32,24 @@
                                 BorderThickness="1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="340" />
+                                    <ColumnDefinition Width="430" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
 
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Heading}" />
-                                    <TextBlock Text="{Binding Role}" Style="{StaticResource Text.Label}" />
-                                    <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Muted}" Margin="0,0,0,8" />
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Heading}" FontSize="24" />
+                                    <TextBlock Text="{Binding Role}" Style="{StaticResource Text.Label}" FontSize="19" />
+                                    <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Muted}" FontSize="19" Margin="0,0,0,8" />
                                     <ItemsControl ItemsSource="{Binding Rows}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <DockPanel Margin="0,3">
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Width="56"
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Unit}" Width="68" FontSize="19"
                                                                Margin="8,0,0,0" Style="{StaticResource Text.Muted}" />
                                                     <TextBlock DockPanel.Dock="Left" Text="{Binding Name}"
-                                                               Style="{StaticResource Text.Default}" />
+                                                               Style="{StaticResource Text.Default}" FontSize="19" />
                                                     <TextBlock Text="{Binding Value}" HorizontalAlignment="Right"
-                                                               Style="{StaticResource Text.MonoValue}" />
+                                                               Style="{StaticResource Text.MonoValue}" FontSize="20" />
                                                 </DockPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -63,9 +64,9 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <StackPanel Width="340" Margin="0,0,12,12">
-                                                <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Default}" />
-                                                <lvc:CartesianChart Height="180"
+                                            <StackPanel Width="420" Margin="0,0,12,12">
+                                                <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Default}" FontSize="19" FontWeight="Bold" />
+                                                <lvc:CartesianChart Height="220"
                                                                     Background="Transparent"
                                                                     LegendPosition="Hidden"
                                                                     AnimationsSpeed="0:0:0"
