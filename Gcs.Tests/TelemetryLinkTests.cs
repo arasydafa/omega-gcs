@@ -321,6 +321,21 @@ public class TelemetryLinkTests
             await Task.Delay(20);
     }
 
+    [Fact]
+    public void Disconnect_During_A_Failover_Stays_Disconnected()
+    {
+        var primary = new FakeLink { Kind = "primary" };
+        var backup = new FakeLink { Kind = "backup" };
+        using var manager = new LinkManager([primary, backup]);
+        Assert.True(manager.Open());
+        backup.Opening = () => manager.Close();
+
+        primary.RaiseFault("cable pulled");
+
+        Assert.Null(manager.Active);
+        Assert.False(backup.IsConnected);
+    }
+
     private sealed class FakeLink : ITelemetryLink
     {
         public string Kind { get; init; } = "fake";
@@ -343,9 +358,12 @@ public class TelemetryLinkTests
 
         public event EventHandler<string>? Faulted;
 
+        public Action? Opening { get; set; }
+
         public bool Open()
         {
             OpenCount++;
+            Opening?.Invoke();
             if (!OpenResult)
             {
                 LastError ??= $"{Kind} refused";

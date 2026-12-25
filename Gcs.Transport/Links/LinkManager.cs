@@ -18,6 +18,9 @@ public sealed class LinkManager : IDisposable
 
     private ITelemetryLink? _active;
     private bool _switching;
+
+    /// <summary>Counts Close() calls, so a failover that was under way can tell it was cancelled.</summary>
+    private int _closes;
     private bool _disposed;
 
     public LinkManager(IEnumerable<ITelemetryLink> links)
@@ -89,6 +92,7 @@ public sealed class LinkManager : IDisposable
         {
             active = _active;
             _active = null;
+            _closes++;
         }
 
         if (active is not null)
@@ -133,6 +137,7 @@ public sealed class LinkManager : IDisposable
         if (sender is not ITelemetryLink failed)
             return;
 
+        int closes;
         lock (_gate)
         {
             // Only the active link's fate moves traffic; stray faults from idle links
@@ -141,6 +146,7 @@ public sealed class LinkManager : IDisposable
                 return;
 
             _switching = true;
+            closes = _closes;
         }
 
         try
@@ -157,6 +163,19 @@ public sealed class LinkManager : IDisposable
                     backup = candidate;
                     break;
                 }
+            }
+
+            bool closed;
+            lock (_gate)
+            {
+                closed = _closes != closes;
+            }
+
+            if (closed)
+            {
+                // The operator disconnected while the backup was opening.
+                backup?.Close();
+                return;
             }
 
             if (backup is null)
