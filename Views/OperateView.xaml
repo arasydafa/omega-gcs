@@ -388,6 +388,8 @@
                                         </TextBlock>
                                         <TextBlock Text="{Binding FlightData.AltitudeUnit}" Style="{StaticResource Text.Muted}" FontSize="19" VerticalAlignment="Bottom" Margin="8,0,0,7" />
                                     </StackPanel>
+                                    <TextBlock Text="{Binding FlightData.VerticalRateText}" Style="{StaticResource Text.Mono}"
+                                               FontSize="19" ToolTip="Climb (+) or descent (-) rate" />
                                 </StackPanel>
                             </Grid>
                         </Grid>

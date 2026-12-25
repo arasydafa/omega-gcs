@@ -711,7 +711,12 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
             GcsLatitude, GcsLongitude, ContainerLatitude, ContainerLongitude);
 
         DistanceText = Units.FormatDistance(metres, _services.UnitSystem);
-        DistanceUnit = Units.DistanceUnit(_services.UnitSystem);
+        // Which way to point the antenna, or to walk to recover the vehicle.
+        double bearing = RoutePlan.BearingDegrees(
+            new RouteWaypoint("GCS", GcsLatitude, GcsLongitude, 0),
+            new RouteWaypoint("Vehicle", ContainerLatitude, ContainerLongitude, 0));
+        DistanceUnit = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{Units.DistanceUnit(_services.UnitSystem)} · {bearing:000}° {RoutePlan.BearingLabel(bearing)}");
 
         double radius = _services.Settings.GeofenceRadiusMeters;
         if (radius > 0 && metres > radius)
