@@ -99,6 +99,8 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services.LinkStateChanged += OnLinkStateChanged;
         _services.GcsLocationChanged += OnGcsLocationChanged;
         _services.UnitsChanged += OnUnitsChanged;
+        _services.MapSourceChanged += OnMapSourceChanged;
+        MapTilerKey = _services.Settings.MapTilerKey;
         _services.GeofenceChanged += OnUnitsChanged;
 
         // Seed the empty state from the link that is already configured, so a cold
@@ -233,6 +235,17 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private MapLayer _layer = MapLayer.Satellite;
+
+    /// <summary>The key the 2D map uses; empty means the Google map.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsesMapTiler))]
+    private string _mapTilerKey = string.Empty;
+
+    /// <summary>Set once MapTiler refuses the key, until the key changes.</summary>
+    [ObservableProperty]
+    private bool _mapKeyRejected;
+
+    public bool UsesMapTiler => MapTilerKey.Length > 0;
 
     /// <summary>True while the active telemetry link is open.</summary>
     [ObservableProperty]
@@ -454,6 +467,12 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void SelectSatellite() => Layer = MapLayer.Satellite;
+
+    private void OnMapSourceChanged(object? sender, System.EventArgs e)
+    {
+        MapKeyRejected = false;
+        MapTilerKey = _services.Settings.MapTilerKey;
+    }
 
     [RelayCommand]
     private void SelectDefault() => Layer = MapLayer.Default;
@@ -736,6 +755,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.MapSourceChanged -= OnMapSourceChanged;
         _services.StreamFrameAccepted -= OnStreamFrame;
         _services.LinkStateChanged -= OnLinkStateChanged;
         _services.GcsLocationChanged -= OnGcsLocationChanged;

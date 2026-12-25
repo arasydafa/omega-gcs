@@ -313,6 +313,9 @@ public sealed class GcsAppServices : IDisposable
     /// <summary>Raised when the operator changes metric/imperial display units.</summary>
     public event EventHandler? UnitsChanged;
 
+    /// <summary>Raised when the saved MapTiler key changes.</summary>
+    public event EventHandler? MapSourceChanged;
+
     /// <summary>Raised when the radial geofence radius changes.</summary>
     public event EventHandler? GeofenceChanged;
 
@@ -364,8 +367,12 @@ public sealed class GcsAppServices : IDisposable
                 Settings.Units, settings.Units, StringComparison.OrdinalIgnoreCase);
             bool geofenceChanged = Settings.GeofenceRadiusMeters != settings.GeofenceRadiusMeters;
 
+            bool mapKeyChanged = Settings.MapTilerKey != settings.MapTilerKey;
+
             Settings = settings;
 
+            if (mapKeyChanged)
+                MapSourceChanged?.Invoke(this, EventArgs.Empty);
             if (locationChanged)
                 GcsLocationChanged?.Invoke(this, EventArgs.Empty);
             if (unitsChanged)

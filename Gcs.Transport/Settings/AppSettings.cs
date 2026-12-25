@@ -60,6 +60,11 @@ public sealed record AppSettings
     public MqttOptions Mqtt { get; init; } = new();
 
     /// <summary>
+    /// The operator's MapTiler API key. Empty keeps the Google map. Encrypted on disk.
+    /// </summary>
+    public string MapTilerKey { get; init; } = string.Empty;
+
+    /// <summary>
     /// Full path of the mission profile the operator picked in the Config workspace.
     /// Null (the default) means the classic resolution: mission-profile.json next to
     /// the executable, else the built-in legacy profile.
@@ -131,6 +136,7 @@ public sealed record AppSettings
 
         return this with
         {
+            MapTilerKey = MapTilerKey?.Trim() ?? string.Empty,
             TeamId = teamId,
             TeamName = TeamName.Trim(),
             ProfilePath = string.IsNullOrWhiteSpace(ProfilePath) ? null : ProfilePath.Trim(),

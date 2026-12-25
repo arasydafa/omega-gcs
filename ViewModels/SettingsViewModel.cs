@@ -39,6 +39,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         MqttTls = current.Mqtt.UseTls;
         Username = current.Mqtt.Username;
         Password = current.Mqtt.Password;
+        MapTilerKey = current.MapTilerKey;
 
         var link = current.Link;
         LinkKind = link.Kind;
@@ -146,6 +147,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Stored as DPAPI ciphertext in the local settings file; never logged, never published.</summary>
     [ObservableProperty]
     private string password = string.Empty;
+
+    /// <summary>Stored as DPAPI ciphertext like the password; empty keeps the Google map.</summary>
+    [ObservableProperty]
+    private string mapTilerKey = string.Empty;
 
     [ObservableProperty]
     private string linkKind = LinkOptions.SerialKind;
@@ -364,6 +369,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                     TcpPort = BackupPort,
                 }
                 : null,
+            MapTilerKey = MapTilerKey?.Trim() ?? string.Empty,
             Mqtt = new MqttOptions
             {
                 Enabled = MqttEnabled,

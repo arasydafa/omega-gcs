@@ -221,6 +221,13 @@ any changed assembly gets a new hash.
 
 Profiles with several telemetry sources are described in [docs/MISSION-PROFILES.md](docs/MISSION-PROFILES.md).
 
+## Map source
+
+The 2D map uses Google tiles unless a MapTiler API key is saved under Config, then Settings.
+The key is encrypted for the Windows user. MapTiler's free plan is for non-commercial use
+and research, and its terms allow only a temporary personal tile cache, so check them before
+relying on cached MapTiler tiles in the field.
+
 ## License
 
 Copyright (C) 2026 Arasy Dafa Sulistya Kurniawan

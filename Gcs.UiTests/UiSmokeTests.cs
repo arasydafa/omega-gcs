@@ -148,6 +148,16 @@ public sealed class UiSmokeTests
                 Capture(content, name, width, height);
             }
 
+            var client = Omega_Ground_Control_Station.Services.MapTilerProvider.Client;
+            Omega_Ground_Control_Station.Services.MapTilerProvider.Client =
+                Omega_Ground_Control_Station.Services.MapTilerProvider.CreateClient(
+                    new MapTilerProviderTests.FakeTiles(System.Net.HttpStatusCode.OK));
+            viewModel.Map.MapTilerKey = "test-key";
+            viewModel.SetViewport(1920, 1032);
+            Capture(content, "window-maptiler", 1920, 1032);
+            viewModel.Map.MapTilerKey = string.Empty;
+            Omega_Ground_Control_Station.Services.MapTilerProvider.Client = client;
+
             // Analyze is not scaled down, so its text stays 14 pt on a low window.
             viewModel.SetViewport(1366, 720);
             viewModel.ShowAnalyzeCommand.Execute(null);
