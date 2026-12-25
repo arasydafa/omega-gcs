@@ -8,7 +8,7 @@ namespace Gcs.Transport.Settings;
 
 /// <summary>
 /// Loads and saves <see cref="AppSettings"/> as appsettings.json under the station data
-/// root (never the install directory). The MQTT password is passed through
+/// root (never the install directory). The MQTT password and the MapTiler key are passed through
 /// <see cref="ISecretProtector"/> before it reaches disk and recovered after loading;
 /// legacy plaintext values still load so the next save migrates them. Never throws: a
 /// missing file yields the defaults, a broken file yields the defaults plus
@@ -76,6 +76,20 @@ public sealed class AppSettingsStore
             }
 
             var normalized = settings.Normalized();
+
+            string mapKey = string.Empty;
+            string? mapKeyError = null;
+            try
+            {
+                mapKey = _protector.Unprotect(normalized.MapTilerKey);
+            }
+            catch (CryptographicException)
+            {
+                mapKeyError = "The saved MapTiler key could not be decrypted on this PC; enter it again.";
+            }
+
+            normalized = normalized with { MapTilerKey = mapKey };
+
             string password;
             try
             {
@@ -90,7 +104,7 @@ public sealed class AppSettingsStore
                 };
             }
 
-            LastError = null;
+            LastError = mapKeyError;
             return normalized with
             {
                 Mqtt = normalized.Mqtt with { Password = password },
@@ -114,6 +128,7 @@ public sealed class AppSettingsStore
             var normalized = settings.Normalized();
             var stored = normalized with
             {
+                MapTilerKey = _protector.Protect(normalized.MapTilerKey),
                 Mqtt = normalized.Mqtt with
                 {
                     Password = _protector.Protect(normalized.Mqtt.Password),
@@ -143,7 +158,7 @@ public sealed class AppSettingsStore
         }
         catch (CryptographicException ex)
         {
-            LastError = $"Could not protect the MQTT password: {ex.Message}";
+            LastError = $"Could not protect a saved secret: {ex.Message}";
             return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)

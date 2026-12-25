@@ -40,6 +40,20 @@ public partial class MapView : UserControl
         }
     }
 
+    private void OnMapLink(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (System.Exception ex) when (ex is System.ComponentModel.Win32Exception or System.InvalidOperationException)
+        {
+            // No browser to open the link with; the attribution itself stays on screen.
+        }
+
+        e.Handled = true;
+    }
+
     private void OnMapUnloaded(object sender, RoutedEventArgs e)
     {
         // The workspace switch drops the visual tree of this card: detach so a re-select

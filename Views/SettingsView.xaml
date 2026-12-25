@@ -265,6 +265,16 @@
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
+            <TextBlock Text="Map" Style="{StaticResource Text.Heading}"
+                       Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
+            <TextBlock Text="MapTiler API key (encrypted for this Windows user)" Style="{StaticResource Text.Label}" />
+            <PasswordBox services:PasswordBoxBinding.BoundPassword="{Binding MapTilerKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="MapTiler API key" />
+            <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                       Text="Leave empty to keep the Google map. MapTiler's free plan is for non-commercial use and research." />
+
+            <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
+
             <TextBlock Text="Appearance" Style="{StaticResource Text.Heading}"
                        Foreground="{StaticResource Brush.Navy}" Margin="0,0,0,12" />
 

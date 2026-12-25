@@ -99,6 +99,8 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         _services.LinkStateChanged += OnLinkStateChanged;
         _services.GcsLocationChanged += OnGcsLocationChanged;
         _services.UnitsChanged += OnUnitsChanged;
+        _services.MapSourceChanged += OnMapSourceChanged;
+        MapTilerKey = _services.Settings.MapTilerKey;
         _services.GeofenceChanged += OnUnitsChanged;
 
         // Seed the empty state from the link that is already configured, so a cold
@@ -233,6 +235,17 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private MapLayer _layer = MapLayer.Satellite;
+
+    /// <summary>The key the 2D map uses; empty means the Google map.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsesMapTiler))]
+    private string _mapTilerKey = string.Empty;
+
+    /// <summary>Why MapTiler tiles are missing; empty while they arrive.</summary>
+    [ObservableProperty]
+    private string _mapProblem = string.Empty;
+
+    public bool UsesMapTiler => MapTilerKey.Length > 0;
 
     /// <summary>True while the active telemetry link is open.</summary>
     [ObservableProperty]
@@ -454,6 +467,28 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void SelectSatellite() => Layer = MapLayer.Satellite;
+
+    private void OnMapSourceChanged(object? sender, System.EventArgs e)
+    {
+        MapProblem = string.Empty;
+        MapTilerKey = _services.Settings.MapTilerKey;
+    }
+
+    partial void OnLayerChanged(MapLayer value) => MapProblem = string.Empty;
+
+    /// <summary>One answer from MapTiler. Answers for a key no longer in use are ignored.</summary>
+    public void ReportMapTile(string key, int status)
+    {
+        if (key != MapTilerKey)
+            return;
+
+        MapProblem = status switch
+        {
+            >= 200 and < 300 => string.Empty,
+            401 or 403 => "MapTiler refused the API key. Check it in Settings.",
+            _ => $"MapTiler could not serve this map (error {status}).",
+        };
+    }
 
     [RelayCommand]
     private void SelectDefault() => Layer = MapLayer.Default;
@@ -736,6 +771,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _services.FrameAccepted -= OnFrameAccepted;
+        _services.MapSourceChanged -= OnMapSourceChanged;
         _services.StreamFrameAccepted -= OnStreamFrame;
         _services.LinkStateChanged -= OnLinkStateChanged;
         _services.GcsLocationChanged -= OnGcsLocationChanged;

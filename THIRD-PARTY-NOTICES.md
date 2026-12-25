@@ -19,4 +19,7 @@ components below are **not** covered by that licence; each keeps its own.
 | JetBrains Mono font | SIL OFL 1.1, see `Assets/Fonts/OFL-JetBrainsMono.txt` |
 | Plus Jakarta Sans font | SIL OFL 1.1, see `Assets/Fonts/OFL-PlusJakartaSans.txt` |
 
+The MapTiler logo drawn on the map is MapTiler's trademark, shown because their
+attribution terms require it.
+
 Map and imagery services are used under their providers' own terms.

@@ -136,6 +136,7 @@ public sealed class GMapHost : IDisposable
         _map.OnMapZoomChanged += OnMapGeometryChanged;
         _map.OnPositionChanged += OnMapPositionChanged;
         _map.OnMapTypeChanged += OnMapProviderChanged;
+        MapTilerProvider.TileAnswered += OnMapTileAnswered;
         _map.SizeChanged += OnMapSizeChanged;
 
         // GMap settles Core.RenderOffset on its render pass, which runs *after* this
@@ -169,7 +170,10 @@ public sealed class GMapHost : IDisposable
 
         try
         {
-            map.MapProvider = GoogleSatelliteMapProvider.Instance;
+            // Straight to the provider in use: starting on Google and switching would
+            // request Google tiles that can land under another source's attribution.
+            MapTilerProvider.ApiKey = viewModel.MapTilerKey;
+            map.MapProvider = ProviderFor(viewModel.Layer, viewModel.UsesMapTiler);
 
             // Persistent per-user cache: tiles already seen stay available with no
             // uplink at all; the cache follows OMEGAGCS_DATA_DIR for portable installs
@@ -209,6 +213,12 @@ public sealed class GMapHost : IDisposable
 
                 case nameof(MapViewModel.Layer):
                     ApplyLayer(_viewModel.Layer);
+                    break;
+
+                case nameof(MapViewModel.MapTilerKey):
+                    ApplyLayer(_viewModel.Layer);
+                    // A corrected key keeps the same provider, so ask for the tiles again.
+                    _map.ReloadMap();
                     break;
 
                 case nameof(MapViewModel.GcsLatitude):
@@ -410,16 +420,25 @@ public sealed class GMapHost : IDisposable
 
     private void ApplyLayer(MapLayer layer)
     {
-        GMapProvider provider = layer switch
-        {
-            MapLayer.Default => GoogleMapProvider.Instance,
-            MapLayer.Terrain => GoogleTerrainMapProvider.Instance,
-            _ => GoogleSatelliteMapProvider.Instance,
-        };
+        MapTilerProvider.ApiKey = _viewModel.MapTilerKey;
+        GMapProvider provider = ProviderFor(layer, _viewModel.UsesMapTiler);
 
         if (!ReferenceEquals(_map.MapProvider, provider))
             _map.MapProvider = provider;
     }
+
+    /// <summary>MapTiler once the operator has entered a key, otherwise Google as before.</summary>
+    public static GMapProvider ProviderFor(MapLayer layer, bool mapTiler) => (layer, mapTiler) switch
+    {
+        (MapLayer.Default, true) => MapTilerProvider.Street,
+        (MapLayer.Terrain, true) => MapTilerProvider.Terrain,
+        (_, true) => MapTilerProvider.Satellite,
+        (MapLayer.Default, false) => GoogleMapProvider.Instance,
+        (MapLayer.Terrain, false) => GoogleTerrainMapProvider.Instance,
+        _ => GoogleSatelliteMapProvider.Instance,
+    };
+
+    private void OnMapTileAnswered(string key, int status) => OnUi(() => _viewModel.ReportMapTile(key, status));
 
     private void ApplyZoom(double zoom)
     {
@@ -557,6 +576,7 @@ public sealed class GMapHost : IDisposable
         _map.OnMapZoomChanged -= OnMapGeometryChanged;
         _map.OnPositionChanged -= OnMapPositionChanged;
         _map.OnMapTypeChanged -= OnMapProviderChanged;
+        MapTilerProvider.TileAnswered -= OnMapTileAnswered;
         _map.SizeChanged -= OnMapSizeChanged;
         GC.SuppressFinalize(this);
     }
