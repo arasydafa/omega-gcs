@@ -220,3 +220,14 @@ any changed assembly gets a new hash.
 ## Mission profiles
 
 Profiles with several telemetry sources are described in [docs/MISSION-PROFILES.md](docs/MISSION-PROFILES.md).
+
+## License
+
+Copyright (C) 2026 Arasy Dafa Sulistya Kurniawan
+
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU Affero General Public License, version 3 only, as published by the Free
+Software Foundation. It comes without any warranty. See [LICENSE](LICENSE).
+
+Bundled libraries, CesiumJS and the fonts keep their own licences, listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
