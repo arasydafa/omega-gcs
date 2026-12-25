@@ -170,7 +170,10 @@ public sealed class GMapHost : IDisposable
 
         try
         {
-            map.MapProvider = GoogleSatelliteMapProvider.Instance;
+            // Straight to the provider in use: starting on Google and switching would
+            // request Google tiles that can land under another source's attribution.
+            MapTilerProvider.ApiKey = viewModel.MapTilerKey;
+            map.MapProvider = ProviderFor(viewModel.Layer, viewModel.UsesMapTiler);
 
             // Persistent per-user cache: tiles already seen stay available with no
             // uplink at all; the cache follows OMEGAGCS_DATA_DIR for portable installs

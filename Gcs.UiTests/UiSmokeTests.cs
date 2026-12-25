@@ -155,6 +155,8 @@ public sealed class UiSmokeTests
             viewModel.Map.MapTilerKey = "test-key";
             viewModel.SetViewport(1920, 1032);
             Capture(content, "window-maptiler", 1920, 1032);
+            // Again, once earlier tile requests have finished.
+            Capture(content, "window-maptiler-settled", 1920, 1032);
             viewModel.Map.MapTilerKey = string.Empty;
             Omega_Ground_Control_Station.Services.MapTilerProvider.Client = client;
 
