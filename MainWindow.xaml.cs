@@ -34,6 +34,14 @@ public partial class MainWindow : Window
             _hotkeys = new GlobalHotkeys(this, viewModel);
     }
 
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (DataContext is MainViewModel viewModel && !viewModel.ConfirmExit())
+            e.Cancel = true;
+
+        base.OnClosing(e);
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         _hotkeys?.Dispose();

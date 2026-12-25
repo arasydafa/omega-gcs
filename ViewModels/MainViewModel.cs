@@ -195,8 +195,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Restart()
     {
-        if (!Dialogs.Confirm("Do you want to restart the application?", "Restart Application"))
+        if (!Dialogs.Confirm($"{RecordingWarning}Do you want to restart the application?", "Restart Application"))
             return;
+
+        _exitApproved = true;
 
         // WPF has no Application.Restart(): relaunch the same executable, then close this one.
         var exe = Environment.ProcessPath;
@@ -215,8 +217,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Power()
     {
-        if (Dialogs.Confirm("Do you want to exit the application?", "Exit Application"))
-            System.Windows.Application.Current?.Shutdown();
+        if (!Dialogs.Confirm($"{RecordingWarning}Do you want to exit the application?", "Exit Application"))
+            return;
+
+        _exitApproved = true;
+        System.Windows.Application.Current?.Shutdown();
+    }
+
+    private bool _exitApproved;
+
+    private string RecordingWarning
+        => Preflight.IsFlightActive ? "A flight is being recorded and will stop.\n\n" : string.Empty;
+
+    /// <summary>
+    /// Asked by the window close button and the tray menu: silent when nothing is being
+    /// recorded, otherwise the operator has to approve ending the recording.
+    /// </summary>
+    public bool ConfirmExit()
+    {
+        if (_exitApproved || !Preflight.IsFlightActive)
+            return true;
+
+        _exitApproved = Dialogs.Confirm($"{RecordingWarning}Exit anyway?", "Exit Application");
+        return _exitApproved;
     }
 
     /// <summary>

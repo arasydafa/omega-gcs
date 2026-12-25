@@ -13,7 +13,9 @@ public sealed class WpfAppDialogs : IAppDialogs
                message,
                title,
                System.Windows.MessageBoxButton.OKCancel,
-               System.Windows.MessageBoxImage.Question)
+               System.Windows.MessageBoxImage.Question,
+               // Enter pressed twice must not approve a release or a reset.
+               System.Windows.MessageBoxResult.Cancel)
            == System.Windows.MessageBoxResult.OK;
 
     public string? PickCsvFile(string title = "Import CSV File")

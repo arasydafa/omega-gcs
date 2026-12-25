@@ -32,6 +32,9 @@ also accepts individual files:
 ) -Thumbprint "THUMBPRINT"
 ```
 
+With `-SignThumbprint`, every unsigned `.exe` and `.dll` in the publish folder is signed
+before the installer is compiled, and the installer is signed afterwards.
+
 Self-signed certificates do not satisfy Smart App Control. A machine with SAC enforced
 needs a CA-issued code-signing certificate (and trust for the loaded third-party DLLs), or
 the app must run on a VM/physical PC where SAC is off.

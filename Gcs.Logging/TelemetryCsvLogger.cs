@@ -62,6 +62,23 @@ public sealed class TelemetryCsvLogger : IDisposable
     /// <summary>Last failure (I/O or encoding), surfaced instead of thrown.</summary>
     public string? LastError { get; private set; }
 
+    private readonly Dictionary<CsvLogKind, string> _writeErrors = new();
+
+    /// <summary>
+    /// Why rows are being lost right now, or null. Stays set until every stream that
+    /// failed has written a row again or been stopped.
+    /// </summary>
+    public string? WriteError
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _writeErrors.Values.FirstOrDefault();
+            }
+        }
+    }
+
     public bool IsEnabled(CsvLogKind kind)
     {
         lock (_gate)
@@ -130,6 +147,7 @@ public sealed class TelemetryCsvLogger : IDisposable
     {
         lock (_gate)
         {
+            _writeErrors.Remove(kind);
             if (!_writers.Remove(kind, out StreamWriter? writer))
                 return true;
 
@@ -320,10 +338,13 @@ public sealed class TelemetryCsvLogger : IDisposable
                 writer.Write(string.Join(',', values));
                 writer.Write(",\n");
                 _rows[kind]++;
+                _writeErrors.Remove(kind);
             }
             catch (Exception ex)
             {
-                Fail($"Cannot write {kind} row: {ex.Message}");
+                string message = $"Cannot write {kind} row: {ex.Message}";
+                _writeErrors[kind] = message;
+                Fail(message);
             }
         }
     }
