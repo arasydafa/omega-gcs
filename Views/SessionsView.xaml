@@ -124,7 +124,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="{Binding SessionBadgeText}" FontSize="11">
+                                <TextBlock Text="{Binding SessionBadgeText}" FontSize="19">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
                                             <Setter Property="Foreground" Value="{StaticResource Brush.Muted}" />
@@ -142,7 +142,7 @@
 
                         <TextBlock Text="{Binding ActiveStatus}"
                                    Style="{StaticResource Text.Mono}"
-                                   FontSize="12"
+                                   FontSize="19"
                                    Margin="0,10,0,0"
                                    TextWrapping="Wrap" />
 
@@ -185,7 +185,7 @@
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
-                                                    <Setter Property="FontSize" Value="10" />
+                                                    <Setter Property="FontSize" Value="19" />
                                                     <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsComplete}" Value="True">
@@ -241,7 +241,7 @@
                         </Style>
                     </Border.Style>
                     <TextBlock Text="The Sessions folder is created on the first start."
-                               Foreground="{StaticResource Brush.Warning}" FontSize="11" />
+                               Foreground="{StaticResource Brush.Warning}" FontSize="19" />
                 </Border>
             </Grid>
 
@@ -267,7 +267,7 @@
                             </Style>
                         </Border.Style>
                         <TextBlock Text="{Binding Error}" Foreground="{StaticResource Brush.Danger}"
-                                   FontSize="12" TextWrapping="Wrap" />
+                                   FontSize="19" TextWrapping="Wrap" />
                     </Border>
 
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -324,7 +324,7 @@
                                     <TextBlock Text="{Binding SelectedSession.StatusText}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
-                                                <Setter Property="FontSize" Value="11" />
+                                                <Setter Property="FontSize" Value="19" />
                                                 <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding SelectedSession.IsComplete}" Value="True">
@@ -419,7 +419,7 @@
                                                           AutomationProperties.Name="Session profile metric"
                                                           ToolTip="Altitude, temperature or voltage" />
                                                 <TextBlock Text="{Binding Review.ChartSummary}"
-                                                           Style="{StaticResource Text.Muted}" FontSize="11"
+                                                           Style="{StaticResource Text.Muted}" FontSize="19"
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
                                         </DockPanel>
@@ -485,10 +485,10 @@
 
                                         <DockPanel Margin="0,4,0,0">
                                             <TextBlock DockPanel.Dock="Left" Text="{Binding Review.MinValueText}"
-                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Style="{StaticResource Text.Mono}" FontSize="19"
                                                        Foreground="{StaticResource Brush.Muted}" />
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Review.MaxValueText}"
-                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Style="{StaticResource Text.Mono}" FontSize="19"
                                                        Foreground="{StaticResource Brush.Muted}" />
                                         </DockPanel>
                                     </StackPanel>
@@ -502,7 +502,7 @@
                                                        Style="{StaticResource Text.Label}"
                                                        Foreground="{StaticResource Brush.Navy}" />
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Review.EventsSummary}"
-                                                       Style="{StaticResource Text.Muted}" FontSize="11" />
+                                                       Style="{StaticResource Text.Muted}" FontSize="19" />
                                         </DockPanel>
 
                                         <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
@@ -532,12 +532,12 @@
                                                                 </Ellipse.Style>
                                                             </Ellipse>
                                                             <TextBlock Grid.Column="1" Text="{Binding TimeText}"
-                                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                                       Style="{StaticResource Text.Mono}" FontSize="19"
                                                                        Foreground="{StaticResource Brush.Muted}"
                                                                        Margin="7,0,8,0" />
                                                             <TextBlock Grid.Column="2" Text="{Binding Message}"
                                                                        Style="{StaticResource Text.Muted}"
-                                                                       FontSize="12" TextWrapping="Wrap" />
+                                                                       FontSize="19" TextWrapping="Wrap" />
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
@@ -607,16 +607,16 @@
 
                                         <DockPanel Margin="0,4,0,0">
                                             <TextBlock DockPanel.Dock="Left" Text="{Binding Playback.Status}"
-                                                       Style="{StaticResource Text.Muted}" FontSize="11"
+                                                       Style="{StaticResource Text.Muted}" FontSize="19"
                                                        TextTrimming="CharacterEllipsis" />
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Playback.ProgressText}"
-                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Style="{StaticResource Text.Mono}" FontSize="19"
                                                        Foreground="{StaticResource Brush.Muted}" />
                                         </DockPanel>
 
                                         <TextBlock Text="{Binding Playback.Error}"
                                                    Foreground="{StaticResource Brush.Danger}"
-                                                   FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0">
+                                                   FontSize="19" TextWrapping="Wrap" Margin="0,4,0,0">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
                                                     <Setter Property="Visibility" Value="Visible" />
@@ -663,7 +663,7 @@
                                         ToolTip="Delete this session folder permanently, including this flight's CSV logs" />
                             </WrapPanel>
                             <TextBlock Text="{Binding SelectedSession.DirectoryPath}"
-                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                       Style="{StaticResource Text.Mono}" FontSize="19"
                                        Foreground="{StaticResource Brush.Muted}"
                                        Margin="0,10,0,0"
                                        TextTrimming="CharacterEllipsis" />

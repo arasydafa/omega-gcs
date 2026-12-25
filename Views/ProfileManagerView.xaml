@@ -146,10 +146,10 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="BUILT-IN" Style="{StaticResource Text.Mono}" FontSize="12" />
+                                <TextBlock Text="BUILT-IN" Style="{StaticResource Text.Mono}" FontSize="19" />
                             </Border>
                             <Border Style="{StaticResource Border.Chip}" Margin="8,0,0,0">
-                                <TextBlock Style="{StaticResource Text.Mono}" FontSize="12">
+                                <TextBlock Style="{StaticResource Text.Mono}" FontSize="19">
                                     <Run Text="{Binding PayloadCount, Mode=OneWay}" /><Run Text=" payloads" />
                                 </TextBlock>
                             </Border>
