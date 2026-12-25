@@ -14,6 +14,33 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Padding="24,8" BorderThickness="0,1,0,0"
+                BorderBrush="{StaticResource Brush.Border}" Background="{StaticResource Brush.Panel}">
+            <DockPanel MaxWidth="760">
+                <Button x:Name="SaveSettingsButton" DockPanel.Dock="Left"
+                        Content="Save" Style="{StaticResource Button.Cta}"
+                        AutomationProperties.Name="Save settings"
+                        Command="{Binding SaveCommand}" />
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,16,0,0"
+                           AutomationProperties.LiveSetting="Polite"
+                           services:LiveRegion.Text="{Binding Status}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasError}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DockPanel>
+        </Border>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="{StaticResource Space.6}" MaxWidth="760">
 
@@ -47,7 +74,60 @@
                 <ComboBoxItem Content="UDP socket" Tag="udp" />
             </ComboBox>
 
-            <TextBlock Text="The serial endpoint (port and baud) comes from the SERIAL PORT section in the status rail."
+            <Grid Margin="0,12,0,0"
+                  Visibility="{Binding IsTcpLink, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Telemetry host" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding TcpHost, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Telemetry host"
+                             ToolTip="Host that speaks newline-delimited frames, e.g. 10.0.0.5" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <TextBlock Text="Port" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding TcpPort, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Telemetry TCP port"
+                             FontFamily="{StaticResource Font.Mono}" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Margin="0,12,0,0"
+                        Visibility="{Binding IsUdpLink, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Listen port" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding UdpListenPort, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="UDP listen port"
+                                 FontFamily="{StaticResource Font.Mono}"
+                                 ToolTip="Local port for the downlink; 0 lets the OS choose" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Text="Uplink port" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding UdpRemotePort, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="UDP uplink port"
+                                 FontFamily="{StaticResource Font.Mono}"
+                                 ToolTip="Commands are sent here; 0 means receive-only" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="Uplink host" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
+                <TextBox Text="{Binding UdpRemoteHost, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="UDP uplink host"
+                         ToolTip="Host that receives commands; empty means receive-only" />
+                <TextBlock Text="Accept telemetry only from (IP)" Style="{StaticResource Text.Label}"
+                           Margin="0,12,0,0" />
+                <TextBox Text="{Binding UdpAllowedSender, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="Allowed UDP sender address"
+                         ToolTip="Datagrams from other addresses are ignored; empty accepts any sender" />
+            </StackPanel>
+
+            <TextBlock Text="The serial endpoint (port and baud) comes from the SERIAL PORT section of Setup on the Operate screen."
                        Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                        Visibility="{Binding IsSerialLink, Converter={StaticResource BoolToVisibility}}" />
 
@@ -147,59 +227,6 @@
                      ToolTip="Alarm when the container is farther than this from the GCS; 0 disables" />
             <TextBlock Text="0 disables the radial geofence. The alarm uses the same GCS position and display units."
                        Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
-
-            <Grid Margin="0,12,0,0"
-                  Visibility="{Binding IsTcpLink, Converter={StaticResource BoolToVisibility}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="110" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <TextBlock Text="Telemetry host" Style="{StaticResource Text.Label}" />
-                    <TextBox Text="{Binding TcpHost, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Telemetry host"
-                             ToolTip="Host that speaks newline-delimited frames, e.g. 10.0.0.5" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                    <TextBlock Text="Port" Style="{StaticResource Text.Label}" />
-                    <TextBox Text="{Binding TcpPort, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="Telemetry TCP port"
-                             FontFamily="{StaticResource Font.Mono}" />
-                </StackPanel>
-            </Grid>
-
-            <StackPanel Margin="0,12,0,0"
-                        Visibility="{Binding IsUdpLink, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Text="Listen port" Style="{StaticResource Text.Label}" />
-                        <TextBox Text="{Binding UdpListenPort, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.Name="UDP listen port"
-                                 FontFamily="{StaticResource Font.Mono}"
-                                 ToolTip="Local port for the downlink; 0 lets the OS choose" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                        <TextBlock Text="Uplink port" Style="{StaticResource Text.Label}" />
-                        <TextBox Text="{Binding UdpRemotePort, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.Name="UDP uplink port"
-                                 FontFamily="{StaticResource Font.Mono}"
-                                 ToolTip="Commands are sent here; 0 means receive-only" />
-                    </StackPanel>
-                </Grid>
-                <TextBlock Text="Uplink host" Style="{StaticResource Text.Label}" Margin="0,12,0,0" />
-                <TextBox Text="{Binding UdpRemoteHost, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="UDP uplink host"
-                         ToolTip="Host that receives commands; empty means receive-only" />
-                <TextBlock Text="Accept telemetry only from (IP)" Style="{StaticResource Text.Label}"
-                           Margin="0,12,0,0" />
-                <TextBox Text="{Binding UdpAllowedSender, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="Allowed UDP sender address"
-                         ToolTip="Datagrams from other addresses are ignored; empty accepts any sender" />
-            </StackPanel>
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
@@ -301,30 +328,7 @@
             <TextBlock Text="Readouts, map distance, session profile and charts follow this. CSV logs and manifests remain canonical metric."
                        Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
 
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,16,0,0"
-                       AutomationProperties.LiveSetting="Polite"
-                       services:LiveRegion.Text="{Binding Status}">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
-                        <Setter Property="Foreground" Value="{StaticResource Brush.Success}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasError}" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Status}" Value="{x:Null}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,20,0,0">
-                <Button x:Name="SaveSettingsButton"
-                        Content="Save" Style="{StaticResource Button.Cta}"
-                        AutomationProperties.Name="Save settings"
-                        Command="{Binding SaveCommand}" />
-            </StackPanel>
 
             <Border Height="1" Background="{StaticResource Brush.Border}" Margin="0,20,0,16" />
 
@@ -371,4 +375,5 @@
                        Margin="0,10,0,0" />
         </StackPanel>
     </ScrollViewer>
+    </DockPanel>
 </UserControl>

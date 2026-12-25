@@ -308,6 +308,8 @@ public sealed class UiSmokeTests
     {
         var host = new Border { Width = width, Height = height, Child = view };
         host.SetResourceReference(Border.BackgroundProperty, "Brush.Bg");
+        // A real window passes its text colour down; so must the stand-in.
+        host.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Brush.Text");
         // Windows caps a window at the screen size, which on a build machine is small.
         // A canvas lets the view keep the requested size regardless.
         var surface = new Canvas();

@@ -98,9 +98,6 @@
                                 <DataTrigger Binding="{Binding Workspace}" Value="Config">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
-                                <DataTrigger Binding="{Binding IsCompact}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </Button.Style>

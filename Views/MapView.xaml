@@ -108,7 +108,7 @@
             <Button Style="{StaticResource Button.Toolbar}" Content="Recenter" Padding="8,2" Margin="0,0,6,0"
                     Command="{Binding RecenterCommand}" AutomationProperties.Name="Recenter the map"
                     ToolTip="Center on the container, or on the GCS when the container has no fix" />
-            <ToggleButton x:Name="ShowRoute" Content="Route" Padding="10,2" Margin="0,0,14,0" VerticalAlignment="Center"
+            <ToggleButton x:Name="ShowRoute" Content="Route" Style="{StaticResource Toggle.Toolbar}" Padding="10,2" Margin="0,0,14,0" VerticalAlignment="Center"
                           AutomationProperties.Name="Show the reference route tools" />
 
             <!-- One line for the ground station: location state, position, distance. -->
@@ -129,10 +129,10 @@
                 <TextBlock Text="GCS" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,8,0" />
                 <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <TextBlock Text="Distance" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding DistanceUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
             </StackPanel>
-            <TextBlock Text="Distance" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
-            <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding DistanceUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
         </WrapPanel>
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,4">

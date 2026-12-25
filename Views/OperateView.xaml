@@ -32,7 +32,7 @@
             </Grid.RowDefinitions>
 
             <!-- Preflight: verdict and first blocker on one line; the checks open on demand. -->
-            <Border Grid.Row="0" Padding="12,6" Margin="0,0,0,6" AutomationProperties.Name="Flight readiness">
+            <Border Grid.Row="0" Padding="12,3" Margin="0,0,0,4" AutomationProperties.Name="Flight readiness">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Border.Card}" />
                 </Border.Style>
@@ -50,6 +50,7 @@
                         <ToggleButton x:Name="ShowChecks"
                                       DockPanel.Dock="Right"
                                       Content="Checks"
+                                      Style="{StaticResource Toggle.Toolbar}"
                                       Padding="10,4"
                                       VerticalAlignment="Center"
                                       AutomationProperties.Name="Show the preflight checks" />
@@ -296,7 +297,7 @@
             <views:MapView Grid.Row="2" DataContext="{Binding Map}" />
 
             <!-- ================= command dock ================= -->
-            <Border Grid.Row="3" Style="{StaticResource Border.Card}" Margin="0,6,0,0" Padding="12,8">
+            <Border Grid.Row="3" Style="{StaticResource Border.Card}" Margin="0,4,0,0" Padding="12,4">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -335,6 +336,7 @@
                                  Style="{StaticResource TextBox.Mono}"
                                  FontSize="19"
                                  CaretBrush="{StaticResource Brush.Navy}"
+                                 Height="40" MinHeight="0" Padding="10,2" VerticalContentAlignment="Center"
                                  AutomationProperties.Name="Command input"
                                  AutomationProperties.HelpText="Type a command and press Enter, e.g. CMD,2722,SIM,ENABLE. Up/Down recalls sent commands."
                                  ToolTip="Type a command and press Enter; Up/Down recalls sent commands"
@@ -345,14 +347,14 @@
                                 <KeyBinding Key="Return" Command="{Binding Cmd.SubmitCommand}" />
                             </TextBox.InputBindings>
                         </TextBox>
-                        <Button Grid.Column="1" Content="Send" Style="{StaticResource Button.Cta}"
+                        <Button Grid.Column="1" Content="Send" Style="{StaticResource Button.Cta}" Height="40" MinHeight="0" Padding="12,2"
                                 AutomationProperties.Name="Send command"
                                 Command="{Binding Cmd.SubmitCommand}" Margin="8,0,0,0" />
                         <Button Grid.Column="2"
                                 Content="Resend last"
                                 Command="{Binding Cmd.ResendLastCommand}"
                                 Style="{StaticResource Button.Toolbar}"
-                                Padding="8,2"
+                                Padding="8,2" Height="40" MinHeight="0"
                                 Margin="6,0,0,0"
                                 FontSize="19"
                                 AutomationProperties.Name="Resend the last command"
@@ -617,7 +619,7 @@
               Grid.Column="1"
               Width="420"
               Margin="8,0,0,0"
-              Visibility="{Binding IsTelemetryVisible, Converter={StaticResource BoolToVisibility}}">
+              Visibility="{Binding ShowTelemetry, Converter={StaticResource BoolToVisibility}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
