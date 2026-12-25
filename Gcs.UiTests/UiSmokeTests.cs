@@ -62,7 +62,7 @@ public sealed class UiSmokeTests
         AddTheme(app, "Themes/OmegaIcons.xaml");
 
         using var services = new GcsAppServices();
-        var viewModel = new MainViewModel(services, new NoDialogs());
+        var viewModel = new MainViewModel(services, new YesDialogs());
 
         try
         {
@@ -215,6 +215,38 @@ public sealed class UiSmokeTests
                 Capture(content, "window-live-laptop", 1366, 720);
                 // No Windows location on the runner, so distance is from the first live fix.
                 Assert.True(viewModel.Map.LocationOk || viewModel.Map.DistanceNote == "from first fix");
+
+                // A running flight on a short window: the readiness row goes, "End flight" moves.
+                void Frame(int i)
+                {
+                    vehicle.Send(System.Text.Encoding.ASCII.GetBytes(
+                        $"1000C,{i}.0,{i + 10},3,F,420.0,95000,24.0,7.3,130,0x0,ASCENT,CXON\r\n"),
+                        "127.0.0.1", port);
+                    Pump(TimeSpan.FromMilliseconds(150));
+                }
+
+                for (int i = 43; i < 53; i++)
+                    Frame(i);
+                viewModel.Preflight.ToggleFlightCommand.Execute(null);
+                for (int i = 53; i < 60; i++)
+                    Frame(i);
+                Assert.True(viewModel.Preflight.IsFlightActive, viewModel.Preflight.Status);
+                Capture(content, "window-flight-laptop", 1366, 720);
+
+                viewModel.ToggleCommandsCommand.Execute(null);
+                var station = (System.Windows.Controls.Primitives.ToggleButton)LogicalTreeHelper.FindLogicalNode(content, "ShowStation")!;
+                var readouts = (System.Windows.Controls.Primitives.ToggleButton)LogicalTreeHelper.FindLogicalNode(content, "ChooseReadouts")!;
+                station.IsChecked = true;
+                readouts.IsChecked = true;
+                Frame(60);
+                Capture(content, "window-flight-laptop-open", 1366, 720);
+                station.IsChecked = false;
+                readouts.IsChecked = false;
+                viewModel.ToggleCommandsCommand.Execute(null);
+
+                viewModel.Preflight.ToggleFlightCommand.Execute(null);
+                Pump(TimeSpan.FromMilliseconds(300));
+                Assert.False(viewModel.Preflight.IsFlightActive);
             }
 
             viewModel.Serial.ToggleConnectionCommand.Execute(null);
@@ -393,6 +425,18 @@ public sealed class UiSmokeTests
     }
 
     internal sealed class NoDialogs : IAppDialogs
+    {
+        public bool Confirm(string message, string title) => true;
+
+        public string? PickFolder(string title) => null;
+
+        public string? PickCsvFile(string title = "Import CSV File") => null;
+
+        public string? SaveFile(string title, string filter, string defaultFileName) => null;
+    }
+
+    /// <summary>Answers every question with yes, so no message box blocks the test.</summary>
+    private sealed class YesDialogs : IAppDialogs
     {
         public bool Confirm(string message, string title) => true;
 
