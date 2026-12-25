@@ -110,7 +110,7 @@ public sealed class MissionPackEndToEndTests : IDisposable
         Assert.True(_services.CsvLogger.Start(CsvLogKind.Container));
 
         // The same calls Start flight and End flight make.
-        var sessions = new SessionsViewModel(_services, new UiSmokeTests.NoDialogs());
+        SessionsViewModel sessions = new MainViewModel(_services, new UiSmokeTests.NoDialogs()).Sessions;
         Assert.True(sessions.StartSession(), sessions.Error);
         string flight = _services.CsvLogger.Options.Directory;
         Assert.EndsWith(FlightCsvExport.FolderName, flight);
