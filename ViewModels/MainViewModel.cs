@@ -168,7 +168,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void SetViewport(double width, double height = double.PositiveInfinity)
     {
-        UiScale = Math.Clamp(height / 960, 0.7, 1);
+        _viewport = (width, height);
+        // Only Operate has to fit without scrolling. Elsewhere text keeps its size.
+        UiScale = Workspace == GcsWorkspace.Operate ? Math.Clamp(height / 960, 0.7, 1) : 1;
         width /= UiScale;
         IsCompact = width < 1320;
         if (!_railPinned)
@@ -194,6 +196,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Active workspace; the shell swaps the content view to match.</summary>
     [ObservableProperty]
     private GcsWorkspace _workspace = GcsWorkspace.Operate;
+
+    private (double Width, double Height)? _viewport;
+
+    partial void OnWorkspaceChanged(GcsWorkspace value)
+    {
+        if (_viewport is { } size)
+            SetViewport(size.Width, size.Height);
+    }
 
     [RelayCommand]
     private void ShowOperate() => Workspace = GcsWorkspace.Operate;

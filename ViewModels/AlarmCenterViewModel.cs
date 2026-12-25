@@ -240,9 +240,11 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
             "alarm");
     }
 
-    private static async Task SpeakAsync(Alarm alarm)
+    private async Task SpeakAsync(Alarm alarm)
     {
-        if (!await AlarmSpeech.TrySpeakAsync(alarm.Title.Replace('·', ',')))
+        bool spoken = await AlarmSpeech.TrySpeakAsync(
+            alarm.Title.Replace('·', ','), (int)alarm.Severity, () => Muted);
+        if (!spoken && !Muted)
             PlayCue(alarm.Severity);
     }
 

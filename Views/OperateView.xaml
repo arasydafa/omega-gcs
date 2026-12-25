@@ -412,8 +412,8 @@
                                 Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Bolt}"
-                                                 Width="34" Height="34"
-                                                 Margin="0,0,10,0" />
+                                                 Width="24" Height="34"
+                                                 Margin="0,0,4,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal">
@@ -475,8 +475,8 @@
                                 Padding="{StaticResource Space.Card}">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ContentControl Style="{StaticResource Icon.Box}"
-                                                 Width="34" Height="34"
-                                                 Margin="0,0,10,0" />
+                                                 Width="24" Height="34"
+                                                 Margin="0,0,4,0" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" />
                                     <TextBlock Text="{Binding FlightData.ContainerPacketCount}" FontSize="24">
