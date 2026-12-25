@@ -290,13 +290,13 @@
                                     Width="*" />
                 <DataGridTextColumn Header="Index"
                                     Binding="{Binding Index, UpdateSourceTrigger=PropertyChanged}"
-                                    Width="64" />
+                                    Width="Auto" MinWidth="72" />
                 <DataGridTextColumn Header="Scale"
                                     Binding="{Binding Scale, UpdateSourceTrigger=PropertyChanged}"
-                                    Width="64" />
+                                    Width="Auto" MinWidth="72" />
                 <DataGridTextColumn Header="Unit"
                                     Binding="{Binding Unit, UpdateSourceTrigger=PropertyChanged}"
-                                    Width="64" />
+                                    Width="Auto" MinWidth="72" />
                 <DataGridTextColumn Header="Label"
                                     Binding="{Binding Label, UpdateSourceTrigger=PropertyChanged}"
                                     Width="*" />
