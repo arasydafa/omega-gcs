@@ -79,6 +79,18 @@ public static class FieldLimits
         if (field.Length == 0)
             return false;
 
+        // A stream frame is addressed by stream and column name.
+        if (packet.Stream is { } stream)
+        {
+            if (!string.Equals(limit.Scope, stream, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            double? number = packet.Values
+                .FirstOrDefault(entry => string.Equals(entry.Name, field, StringComparison.OrdinalIgnoreCase))?.Number;
+            value = number ?? 0;
+            return number is not null;
+        }
+
         if (string.Equals(limit.Scope, "container", StringComparison.OrdinalIgnoreCase))
             return TryNumber(field, packet.Container, out value);
 

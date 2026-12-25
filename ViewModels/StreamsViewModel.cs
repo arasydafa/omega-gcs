@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
 using Gcs.Core.Navigation;
 using Gcs.Core.Parsing;
+using Gcs.Core.Profile;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -25,6 +26,10 @@ public sealed partial class StreamRow : ObservableObject
 
     [ObservableProperty]
     private string value = "—";
+
+    /// <summary>"ok", "warn" or "danger", from the profile's limits.</summary>
+    [ObservableProperty]
+    private string severity = FieldLimits.OkSeverity;
 }
 
 /// <summary>The history of one numeric field.</summary>
@@ -165,12 +170,16 @@ public sealed partial class StreamCard : ObservableObject
     [ObservableProperty]
     private string status = "No frames yet";
 
-    public void Apply(TelemetryPacket packet)
+    public void Apply(TelemetryPacket packet, IReadOnlyList<FieldLimit>? limits = null)
     {
+        IReadOnlyList<LimitAlarm> alarms = FieldLimits.Evaluate(limits ?? [], packet);
+
         for (int i = 0; i < Rows.Count && i < packet.Values.Count; i++)
         {
             string text = packet.Values[i].Text;
             Rows[i].Value = text.Length > 0 ? text : "—";
+            Rows[i].Severity = alarms.FirstOrDefault(alarm => string.Equals(
+                alarm.Field, Rows[i].Name, StringComparison.OrdinalIgnoreCase))?.Severity ?? FieldLimits.OkSeverity;
         }
 
         Frames++;
@@ -233,7 +242,7 @@ public sealed partial class StreamsViewModel : ObservableObject, IDisposable
     public bool HasStreams => Streams.Count > 0;
 
     public void Apply(TelemetryPacket packet)
-        => Streams.FirstOrDefault(card => card.Name == packet.Stream)?.Apply(packet);
+        => Streams.FirstOrDefault(card => card.Name == packet.Stream)?.Apply(packet, _services.Profile.Limits);
 
     public void Dispose()
     {

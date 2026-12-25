@@ -53,7 +53,12 @@ pressure value is sent. Without it the reference form `#CMD,team,SIMP,value~` is
 ## Limits of this version
 
 - Text frames only; no binary protocols.
-- Dashboard `limits` cannot be combined with streams.
+- A dashboard limit names a stream in `scope` and one of its numeric columns in `field`,
+  for example `{ "scope": "pocketqube", "field": "VOLTAGE", "min": 3.5, "severity": "danger" }`.
+  In the profile manager, streams and their limits are edited as JSON.
+- Give accelerometer columns the roles `accelX`, `accelY`, `accelZ` (and magnetometer
+  columns `magX`, `magY`, `magZ`) to get an estimated roll, pitch and heading. The
+  estimate assumes X forward, Y left, Z up, reading +1 g on Z when level.
 - A command is confirmed only from the first stream's echo. A command that only a
   second source acknowledges stays unconfirmed: check that source on the Streams tab
   before sending it again.
