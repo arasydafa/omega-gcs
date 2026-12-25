@@ -27,10 +27,10 @@
     <x:Static x:Key="Font.Mono" Member="omega:OmegaFonts.Mono" />
 
     <!-- ===== Type scale (tokens.css lines 49-55) ===== -->
-    <System:Double x:Key="Size.Xs">12</System:Double>
-    <System:Double x:Key="Size.Sm">14</System:Double>
-    <System:Double x:Key="Size.Base">16</System:Double>
-    <System:Double x:Key="Size.Lg">18</System:Double>
+    <System:Double x:Key="Size.Xs">19</System:Double>
+    <System:Double x:Key="Size.Sm">19</System:Double>
+    <System:Double x:Key="Size.Base">19</System:Double>
+    <System:Double x:Key="Size.Lg">19</System:Double>
     <System:Double x:Key="Size.Xl">20</System:Double>
     <System:Double x:Key="Size.Xxl">24</System:Double>
     <!-- Hero telemetry readout (the altitude display card); everything else

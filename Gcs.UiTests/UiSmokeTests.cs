@@ -125,7 +125,7 @@ public sealed class UiSmokeTests
             content.DataContext = viewModel;
             content.Resources.MergedDictionaries.Add(shell.Resources);
             foreach ((string name, int width, int height) in
-                     new[] { ("window-laptop", 1366, 720), ("window-minimum", 1024, 720) })
+                     new[] { ("window-full", 1920, 1032), ("window-laptop", 1366, 720), ("window-minimum", 1024, 720) })
             {
                 viewModel.SetViewport(width);
                 Capture(content, name, width, height);
