@@ -28,6 +28,8 @@ public sealed class ReadoutsTests
     {
         var packet = new TelemetryPacket
         {
+            RawLine = string.Empty,
+            RawFields = System.Array.Empty<string>(),
             Container = new ContainerTelemetry
             {
                 CustomFields = new[] { new CustomFieldValue { Name = "fuel", IsNumeric = true, Number = 41.5 } },
