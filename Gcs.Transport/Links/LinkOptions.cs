@@ -29,6 +29,9 @@ public sealed record LinkOptions
     /// <summary>UDP uplink target port; 0 means no uplink.</summary>
     public int UdpRemotePort { get; init; }
 
+    /// <summary>When set, datagrams from any other IP address are ignored (kind "udp").</summary>
+    public string UdpAllowedSender { get; init; } = string.Empty;
+
     /// <summary>True when the station rides a serial port (legacy default).</summary>
     public bool IsSerial
         => Kind.Equals(SerialKind, StringComparison.OrdinalIgnoreCase);
@@ -50,6 +53,7 @@ public sealed record LinkOptions
             TcpPort = TcpPort is > 0 and <= 65535 ? TcpPort : 5000,
             UdpListenPort = UdpListenPort is >= 0 and <= 65535 ? UdpListenPort : 0,
             UdpRemoteHost = UdpRemoteHost.Trim(),
+            UdpAllowedSender = (UdpAllowedSender ?? string.Empty).Trim(),
             UdpRemotePort = UdpRemotePort is > 0 and <= 65535 ? UdpRemotePort : 0,
         };
     }

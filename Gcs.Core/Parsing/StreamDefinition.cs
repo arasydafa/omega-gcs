@@ -19,15 +19,23 @@ public static class FieldRoles
     public const string GpsAltitude = "gpsAltitude";
     public const string Satellites = "satellites";
     public const string CommandEcho = "commandEcho";
+    public const string AccelX = "accelX";
+    public const string AccelY = "accelY";
+    public const string AccelZ = "accelZ";
+    public const string MagX = "magX";
+    public const string MagY = "magY";
+    public const string MagZ = "magZ";
 
     public static bool IsNumeric(string role)
         => role is PacketCount or Altitude or Temperature or Voltage
-            or Latitude or Longitude or GpsAltitude or Satellites;
+            or Latitude or Longitude or GpsAltitude or Satellites
+            or AccelX or AccelY or AccelZ or MagX or MagY or MagZ;
 
     public static readonly IReadOnlyList<string> All =
     [
         TeamId, MissionTime, PacketCount, Mode, State, Altitude, Temperature,
         Voltage, GpsTime, Latitude, Longitude, GpsAltitude, Satellites, CommandEcho,
+        AccelX, AccelY, AccelZ, MagX, MagY, MagZ,
     ];
 }
 

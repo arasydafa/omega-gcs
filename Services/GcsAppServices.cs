@@ -259,6 +259,15 @@ public sealed class GcsAppServices : IDisposable
     public TimeSpan? LastPositionAge
         => LastPositionPacket is null ? null : DateTimeOffset.UtcNow - _lastPositionAt;
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TelemetryPacket> _lastStreamPacket = new();
+
+    /// <summary>The last live frame of each second source, as command baselines.</summary>
+    public IReadOnlyDictionary<string, SourceBaseline> SecondaryBaselines()
+        => _lastStreamPacket.ToDictionary(
+            pair => pair.Key,
+            pair => new SourceBaseline(
+                pair.Value.Container.PacketCount, pair.Value.Container.CmdEcho, pair.Value.Container.Mode));
+
     /// <summary>Time since the last live frame of a stream; null when never heard.</summary>
     public TimeSpan? StreamAge(string stream)
         => _streamSeen.TryGetValue(stream, out DateTimeOffset at) ? DateTimeOffset.UtcNow - at : null;
@@ -389,6 +398,7 @@ public sealed class GcsAppServices : IDisposable
             _parser = CreateParser(Settings, profile);
             Sequence.Reset();
             _streamSeen.Clear();
+            _lastStreamPacket.Clear();
             LastPositionPacket = null;
 
             // CSV logger: one payload log per payload block, so the count change
@@ -447,6 +457,7 @@ public sealed class GcsAppServices : IDisposable
             return false;
 
         _wantLink = true;
+        _silentLink.Forget();
 
         if (serial is not null && Settings.Link.IsSerial && Settings.Serial != serial)
         {
@@ -493,6 +504,7 @@ public sealed class GcsAppServices : IDisposable
             return;
 
         _wantLink = false;
+        _silentLink.Forget();
         CancelReconnect();
 
         bool wasOpen = LinkConnected;
@@ -945,7 +957,14 @@ public sealed class GcsAppServices : IDisposable
                 _silentLink.Progress(now);
 
                 if (packet.Stream is { } source)
+                {
                     _streamSeen[source] = now;
+                    if (!packet.IsPrimary)
+                    {
+                        _lastStreamPacket[source] = packet;
+                        Commands.Observe(packet.Container, now, packet.Has(FieldRoles.PacketCount), source);
+                    }
+                }
 
                 if (packet.SuppliesPosition)
                 {
@@ -1283,7 +1302,8 @@ public sealed class GcsAppServices : IDisposable
         {
             LinkOptions.TcpKind => new TcpTelemetryLink(options.TcpHost, options.TcpPort),
             LinkOptions.UdpKind => new UdpTelemetryLink(
-                options.UdpListenPort, options.UdpRemoteHost, options.UdpRemotePort),
+                options.UdpListenPort, options.UdpRemoteHost, options.UdpRemotePort,
+                options.UdpAllowedSender),
 
             // Serial wraps the shared source, so the port picker in the status rail
             // and the pipeline see exactly the same connection.
@@ -1302,6 +1322,8 @@ public sealed class GcsAppServices : IDisposable
     {
         _wantLink = false;
         CancelReconnect();
+
+        _silentLink.Forget();
 
         var previous = _links;
         DetachLinkManager(previous);
@@ -1374,6 +1396,26 @@ public sealed class GcsAppServices : IDisposable
     /// Re-creates the CSV logger when the team id changed so the file names follow it.
     /// Returns false when a file could not be reopened; LastError carries the reason.
     /// </summary>
+    /// <summary>
+    /// Sends the CSV logs to one flight's folder, or back to the shared log folder when
+    /// <paramref name="directory"/> is null. A failure leaves them where they were.
+    /// </summary>
+    public void SetLogDirectory(string? directory)
+    {
+        string target = directory ?? GcsDataPaths.LogDataDirectory;
+
+        if (CsvLogger.MoveTo(target))
+        {
+            _logDirectory = target;
+            Alarms.Clear("csv.folder");
+            return;
+        }
+
+        Alarms.Raise("csv.folder", AlarmSeverity.Danger, "CSV LOGS NOT MOVED", CsvLogger.LastError ?? target);
+    }
+
+    private string _logDirectory = GcsDataPaths.LogDataDirectory;
+
     private bool RotateLogger(AppSettings settings)
     {
         if (CsvLogger.Options.TeamId == settings.TeamId)
@@ -1385,6 +1427,7 @@ public sealed class GcsAppServices : IDisposable
 
         var logger = new TelemetryCsvLogger(new CsvLogOptions
         {
+            Directory = _logDirectory,
             TeamId = settings.TeamId,
             PayloadCount = Profile.Payloads.Count,
         }, Profile);
@@ -1417,6 +1460,7 @@ public sealed class GcsAppServices : IDisposable
 
         var logger = new TelemetryCsvLogger(new CsvLogOptions
         {
+            Directory = _logDirectory,
             TeamId = Settings.TeamId,
             PayloadCount = profile.Payloads.Count,
         }, profile);
