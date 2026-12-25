@@ -323,7 +323,7 @@
             <TextBlock Text="CSV logs, raw captures, sessions, events and crash reports live here."
                        Style="{StaticResource Text.Muted}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding DataDirectory}"
-                       Style="{StaticResource Text.Mono}" FontSize="11"
+                       Style="{StaticResource Text.Mono}" FontSize="19"
                        Foreground="{StaticResource Brush.Muted}"
                        TextTrimming="CharacterEllipsis"
                        Margin="0,6,0,8"
@@ -343,7 +343,7 @@
                     AutomationProperties.Name="Clean old diagnostic files"
                     ToolTip="Delete old raw captures, daily event logs and crash reports; sessions and CSV logs are untouched" />
             <TextBlock Text="{Binding StorageStatus}"
-                       FontSize="11"
+                       FontSize="19"
                        TextWrapping="Wrap" Margin="0,6,0,0">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
@@ -357,7 +357,7 @@
                 </TextBlock.Style>
             </TextBlock>
             <TextBlock Text="{Binding VersionText, StringFormat='Omega GCS version {0}'}"
-                       Style="{StaticResource Text.Muted}" FontSize="11"
+                       Style="{StaticResource Text.Muted}" FontSize="19"
                        Margin="0,10,0,0" />
         </StackPanel>
     </ScrollViewer>

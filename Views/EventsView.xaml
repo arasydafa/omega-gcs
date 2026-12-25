@@ -154,15 +154,15 @@
                                     <StackPanel Grid.Column="1" Margin="9,0,0,0">
                                         <DockPanel>
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}"
-                                                       Style="{StaticResource Text.Mono}" FontSize="10"
+                                                       Style="{StaticResource Text.Mono}" FontSize="19"
                                                        Foreground="{StaticResource Brush.Muted}" />
                                             <TextBlock Text="{Binding KindText}"
-                                                       Style="{StaticResource Text.Label}" FontSize="10"
+                                                       Style="{StaticResource Text.Label}" FontSize="19"
                                                        Foreground="{StaticResource Brush.Navy}" />
                                         </DockPanel>
                                         <TextBlock Text="{Binding Message}"
                                                    Style="{StaticResource Text.Default}"
-                                                   FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                   FontSize="19" TextWrapping="Wrap" Margin="0,3,0,0" />
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
@@ -209,7 +209,7 @@
                             </Style>
                         </Border.Style>
                         <TextBlock Text="{Binding Error}" Foreground="{StaticResource Brush.Danger}"
-                                   FontSize="12" TextWrapping="Wrap" />
+                                   FontSize="19" TextWrapping="Wrap" />
                     </Border>
 
                     <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -268,7 +268,7 @@
                                 <TextBlock Text="{Binding SelectedEvent.SeverityText}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
-                                            <Setter Property="FontSize" Value="11" />
+                                            <Setter Property="FontSize" Value="19" />
                                             <Setter Property="Foreground" Value="{StaticResource Brush.Info}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding SelectedEvent.Severity}" Value="warn">
@@ -287,7 +287,7 @@
                                            Style="{StaticResource Text.Label}"
                                            Foreground="{StaticResource Brush.Navy}" />
                                 <TextBlock Text="{Binding SelectedEvent.AtText}"
-                                           Style="{StaticResource Text.Mono}" FontSize="12"
+                                           Style="{StaticResource Text.Mono}" FontSize="19"
                                            Foreground="{StaticResource Brush.Muted}" Margin="0,3,0,0" />
                             </StackPanel>
                         </DockPanel>
@@ -307,7 +307,7 @@
                                 <StackPanel>
                                     <TextBlock Text="DETAIL" Style="{StaticResource Text.Label}" />
                                     <TextBlock Text="{Binding SelectedEvent.Detail}"
-                                               FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0">
+                                               FontSize="19" TextWrapping="Wrap" Margin="0,8,0,0">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
                                                 <Setter Property="Visibility" Value="Visible" />
