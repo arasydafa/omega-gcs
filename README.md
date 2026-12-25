@@ -216,3 +216,7 @@ any changed assembly gets a new hash.
 - `Gcs.Tests` — xUnit tests for the libraries
 - `Gcs.UiTests` — Windows WPF construction smoke test
 - WPF app — services composition, view models and views
+
+## Mission profiles
+
+Profiles with several telemetry sources are described in [docs/MISSION-PROFILES.md](docs/MISSION-PROFILES.md).

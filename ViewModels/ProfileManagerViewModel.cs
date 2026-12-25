@@ -187,7 +187,8 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
     {
         _services = services;
         _dialogs = dialogs;
-        _catalog = new ProfileCatalog();
+        _catalog = new ProfileCatalog(
+            shippedFolder: System.IO.Path.Combine(AppContext.BaseDirectory, ProfileCatalog.FolderName));
 
         Entries = new ObservableCollection<ProfileCatalogEntry>();
         Sections = new ObservableCollection<ProfileSectionItem>();
@@ -564,7 +565,7 @@ public sealed partial class ProfileManagerViewModel : ObservableObject
 
         // Overwrite the file this draft was loaded from, not whatever the picker
         // highlights - a new draft based on the active profile must save as a new file.
-        string? path = _loadedEntry?.FilePath;
+        string? path = _loadedEntry is { IsBuiltIn: false } own ? own.FilePath : null;
         string? writeError;
 
         try

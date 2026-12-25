@@ -593,18 +593,10 @@
             </Border>
 
             <!-- Legacy bottom strip: GCS status, coordinates, distance. -->
-            <Grid Grid.Row="1" Margin="0,12,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <Border Grid.Column="0"
+            <!-- One row when the card is wide, wrapping when it is not, so a short
+                 screen keeps its height for the map. -->
+            <WrapPanel Grid.Row="1" Margin="0,8,0,0">
+                <Border Margin="0,0,24,6"
                         CornerRadius="6"
                         Padding="18,7"
                         MinWidth="220"
@@ -634,42 +626,30 @@
                     </TextBlock>
                 </Border>
 
-                <!-- Label over value per coordinate. The coordinates use the full
-                     card width on a second row because the status chip and distance
-                     leave too little room at the centre column widths used when the
-                     telemetry rail is visible. -->
-                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
-                            Orientation="Horizontal"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            Margin="0,6,0,0">
-                    <StackPanel Orientation="Vertical" Margin="0,1,24,1">
-                        <TextBlock Text="GCS Latitude" Style="{StaticResource Text.MapCaption}" Margin="0" />
-                        <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MapValue}" Margin="0" />
-                    </StackPanel>
-                    <StackPanel Orientation="Vertical" Margin="0,1,0,1">
-                        <TextBlock Text="GCS Longitude" Style="{StaticResource Text.MapCaption}" Margin="0" />
-                        <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MapValue}" Margin="0" />
+                <StackPanel Margin="0,0,24,6">
+                    <TextBlock Text="GCS Latitude" Style="{StaticResource Text.MapCaption}" Margin="0" />
+                    <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MapValue}" Margin="0" />
+                </StackPanel>
+                <StackPanel Margin="0,0,24,6">
+                    <TextBlock Text="GCS Longitude" Style="{StaticResource Text.MapCaption}" Margin="0" />
+                    <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MapValue}" Margin="0" />
+                </StackPanel>
+                <StackPanel Margin="0,0,0,6">
+                    <TextBlock Text="GCS Distance" Style="{StaticResource Text.MapCaption}" Margin="0" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MapValue}" Margin="0" />
+                        <TextBlock Text="{Binding DistanceUnit}"
+                                   Style="{StaticResource Text.Muted}"
+                                   Margin="4,0,0,0"
+                                   VerticalAlignment="Center" />
                     </StackPanel>
                 </StackPanel>
-
-                <StackPanel Grid.Column="2"
-                            Orientation="Horizontal"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center"
-                            Margin="28,0,0,0">
-                    <TextBlock Text="GCS Distance" Style="{StaticResource Text.MapCaption}" />
-                    <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MapValue}" />
-                    <TextBlock Text="{Binding DistanceUnit}"
-                               Style="{StaticResource Text.Muted}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
-            </Grid>
+            </WrapPanel>
 
             <!-- Legacy MapZoomSlider: 0..20 under the map (L2231-2275); the trajectory
                  scene and the globe both carry their own wheel zoom, so the slider only
                  belongs to the 2D map. -->
-            <Grid Grid.Row="2" Margin="0,8,0,0">
+            <Grid Grid.Row="2" Margin="0,2,0,0">
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Style.Triggers>

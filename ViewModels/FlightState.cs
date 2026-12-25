@@ -93,7 +93,9 @@ public sealed partial class FlightState : ObservableObject
         MissionTime = container.MissionTime;
         ApplySoftwareState(container.SoftwareState);
         CmdEcho = container.CmdEcho;
-        TeamId = container.TeamId;
+        // 0 means the frame carries no team id.
+        if (container.TeamId != 0)
+            TeamId = container.TeamId;
         HasTelemetry = true;
 
         // A replay can show historical flight data, but its recorded mode must not make

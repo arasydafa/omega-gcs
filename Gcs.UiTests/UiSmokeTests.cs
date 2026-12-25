@@ -1,3 +1,6 @@
+using System.IO;
+using Gcs.Core.Parsing;
+using Gcs.Core.Profile;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -63,6 +66,7 @@ public sealed class UiSmokeTests
 
             AssertView(new SessionsView { DataContext = viewModel.Sessions });
             AssertView(new EventsView { DataContext = viewModel.Events });
+            AssertView(new StreamsView { DataContext = viewModel.Streams });
             AssertView(new GraphView { DataContext = viewModel.Graph });
             AssertView(new CsvContainerView { DataContext = viewModel.CsvContainer });
             AssertView(new CsvPayloadView { DataContext = viewModel.CsvPayload });
@@ -72,11 +76,143 @@ public sealed class UiSmokeTests
             AssertView(new CameraView { DataContext = viewModel.Camera });
             AssertView(new SettingsView { DataContext = viewModel.Settings });
             AssertView(new ProfileManagerView { DataContext = viewModel.ProfileManager });
+
+            // The reference profile at laptop size, to compare the pack layouts with.
+            Capture(new OperateView { DataContext = viewModel }, "operate-laptop-reference", 1366, 660);
+
+            // The shipped CanSat pack, installed next to the app, drawn with a frame in it.
+            var loader = new ProfileLoader();
+            MissionProfile? pack = loader.FromJson(File.ReadAllText(
+                Path.Combine(AppContext.BaseDirectory, ProfileCatalog.FolderName, "cansat-2027.json")));
+            Assert.True(pack is not null, loader.LastError);
+            Assert.True(services.ApplyProfile(pack!, null));
+
+            // A short flight through the real pipeline, so every view model has data.
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.True(services.ApplyReplayLine(
+                    $"1000C,{i}.0,{i + 1},2,F,{100 + i * 7}.5,{100100 - i * 80},25.1,7.4,120,0x0,ASCENT,CXON",
+                    services.Settings.TeamId is null ? null : 1000));
+                Assert.True(services.ApplyReplayLine(
+                    $"1000P,F,{i}.0,{i + 1},2,{99 + i * 7}.5,-{i}.5,100120,3.9,80,10:11:12,120.0,37.2,-80.4,9," +
+                    "0.1,0.2,0.3,0.001,0.002,9.810,10,20,30,4.10,4.05,0x3,CXON,0.5,42",
+                    services.Settings.TeamId is null ? null : 1000));
+                Pump(TimeSpan.FromMilliseconds(30));
+            }
+
+            StreamCard container = viewModel.Streams.Streams[0];
+            Assert.Equal(100.5, container.Charts.Single(chart => chart.Title == "ALTITUDE (m)").Points[0].Y);
+
+            // A container frame far above the PocketQube must not move the map's altitude.
+            double pocketQubeAltitude = viewModel.Map.ContainerAltitude;
+            Assert.True(services.ApplyReplayLine(
+                "1000C,20.0,21,2,F,900.0,98000,25.1,7.4,120,0x0,ASCENT,CXON", 1000));
+            Pump(TimeSpan.FromMilliseconds(200));
+            Assert.Equal(pocketQubeAltitude, viewModel.Map.ContainerAltitude);
+            Assert.Equal("37.2000", viewModel.FlightData.GpsLatitude); // from the second stream
+
+            // The whole window, rails and top bar included, at laptop and minimum size.
+            // Some history, so the command card is judged when in use.
+            foreach (string line in new[] { "CMD,1000,CX,ON", "CMD,1000,SIM,ENABLE", "CMD,1000,SIM,ACTIVATE" })
+            {
+                viewModel.Cmd.CommandInput = line;
+                viewModel.Cmd.SubmitCommand.Execute(null);
+            }
+
+            var shell = new MainWindow();
+            var content = (FrameworkElement)shell.Content;
+            shell.Content = null;
+            content.DataContext = viewModel;
+            content.Resources.MergedDictionaries.Add(shell.Resources);
+            foreach ((string name, int width, int height) in
+                     new[] { ("window-laptop", 1366, 720), ("window-minimum", 1024, 720) })
+            {
+                viewModel.SetViewport(width);
+                Capture(content, name, width, height);
+            }
+
+            Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-tall", 1366, 3400);
+
+            Capture(new StreamsView { DataContext = viewModel.Streams }, "streams", 1920, 1080);
+            Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-laptop", 1366, 768);
+            Capture(new OperateView { DataContext = viewModel }, "operate", 1920, 940);
+            Capture(new OperateView { DataContext = viewModel }, "operate-laptop", 1366, 660);
+            Capture(new TopBarView { DataContext = viewModel }, "topbar", 1366, 90);
+            Capture(new GraphView { DataContext = viewModel.Graph }, "graph", 1366, 660);
         }
         finally
         {
             viewModel.Dispose();
             app.Shutdown();
+
+            // This thread never pumps messages. Charts marshal their updates to it from
+            // the thread pool and would wait forever, starving the tests that follow;
+            // shutting the dispatcher down releases them.
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+        }
+    }
+
+    /// <summary>Lets queued work and chart updates run for a while.</summary>
+    private static void Pump(TimeSpan duration)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = duration };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
+    /// <summary>
+    /// Shows a view in a real window and, when OMEGAGCS_SCREENSHOTS names a folder,
+    /// saves what it drew, so layouts can be looked at without a desktop session.
+    /// </summary>
+    private static void Capture(FrameworkElement view, string name, int width, int height)
+    {
+        var host = new Border { Width = width, Height = height, Child = view };
+        host.SetResourceReference(Border.BackgroundProperty, "Brush.Bg");
+        // Windows caps a window at the screen size, which on a build machine is small.
+        // A canvas lets the view keep the requested size regardless.
+        var surface = new Canvas();
+        surface.Children.Add(host);
+        var window = new Window
+        {
+            Content = surface,
+            Width = 400,
+            Height = 300,
+            WindowStyle = WindowStyle.None,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Left = -10000,
+            Top = 0,
+        };
+        window.Show();
+
+        try
+        {
+            Pump(TimeSpan.FromSeconds(2));
+            Assert.True(view.ActualWidth > 0, $"{name} did not measure.");
+
+            if (Environment.GetEnvironmentVariable("OMEGAGCS_SCREENSHOTS") is not { Length: > 0 } folder)
+                return;
+
+            var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bitmap.Render(host);
+            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+
+            Directory.CreateDirectory(folder);
+            using FileStream file = File.Create(Path.Combine(folder, name + ".png"));
+            png.Save(file);
+        }
+        finally
+        {
+            window.Close();
+            host.Child = null;
         }
     }
 

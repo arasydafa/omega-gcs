@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using Gcs.Core.Commands;
 using Gcs.Core.Health;
@@ -41,10 +42,13 @@ public sealed class GcsAppServices : IDisposable
     private const string ReplayConsolePrefix = "[REPLAY] ";
 
     private readonly object _gate = new();
+    private readonly KeepAwake _awake = new();
     private bool _disposed;
 
     /// <summary>Swapped when the team id changes (see <see cref="Save"/>).</summary>
     private TelemetryParser _parser;
+    private bool _loggerHasStreams;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _streamSeen = new();
 
     /// <summary>The active link (or failover chain); swapped when the link config changes.</summary>
     private LinkManager _links;
@@ -109,6 +113,7 @@ public sealed class GcsAppServices : IDisposable
             // One payload log per payload block the mission profile declares.
             PayloadCount = Profile.Payloads.Count,
         }, Profile);
+        _loggerHasStreams = Profile.Streams.Count > 0;
 
         Mqtt = CreatePublisher(Settings);
         Mqtt.Faulted += PublisherFaultedRelay;
@@ -239,6 +244,33 @@ public sealed class GcsAppServices : IDisposable
     /// </summary>
     public event EventHandler<TelemetryPacket>? FrameAccepted;
 
+    /// <summary>
+    /// Every accepted frame of a stream profile, whichever stream it belongs to.
+    /// <see cref="FrameAccepted"/> only carries the primary one, so readouts, map and
+    /// graphs never mix two sources.
+    /// </summary>
+    public event EventHandler<TelemetryPacket>? StreamFrameAccepted;
+
+    /// <summary>The last live frame of whichever source reports position.</summary>
+    public TelemetryPacket? LastPositionPacket { get; private set; }
+
+    private DateTimeOffset _lastPositionAt;
+
+    public TimeSpan? LastPositionAge
+        => LastPositionPacket is null ? null : DateTimeOffset.UtcNow - _lastPositionAt;
+
+    /// <summary>Time since the last live frame of a stream; null when never heard.</summary>
+    public TimeSpan? StreamAge(string stream)
+        => _streamSeen.TryGetValue(stream, out DateTimeOffset at) ? DateTimeOffset.UtcNow - at : null;
+
+    /// <summary>Raised when recorded data is cleared before or after a session review.</summary>
+    public event EventHandler? HistoryReset;
+
+    public void ResetHistory() => HistoryReset?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Raised when the MQTT broker is reached again.</summary>
+    public event EventHandler? MqttRecovered;
+
     /// <summary>Link frame rejected by the parser; carries the reason and the counters.</summary>
     public event EventHandler<ParseResult>? FrameRejected;
 
@@ -356,6 +388,8 @@ public sealed class GcsAppServices : IDisposable
             // Parser: rebuilt so the schema matches the new wire format.
             _parser = CreateParser(Settings, profile);
             Sequence.Reset();
+            _streamSeen.Clear();
+            LastPositionPacket = null;
 
             // CSV logger: one payload log per payload block, so the count change
             // forces a rotation onto files that match the new profile.
@@ -466,6 +500,9 @@ public sealed class GcsAppServices : IDisposable
         {
             _links.Close();
         }
+
+        // Also when no link was open, for example while waiting to reconnect.
+        _awake.Set(false);
 
         if (wasOpen)
         {
@@ -648,7 +685,7 @@ public sealed class GcsAppServices : IDisposable
             return false;
 
         TelemetryPacket packet = result.Packet with { Origin = TelemetryOrigin.Replay };
-        FrameAccepted?.Invoke(this, packet);
+        Announce(packet);
         return true;
     }
 
@@ -902,26 +939,40 @@ public sealed class GcsAppServices : IDisposable
                 ReportCsvWrite();
                 SessionRecorder.Record(packet);
 
-                LastLivePacket = packet;
-                LastLiveFrameAt = DateTimeOffset.UtcNow;
-                _silentLink.Progress(LastLiveFrameAt.Value);
-                Commands.Observe(packet.Container, LastLiveFrameAt.Value);
+                // Any stream proves the link is alive; only the primary one proves
+                // the vehicle is being heard.
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                _silentLink.Progress(now);
 
-                if (_parser.Schema.HasContainerField("packetCount"))
+                if (packet.Stream is { } source)
+                    _streamSeen[source] = now;
+
+                if (packet.SuppliesPosition)
                 {
-                    PacketSequenceObservation sequence = Sequence.Observe(
-                        packet.Container.PacketCount,
-                        LastLiveFrameAt.Value);
-                    LogSequenceObservation(sequence);
+                    LastPositionPacket = packet;
+                    _lastPositionAt = now;
                 }
 
-                LogTelemetryTransition(packet);
+                if (packet.IsPrimary)
+                {
+                    LastLivePacket = packet;
+                    LastLiveFrameAt = now;
+                    bool counted = packet.Stream is null
+                        ? _parser.Schema.HasContainerField("packetCount")
+                        : packet.Has(FieldRoles.PacketCount);
+                    Commands.Observe(packet.Container, now, packet.Has(FieldRoles.PacketCount));
+
+                    if (counted)
+                        LogSequenceObservation(Sequence.Observe(packet.Container.PacketCount, now));
+
+                    LogTelemetryTransition(packet);
+                }
 
                 if (Mqtt.Enabled)
                     Mqtt.Publish(line);
             }
 
-            FrameAccepted?.Invoke(this, packet);
+            Announce(packet);
         }
         else if (origin == TelemetryOrigin.Link)
         {
@@ -946,11 +997,20 @@ public sealed class GcsAppServices : IDisposable
     /// Logs mode and software-state edges once each. The first frame establishes the
     /// baseline without an event; subsequent changes are what an incident review needs.
     /// </summary>
+    private void Announce(TelemetryPacket packet)
+    {
+        if (packet.Stream is not null)
+            StreamFrameAccepted?.Invoke(this, packet);
+
+        if (packet.IsPrimary)
+            FrameAccepted?.Invoke(this, packet);
+    }
+
     private void LogTelemetryTransition(TelemetryPacket packet)
     {
         ContainerTelemetry container = packet.Container;
 
-        if (!string.Equals(_lastMode, container.Mode, StringComparison.Ordinal))
+        if (packet.Has(FieldRoles.Mode) && !string.Equals(_lastMode, container.Mode, StringComparison.Ordinal))
         {
             string? previous = _lastMode;
             _lastMode = container.Mode;
@@ -964,7 +1024,8 @@ public sealed class GcsAppServices : IDisposable
             }
         }
 
-        if (!string.Equals(_lastSoftwareState, container.SoftwareState, StringComparison.Ordinal))
+        if (packet.Has(FieldRoles.State)
+            && !string.Equals(_lastSoftwareState, container.SoftwareState, StringComparison.Ordinal))
         {
             string? previous = _lastSoftwareState;
             _lastSoftwareState = container.SoftwareState;
@@ -1042,6 +1103,21 @@ public sealed class GcsAppServices : IDisposable
 
     private static string Display(string value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
+    /// <summary>The bytes of one simulated value: the profile's own command, or the reference one.</summary>
+    private string SimulationWire(ReplayFrameEventArgs frame)
+    {
+        if (Profile.SimulationCommand is not { } template)
+            return frame.Command;
+
+        var value = new Dictionary<string, string> { ["value"] = frame.PacketType };
+        return Profile.Wire.Frame(
+            CommandTemplate.Render(template, ',', Settings.TeamId?.ToString(CultureInfo.InvariantCulture), value));
+    }
+
+    /// <summary>The monitor shows what was really sent.</summary>
+    private string SimulationConsole(ReplayFrameEventArgs frame, string wire)
+        => Profile.SimulationCommand is null ? frame.ConsoleLine : wire.TrimEnd('\r', '\n') + "\n";
+
     private void OnReplayFrameEmitted(object? sender, ReplayFrameEventArgs e)
     {
         if (_disposed)
@@ -1062,14 +1138,16 @@ public sealed class GcsAppServices : IDisposable
                 return;
 
             case UplinkDecision.Send:
-                _links.Send(e.Command);
-                RawRecorder.Write(RawLineKind.Replay, e.Command);
-                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
+                string command = SimulationWire(e);
+                _links.Send(command);
+                RawRecorder.Write(RawLineKind.Replay, command);
+                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + SimulationConsole(e, command));
                 break;
 
             case UplinkDecision.Local:
-                RawRecorder.Write(RawLineKind.Replay, e.Command);
-                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + e.ConsoleLine);
+                string local = SimulationWire(e);
+                RawRecorder.Write(RawLineKind.Replay, local);
+                SerialConsoleLine?.Invoke(this, ReplayConsolePrefix + SimulationConsole(e, local));
                 break;
         }
 
@@ -1122,8 +1200,14 @@ public sealed class GcsAppServices : IDisposable
             Interlocked.Exchange(ref _silentLinkRestarting, 0);
         }
 
+        // A sleeping laptop loses the flight.
+        _awake.Set(link is not null || (_wantLink && Settings.AutoReconnect && !_disposed));
+
         LinkStateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>True while the station is holding off sleep and screen blanking.</summary>
+    public bool KeepsAwake => _awake.IsActive;
 
     /// <summary>
     /// Restarts an open link that has gone silent. A serial port or TCP socket can stay
@@ -1280,7 +1364,11 @@ public sealed class GcsAppServices : IDisposable
         MqttFaulted?.Invoke(this, message);
     }
 
-    private void PublisherRecovered(object? sender, EventArgs e) => Alarms.Clear("mqtt.down");
+    private void PublisherRecovered(object? sender, EventArgs e)
+    {
+        Alarms.Clear("mqtt.down");
+        MqttRecovered?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Re-creates the CSV logger when the team id changed so the file names follow it.
@@ -1313,8 +1401,15 @@ public sealed class GcsAppServices : IDisposable
     {
         // Same payload count means same file set; the wire columns of a live flight
         // stay as they were until the operator restarts logging anyway.
-        if (CsvLogger.Options.PayloadCount == profile.Payloads.Count)
+        // Stream files and columns belong to one profile, so those always rotate.
+        if (CsvLogger.Options.PayloadCount == profile.Payloads.Count
+            && profile.Streams.Count == 0
+            && !_loggerHasStreams)
+        {
             return true;
+        }
+
+        _loggerHasStreams = profile.Streams.Count > 0;
 
         var enabled = CsvLogger.EnabledKinds;
 
@@ -1360,6 +1455,7 @@ public sealed class GcsAppServices : IDisposable
             }
 
             _links.Dispose();
+            _awake.Dispose();
             Serial.Dispose();
             Replay.Dispose();
             CsvLogger.Dispose();

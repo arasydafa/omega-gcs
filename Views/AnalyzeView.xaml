@@ -24,6 +24,10 @@
             <views:EventsView DataContext="{Binding Events}" />
         </TabItem>
 
+        <TabItem Header="Streams">
+            <views:StreamsView DataContext="{Binding Streams}" />
+        </TabItem>
+
         <TabItem Header="Graph">
             <views:GraphView DataContext="{Binding Graph}" />
         </TabItem>

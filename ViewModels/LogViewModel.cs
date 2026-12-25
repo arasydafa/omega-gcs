@@ -35,7 +35,7 @@ public sealed partial class LogViewModel : ObservableObject
 
         // The container switch is mandatory; each item seeds itself from the logger
         // before Toggled is subscribed, so no handler runs during construction.
-        AddSwitch(CsvLogKind.Container, "Container", "Icon.Box");
+        AddSwitch(CsvLogKind.Container, ContainerSwitchLabel, "Icon.Box");
 
         for (int i = 0; i < services.Profile.Payloads.Count; i++)
         {
@@ -49,6 +49,11 @@ public sealed partial class LogViewModel : ObservableObject
 
         _services.FrameAccepted += OnFrameAccepted;
         _services.MqttFaulted += OnMqttFaulted;
+        _services.MqttRecovered += (_, _) => Mutate(() =>
+        {
+            HasError = false;
+            Status = $"MQTT publishing to {_services.Settings.MqttTopic}";
+        });
         _services.MqttChanged += OnMqttChanged;
         _services.ProfileChanged += OnProfileChanged;
     }
@@ -142,6 +147,9 @@ public sealed partial class LogViewModel : ObservableObject
     [ObservableProperty]
     private bool hasError;
 
+    /// <summary>With streams, this one switch records every stream.</summary>
+    private string ContainerSwitchLabel => _services.Profile.Streams.Count > 0 ? "All streams" : "Container";
+
     private void AddSwitch(CsvLogKind kind, string label, string iconKey)
     {
         var item = new LogSwitchViewModel(_services, kind, label, iconKey);
@@ -158,7 +166,7 @@ public sealed partial class LogViewModel : ObservableObject
     {
         Switches.Clear();
 
-        AddSwitch(CsvLogKind.Container, "Container", "Icon.Box");
+        AddSwitch(CsvLogKind.Container, ContainerSwitchLabel, "Icon.Box");
 
         for (int i = 0; i < _services.Profile.Payloads.Count; i++)
         {
