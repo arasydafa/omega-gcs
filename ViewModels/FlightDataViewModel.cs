@@ -351,7 +351,8 @@ public sealed partial class FlightDataViewModel : ObservableObject
                     ? AlarmSeverity.Danger
                     : AlarmSeverity.Warning,
                 $"LIMIT · {scope} {field}",
-                $"Outside {range}");
+                $"Outside {range}",
+                reading: alarm.Value.ToString("0.##", CultureInfo.InvariantCulture) + UnitFor(alarm.Field));
         }
 
         // One stream's frame says nothing about another stream's alarms.

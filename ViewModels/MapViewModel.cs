@@ -130,6 +130,8 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
     private void ApplyLocationChange()
     {
+        _stationSetHere = false;
+
         if (TryApplyConfiguredLocation())
             return;
 
@@ -167,8 +169,68 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         GcsLongitudeText = GeoDistance.FormatLongitude(longitude);
         LocationOk = true;
         LocationStatus = "Manual GCS location";
+        _stationSetHere = false;
         UpdateDistance();
         return true;
+    }
+
+    // ----- station position set from Operate (this run only) ------------------
+
+    private readonly FirstFix _firstFix = new();
+    private bool _lastFixIsLive;
+    private bool _stationSetHere;
+
+    [ObservableProperty]
+    private bool _isStationPicking;
+
+    /// <summary>True while a distance can be shown at all.</summary>
+    [ObservableProperty]
+    private bool _hasDistance;
+
+    /// <summary>Says what the distance is measured from when that is not the station.</summary>
+    [ObservableProperty]
+    private string _distanceNote = string.Empty;
+
+    [RelayCommand]
+    private void PickStation()
+    {
+        IsWaypointPicking = false;
+        IsStationPicking = !IsStationPicking;
+    }
+
+    [RelayCommand]
+    private void UseVehicleAsStation()
+    {
+        if (HasContainerFix && _lastFixIsLive)
+            SetStation(ContainerLatitude, ContainerLongitude, "Station set from vehicle position");
+    }
+
+    [RelayCommand]
+    private Task UseWindowsStation()
+    {
+        _stationSetHere = false;
+        IsStationPicking = false;
+        LocationOk = false;
+        LocationStatus = "Finding GCS location...";
+        UpdateDistance();
+        return ResolveGcsLocationAsync();
+    }
+
+    /// <summary>The operator states where the station is: from a map click or the vehicle.</summary>
+    public void SetStation(double latitude, double longitude, string status = "Station set on map")
+    {
+        if (latitude is < -90 or > 90 || longitude is < -180 or > 180)
+            return;
+
+        _stationSetHere = true;
+        IsStationPicking = false;
+        GcsLatitude = latitude;
+        GcsLongitude = longitude;
+        GcsLatitudeText = GeoDistance.FormatLatitude(latitude);
+        GcsLongitudeText = GeoDistance.FormatLongitude(longitude);
+        LocationOk = true;
+        LocationStatus = status;
+        UpdateDistance();
     }
 
     /// <summary>Container (payload) position of the last frame - legacy gpsLatitude/gpsLongitude.</summary>
@@ -404,7 +466,11 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
           Units.FormatDistanceWithUnit(RoutePlan.TotalDistanceMetres(Route), _services.UnitSystem);
 
     [RelayCommand]
-    private void ToggleWaypointPick() => IsWaypointPicking = !IsWaypointPicking;
+    private void ToggleWaypointPick()
+    {
+        IsStationPicking = false;
+        IsWaypointPicking = !IsWaypointPicking;
+    }
 
     [RelayCommand]
     private void AddWaypointHere()
@@ -526,6 +592,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         ContainerLatitude = 0;
         ContainerLongitude = 0;
         ContainerAltitude = 0;
+        _lastFixIsLive = false;
         _centerOnNextFix = true;
         ContainerFixChanged?.Invoke(this, EventArgs.Empty);
         UpdateDistance();
@@ -565,7 +632,15 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         if (packet.Has(FieldRoles.Altitude))
             ContainerAltitude = packet.Container.Altitude;
 
+        NoteOrigin(packet);
         PublishFix();
+    }
+
+    private void NoteOrigin(TelemetryPacket packet)
+    {
+        _lastFixIsLive = packet.Origin == TelemetryOrigin.Link;
+        if (packet.Has(FieldRoles.Latitude) && packet.Has(FieldRoles.Longitude))
+            _firstFix.Offer(packet.Container.Latitude, packet.Container.Longitude, _lastFixIsLive);
     }
 
     /// <summary>
@@ -588,6 +663,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         if (packet.Has(FieldRoles.Altitude))
             ContainerAltitude = packet.Container.Altitude;
 
+        NoteOrigin(packet);
         PublishFix();
     }
 
@@ -685,7 +761,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task ResolveGcsLocationAsync()
     {
-        if (TryApplyConfiguredLocation())
+        if (_stationSetHere || TryApplyConfiguredLocation())
             return;
 
         try
@@ -697,9 +773,9 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
 
             var position = await locator.GetGeopositionAsync();
 
-            // The operator may have saved a manual position while the locator was
-            // resolving; the configured value must win.
-            if (TryApplyConfiguredLocation())
+            // The operator may have set a position while the locator was
+            // resolving; theirs must win.
+            if (_stationSetHere || TryApplyConfiguredLocation())
                 return;
 
             var point = position.Coordinate.Point.Position;
@@ -713,7 +789,7 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
         }
         catch (Exception)
         {
-            if (TryApplyConfiguredLocation())
+            if (_stationSetHere || TryApplyConfiguredLocation())
                 return;
 
             // Legacy swallowed watcher failures too and kept the red default text.
@@ -740,26 +816,36 @@ public sealed partial class MapViewModel : ObservableObject, IDisposable
     /// </summary>
     private void UpdateDistance()
     {
-        if (!HasContainerFix || !LocationOk)
+        // Without a station position, a live flight can still be measured from where it
+        // was first heard; that never drives the geofence.
+        (double Latitude, double Longitude)? from = LocationOk
+            ? (GcsLatitude, GcsLongitude)
+            : _lastFixIsLive ? _firstFix.Position : null;
+
+        if (!HasContainerFix || from is not { } origin)
         {
             DistanceText = "Unknown";
             DistanceUnit = string.Empty;
+            DistanceNote = string.Empty;
+            HasDistance = false;
             _services.Alarms.Clear("geofence.radius");
             return;
         }
 
+        HasDistance = true;
+        DistanceNote = LocationOk ? string.Empty : "from first fix";
         double metres = GeoDistance.HaversineMetres(
-            GcsLatitude, GcsLongitude, ContainerLatitude, ContainerLongitude);
+            origin.Latitude, origin.Longitude, ContainerLatitude, ContainerLongitude);
 
         DistanceText = Units.FormatDistance(metres, _services.UnitSystem);
         // Which way to point the antenna, or to walk to recover the vehicle.
         double bearing = RoutePlan.BearingDegrees(
-            new RouteWaypoint("GCS", GcsLatitude, GcsLongitude, 0),
+            new RouteWaypoint("GCS", origin.Latitude, origin.Longitude, 0),
             new RouteWaypoint("Vehicle", ContainerLatitude, ContainerLongitude, 0));
         DistanceUnit = string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{Units.DistanceUnit(_services.UnitSystem)} · {bearing:000}° {RoutePlan.BearingLabel(bearing)}");
 
-        double radius = _services.Settings.GeofenceRadiusMeters;
+        double radius = LocationOk ? _services.Settings.GeofenceRadiusMeters : 0;
         if (radius > 0 && metres > radius)
         {
             _services.Alarms.Raise(

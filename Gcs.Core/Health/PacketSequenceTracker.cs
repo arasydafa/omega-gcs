@@ -37,6 +37,36 @@ public sealed class PacketSequenceTracker
     private int _lastGapMissing;
     private DateTimeOffset? _lastGapAt;
     private DateTimeOffset? _lastResetAt;
+    private readonly Queue<(DateTimeOffset At, int Missing)> _recent = new();
+
+    /// <summary>How far back <see cref="Recent"/> may look.</summary>
+    public static readonly TimeSpan RecentLimit = TimeSpan.FromMinutes(5);
+
+    /// <summary>Frames received and missing within <paramref name="window"/> before <paramref name="now"/>.</summary>
+    public (int Received, int Missing) Recent(DateTimeOffset now, TimeSpan window)
+    {
+        lock (_gate)
+        {
+            int received = 0;
+            int missing = 0;
+            foreach ((DateTimeOffset at, int gap) in _recent)
+            {
+                if (now - at > window)
+                    continue;
+                received++;
+                missing += gap;
+            }
+
+            return (received, missing);
+        }
+    }
+
+    private void Remember(DateTimeOffset at, int missing)
+    {
+        _recent.Enqueue((at, missing));
+        while (_recent.Count > 0 && at - _recent.Peek().At > RecentLimit)
+            _recent.Dequeue();
+    }
 
     /// <summary>Records one accepted packet count. Negative counts are ignored.</summary>
     public PacketSequenceObservation Observe(int packetCount, DateTimeOffset at)
@@ -50,6 +80,7 @@ public sealed class PacketSequenceTracker
             {
                 _hasLast = true;
                 _last = packetCount;
+                Remember(at, 0);
                 return new PacketSequenceObservation(packetCount, 0, false, false);
             }
 
@@ -64,6 +95,7 @@ public sealed class PacketSequenceTracker
                 _resets++;
                 _lastResetAt = at;
                 _last = packetCount;
+                Remember(at, 0);
                 return new PacketSequenceObservation(packetCount, 0, true, false);
             }
 
@@ -77,6 +109,7 @@ public sealed class PacketSequenceTracker
             }
 
             _last = packetCount;
+            Remember(at, missing);
             return new PacketSequenceObservation(packetCount, missing, false, false);
         }
     }
@@ -118,6 +151,7 @@ public sealed class PacketSequenceTracker
             _lastGapMissing = 0;
             _lastGapAt = null;
             _lastResetAt = null;
+            _recent.Clear();
         }
     }
 }

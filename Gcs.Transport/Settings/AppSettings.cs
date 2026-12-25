@@ -48,6 +48,9 @@ public sealed record AppSettings
     /// </summary>
     public int SilentLinkTimeoutSeconds { get; init; } = 15;
 
+    /// <summary>Readout tiles chosen on Operate, by mission profile name.</summary>
+    public IReadOnlyDictionary<string, string[]> Readouts { get; init; } = new Dictionary<string, string[]>();
+
     /// <summary>Optional manual GCS latitude; both coordinates are required to use it.</summary>
     public double? GcsLatitude { get; init; }
 

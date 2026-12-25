@@ -77,6 +77,9 @@
                                 Margin="0"
                                 ToolTip="Show or hide the alarm history" />
                     </StackPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Alarms.BannerReading}"
+                               Style="{StaticResource Text.MonoValue}" FontSize="19"
+                               VerticalAlignment="Center" Margin="12,0,12,0" />
                     <TextBlock Text="{Binding Alarms.BannerText}"
                                FontWeight="SemiBold"
                                TextWrapping="Wrap"

@@ -693,99 +693,74 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Compact gauge row: voltage / temperature / container packets -->
-                    <Grid Grid.Row="1" Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Column="0"
-                                Style="{StaticResource Border.Card}"
-                                Margin="0,0,4,0"
-                                Padding="{StaticResource Space.Card}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Voltage" Style="{StaticResource Text.Muted}" />
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.VoltageValue}" FontSize="24">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding FlightData.VoltageSeverity}" Value="warn">
-                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding FlightData.VoltageSeverity}" Value="danger">
-                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <TextBlock Text="V" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
+                    <!-- Small readouts, chosen by the operator (voltage, temperature, packets by default). -->
+                    <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                        <ItemsControl ItemsSource="{Binding Readouts.Tiles}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="3" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Border.Card}" Margin="0,0,4,4" Padding="{StaticResource Space.Card}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Muted}"
+                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Value}" FontSize="24">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Severity}" Value="warn">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Severity}" Value="danger">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Unit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding DataContext.Telemetry.LossText, RelativeSource={RelativeSource AncestorType=UserControl}, StringFormat='lost {0}'}"
+                                                       Style="{StaticResource Text.Muted}"
+                                                       ToolTip="Frames missing from the packet counter over the last minute">
+                                                <TextBlock.Visibility>
+                                                    <Binding Path="IsPackets" Converter="{StaticResource BoolToVisibility}" />
+                                                </TextBlock.Visibility>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ToggleButton x:Name="ChooseReadouts" Content="Readouts" Style="{StaticResource Toggle.Toolbar}"
+                                      Padding="10,2" HorizontalAlignment="Right"
+                                      AutomationProperties.Name="Choose which values are shown" />
+                        <Border Style="{StaticResource Border.Card}" Padding="{StaticResource Space.Card}" Margin="0,4,0,0"
+                                Visibility="{Binding IsChecked, ElementName=ChooseReadouts, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl ItemsSource="{Binding Readouts.Choices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChosen}" Margin="0,2" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </Border>
+                    </StackPanel>
 
-                        <Border Grid.Column="1"
-                                Style="{StaticResource Border.Card}"
-                                Margin="4,0,4,0"
-                                Padding="{StaticResource Space.Card}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Temp" Style="{StaticResource Text.Muted}"
-                                               ToolTip="Container temperature" />
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding FlightData.TemperatureValue}" FontSize="24">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding FlightData.TemperatureSeverity}" Value="warn">
-                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding FlightData.TemperatureSeverity}" Value="danger">
-                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <TextBlock Text="{Binding FlightData.TemperatureUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Bottom" Margin="4,0,0,3" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Column="2"
-                                Style="{StaticResource Border.Card}"
-                                Margin="4,0,0,0"
-                                Padding="{StaticResource Space.Card}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Packets" Style="{StaticResource Text.Muted}" />
-                                    <TextBlock Text="{Binding FlightData.ContainerPacketCount}" FontSize="24">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoValue}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding FlightData.ContainerPacketCountSeverity}" Value="warn">
-                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Warning}" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding FlightData.ContainerPacketCountSeverity}" Value="danger">
-                                                        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
-                    <!-- GPS -->
+                    <!-- GPS, with where the vehicle is from here. -->
                     <Border Grid.Row="2" Style="{StaticResource Border.Card}" Margin="0,0,0,8" Padding="{StaticResource Space.Card}">
+                        <StackPanel>
+                        <WrapPanel Margin="0,0,0,6"
+                                   Visibility="{Binding Map.HasDistance, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Distance" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding Map.DistanceText}" Style="{StaticResource Text.MonoValue}" FontSize="24" />
+                            <TextBlock Text="{Binding Map.DistanceUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                            <TextBlock Text="{Binding Map.DistanceNote}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </WrapPanel>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -887,6 +862,7 @@
                                 </StackPanel>
                             </Grid>
                         </Grid>
+                        </StackPanel>
                     </Border>
 
                     <!-- Log switches + MQTT: the container switch is always here, the

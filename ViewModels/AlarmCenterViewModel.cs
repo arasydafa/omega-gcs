@@ -40,6 +40,10 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool bannerVisible;
 
+    /// <summary>The top alarm's latest value. Separate from the banner text, which screen readers announce.</summary>
+    [ObservableProperty]
+    private string bannerReading = string.Empty;
+
     /// <summary>Highest active alarm, with a count when several are active.</summary>
     [ObservableProperty]
     private string bannerText = string.Empty;
@@ -119,6 +123,14 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
         if (_disposed)
             return;
 
+        if (change.Kind is AlarmChangeKind.Refreshed)
+        {
+            // A moving number only moves the number: no log line, sound or list rebuild.
+            IReadOnlyList<Alarm> live = _services.Alarms.Active;
+            BannerReading = live.Count > 0 ? Now(live[0]) : string.Empty;
+            return;
+        }
+
         Log(change);
         Rebuild();
 
@@ -195,6 +207,7 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
         if (active.Count == 0)
         {
             BannerText = string.Empty;
+            BannerReading = string.Empty;
             BannerSeverity = "warn";
             return;
         }
@@ -205,6 +218,7 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
             : string.Empty;
 
         BannerText = $"{prefix}{top.Title} — {top.Message}";
+        BannerReading = Now(top);
         BannerSeverity = top.Severity switch
         {
             AlarmSeverity.Danger => "danger",
@@ -212,6 +226,9 @@ public sealed partial class AlarmCenterViewModel : ObservableObject, IDisposable
             _ => "info",
         };
     }
+
+    private static string Now(Alarm alarm)
+        => alarm.Reading.Length == 0 ? string.Empty : $"now {alarm.Reading}";
 
     private void Log(AlarmChange change)
     {

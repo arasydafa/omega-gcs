@@ -91,4 +91,21 @@ public sealed class PacketSequenceTrackerTests
         Assert.Equal(0, observation.MissingFrames);
         Assert.Equal(5, tracker.Snapshot.LastPacketCount);
     }
+
+    [Fact]
+    public void Recent_Loss_Forgets_Frames_Older_Than_The_Window()
+    {
+        var tracker = new PacketSequenceTracker();
+        var start = DateTimeOffset.Parse("2026-10-28T12:00:00Z");
+        tracker.Observe(1, start);
+        tracker.Observe(5, start.AddSeconds(1));
+        tracker.Observe(6, start.AddSeconds(90));
+        tracker.Observe(8, start.AddSeconds(91));
+
+        Assert.Equal((2, 1), tracker.Recent(start.AddSeconds(92), TimeSpan.FromSeconds(60)));
+        Assert.Equal((4, 4), tracker.Recent(start.AddSeconds(92), TimeSpan.FromSeconds(120)));
+
+        tracker.Reset();
+        Assert.Equal((0, 0), tracker.Recent(start.AddSeconds(92), TimeSpan.FromSeconds(120)));
+    }
 }

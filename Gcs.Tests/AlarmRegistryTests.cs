@@ -52,6 +52,27 @@ public sealed class AlarmRegistryTests
     }
 
     [Fact]
+    public void A_New_Reading_Keeps_The_Acknowledgement_And_Adds_No_History()
+    {
+        var registry = new AlarmRegistry();
+        var changes = new List<AlarmChange>();
+        registry.Raise("limit.container.voltage", AlarmSeverity.Warning, "VOLTAGE", "Outside 3.5 to 4.3", T0, "3.4 V");
+        registry.Acknowledge("limit.container.voltage", T0.AddSeconds(1));
+        int history = registry.History.Count;
+        registry.Changed += (_, change) => changes.Add(change);
+
+        registry.Raise("limit.container.voltage", AlarmSeverity.Warning, "VOLTAGE", "Outside 3.5 to 4.3", T0.AddSeconds(2), "3.2 V");
+        registry.Raise("limit.container.voltage", AlarmSeverity.Warning, "VOLTAGE", "Outside 3.5 to 4.3", T0.AddSeconds(3), "3.2 V");
+
+        Alarm active = Assert.Single(registry.Active);
+        Assert.True(active.Acknowledged);
+        Assert.Equal("3.2 V", active.Reading);
+        Assert.Equal(T0, active.RaisedAt);
+        Assert.Equal(history, registry.History.Count);
+        Assert.Equal(AlarmChangeKind.Refreshed, Assert.Single(changes).Kind);
+    }
+
+    [Fact]
     public void Clear_Removes_The_Alarm_And_Keeps_History()
     {
         var registry = new AlarmRegistry();

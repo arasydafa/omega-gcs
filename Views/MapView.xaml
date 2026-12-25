@@ -111,6 +111,9 @@
             <ToggleButton x:Name="ShowRoute" Content="Route" Style="{StaticResource Toggle.Toolbar}" Padding="10,2" Margin="0,0,14,0" VerticalAlignment="Center"
                           AutomationProperties.Name="Show the reference route tools" />
 
+            <ToggleButton x:Name="ShowStation" Content="Station" Style="{StaticResource Toggle.Toolbar}" Padding="10,2" Margin="0,0,10,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="Show the station position tools" />
+
             <!-- One line for the ground station: location state, position, distance. -->
             <TextBlock Text="{Binding LocationStatus}" VerticalAlignment="Center" Margin="0,0,10,0">
                 <TextBlock.Style>
@@ -124,18 +127,23 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0"
                         Visibility="{Binding LocationOk, Converter={StaticResource MapTilerVisibility}}">
                 <TextBlock Text="GCS" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBlock Text="{Binding GcsLatitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                <TextBlock Text="{Binding GcsLongitudeText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                        Visibility="{Binding HasDistance, Converter={StaticResource MapTilerVisibility}}">
                 <TextBlock Text="Distance" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <TextBlock Text="{Binding DistanceText}" Style="{StaticResource Text.MonoValue}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding DistanceUnit}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                <TextBlock Text="{Binding DistanceNote}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="8,0,0,0" />
             </StackPanel>
         </WrapPanel>
 
-        <WrapPanel Grid.Row="1" Margin="0,0,0,4">
+        <StackPanel Grid.Row="1">
+        <WrapPanel Margin="0,0,0,4">
             <WrapPanel.Style>
                 <Style TargetType="WrapPanel">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -159,6 +167,17 @@
                     Padding="8,2" Margin="0,0,12,0" AutomationProperties.Name="Clear the reference route" />
             <TextBlock Text="{Binding RouteError}" Foreground="{StaticResource Brush.Danger}" VerticalAlignment="Center" />
         </WrapPanel>
+        <WrapPanel Margin="0,0,0,4"
+                   Visibility="{Binding IsChecked, ElementName=ShowStation, Converter={StaticResource MapTilerVisibility}}">
+            <TextBlock Text="Station position:" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <Button Content="Pick on map" Command="{Binding PickStationCommand}" Style="{StaticResource Button.Toolbar}" />
+            <Button Content="Use vehicle position" Command="{Binding UseVehicleAsStationCommand}" Style="{StaticResource Button.Toolbar}"
+                    ToolTip="While the vehicle is still on the ground next to you" />
+            <Button Content="Use Windows location" Command="{Binding UseWindowsStationCommand}" Style="{StaticResource Button.Toolbar}" />
+            <TextBlock Text="Click the map to place the station." Style="{StaticResource Text.Muted}" VerticalAlignment="Center"
+                       Visibility="{Binding IsStationPicking, Converter={StaticResource MapTilerVisibility}}" />
+        </WrapPanel>
+        </StackPanel>
 
             <!-- The map itself; MapView.xaml.cs hands it to GMapHost on Loaded. The
                  trail polyline floats above it and is projected point-by-point by the
