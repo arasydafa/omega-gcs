@@ -972,8 +972,8 @@
                                             Padding="6,3"
                                             Margin="0,0,5,0"
                                             ToolTip="{Binding Evidence}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding StatusText}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding StatusText}" Margin="0,0,6,0" VerticalAlignment="Center">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
                                                         <Setter Property="FontSize" Value="19" />
