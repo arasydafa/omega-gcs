@@ -189,7 +189,7 @@
                                HorizontalAlignment="Center"
                                Margin="0,8,0,0"
                                Foreground="#8A97B0"
-                               FontSize="12"
+                               FontSize="19"
                                FontWeight="SemiBold" />
                     <TextBlock Text="Start a stream from the CAMERA card in the left rail."
                                HorizontalAlignment="Center"
@@ -198,7 +198,7 @@
                                MaxWidth="248"
                                Margin="0,4,0,0"
                                Foreground="#5F6C86"
-                               FontSize="12" />
+                               FontSize="19" />
                 </StackPanel>
             </Grid>
 
@@ -216,21 +216,21 @@
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Text.Mono}"
-                                   FontSize="12"
+                                   FontSize="19"
                                    Text="{Binding Resolution}" />
                         <TextBlock Style="{StaticResource Text.Mono}"
-                                   FontSize="12"
+                                   FontSize="19"
                                    Foreground="{StaticResource Brush.Muted}"
                                    Text="  ·  " />
                         <TextBlock Style="{StaticResource Text.Mono}"
-                                   FontSize="12"
+                                   FontSize="19"
                                    Foreground="{StaticResource Brush.Muted}"
                                    Text="{Binding FrameCount, StringFormat={}{0} frames}" />
                     </StackPanel>
 
                     <TextBlock Grid.Column="1"
                                Style="{StaticResource Text.Mono}"
-                               FontSize="12"
+                               FontSize="19"
                                Foreground="{StaticResource Brush.Muted}"
                                Text="{Binding ActiveUrl}"
                                ToolTip="{Binding ActiveUrl}"
@@ -253,7 +253,7 @@
 
             <TextBlock Grid.Row="3"
                        Text="{Binding SnapshotStatus}"
-                       FontSize="10"
+                       FontSize="19"
                        Margin="12,0,12,7"
                        TextTrimming="CharacterEllipsis">
                 <TextBlock.Style>

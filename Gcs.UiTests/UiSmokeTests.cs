@@ -1,6 +1,8 @@
 using System.IO;
 using Gcs.Core.Parsing;
 using Gcs.Core.Profile;
+using Gcs.Core.Storage;
+using System.Windows.Media;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -119,17 +121,52 @@ public sealed class UiSmokeTests
                 viewModel.Cmd.SubmitCommand.Execute(null);
             }
 
+            foreach (string line in new[] { "CMD,1000,CX,ON", "CMD,1000,SIM,ENABLE" })
+            {
+                services.Commands.RecordSent(line[9..], line, 1, 0, DateTimeOffset.UtcNow);
+            }
+
+            services.Alarms.Raise("shot", Gcs.Core.Health.AlarmSeverity.Danger,
+                "LIMIT · pocketqube VOLTAGE", "Outside 3.5 to 4.3");
+            Pump(TimeSpan.FromMilliseconds(200));
+
+            Capture(new SessionsView { DataContext = viewModel.Sessions }, "sessions", 1366, 900);
+            viewModel.Settings.LinkKind = Gcs.Transport.Links.LinkOptions.UdpKind;
+            Capture(new SettingsView { DataContext = viewModel.Settings }, "settings", 900, 1800);
+            Capture(new EventsView { DataContext = viewModel.Events }, "events", 1366, 700);
+            Capture(new CsvContainerView { DataContext = viewModel.CsvContainer }, "csv", 1366, 700);
+
             var shell = new MainWindow();
             var content = (FrameworkElement)shell.Content;
             shell.Content = null;
             content.DataContext = viewModel;
             content.Resources.MergedDictionaries.Add(shell.Resources);
             foreach ((string name, int width, int height) in
-                     new[] { ("window-laptop", 1366, 720), ("window-minimum", 1024, 720) })
+                     new[] { ("window-full", 1920, 1032), ("window-laptop", 1366, 720), ("window-minimum", 1024, 720) })
             {
-                viewModel.SetViewport(width);
+                viewModel.SetViewport(width, height);
                 Capture(content, name, width, height);
             }
+
+            // Analyze is not scaled down, so its text stays 14 pt on a low window.
+            viewModel.SetViewport(1366, 720);
+            viewModel.ShowAnalyzeCommand.Execute(null);
+            Assert.Equal(1, viewModel.UiScale);
+            Capture(content, "analyze-first", 1366, 720);
+            FindDescendant<TabControl>(content)!.SelectedIndex = 2;
+            Capture(content, "window-streams-laptop", 1366, 720);
+            viewModel.ShowOperateCommand.Execute(null);
+            Assert.True(viewModel.UiScale < 1);
+
+            // The editor opened on the stream pack shows its streams and keeps them.
+            viewModel.ProfileManager.SelectedEntry = viewModel.ProfileManager.Entries
+                .First(entry => entry.Profile?.Streams.Count == 2);
+            Pump(TimeSpan.FromMilliseconds(200));
+            Assert.True(viewModel.ProfileManager.HasStreams);
+            Assert.Contains("\"pocketqube\"", viewModel.ProfileManager.StreamsJson);
+            viewModel.ProfileManager.ValidateDraftCommand.Execute(null);
+            Assert.Equal("Profile is valid.", viewModel.ProfileManager.Status);
+            Capture(new ProfileManagerView { DataContext = viewModel.ProfileManager }, "profile-editor", 900, 1500);
 
             Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-tall", 1366, 3400);
 
@@ -170,6 +207,18 @@ public sealed class UiSmokeTests
     /// Shows a view in a real window and, when OMEGAGCS_SCREENSHOTS names a folder,
     /// saves what it drew, so layouts can be looked at without a desktop session.
     /// </summary>
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if ((child as T ?? FindDescendant<T>(child)) is { } found)
+                return found;
+        }
+
+        return null;
+    }
+
     private static void Capture(FrameworkElement view, string name, int width, int height)
     {
         var host = new Border { Width = width, Height = height, Child = view };
@@ -235,7 +284,7 @@ public sealed class UiSmokeTests
         Assert.True(view.ActualWidth > 0, $"{view.GetType().Name} did not measure.");
     }
 
-    private sealed class NoDialogs : IAppDialogs
+    internal sealed class NoDialogs : IAppDialogs
     {
         public bool Confirm(string message, string title) => true;
 

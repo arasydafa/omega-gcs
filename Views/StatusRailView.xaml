@@ -113,7 +113,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Flight" Style="{StaticResource Text.Label}"
-                               VerticalAlignment="Center" FontSize="16" />
+                               VerticalAlignment="Center" FontSize="19" />
                     <Border Grid.Column="1" CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
                         <Border.Style>
                             <Style TargetType="Border">
@@ -173,7 +173,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Simulation" Style="{StaticResource Text.Label}"
-                               VerticalAlignment="Center" FontSize="16" />
+                               VerticalAlignment="Center" FontSize="19" />
                     <Border Grid.Column="1" CornerRadius="{StaticResource Radius.Sm}" Padding="16,5" MinWidth="86">
                         <Border.Style>
                             <Style TargetType="Border">
@@ -249,7 +249,7 @@
                         <Border Grid.Column="1" Style="{StaticResource Border.Chip}" Margin="8,0,0,0">
                             <TextBlock Text="{Binding Simulation.CsvPath}"
                                        Style="{StaticResource Text.Mono}"
-                                       FontSize="12"
+                                       FontSize="19"
                                        TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding Simulation.CsvPath}" />
                         </Border>
@@ -307,7 +307,7 @@
 
                     <TextBlock Text="Stream URL" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
                     <TextBox Style="{StaticResource TextBox.Mono}"
-                             FontSize="12"
+                             FontSize="19"
                              CaretBrush="{StaticResource Brush.Navy}"
                              AutomationProperties.Name="Camera stream URL"
                              ToolTip="MJPEG stream, e.g. http://192.168.4.1:81/stream"
@@ -329,7 +329,7 @@
                                         <Setter Property="Text" Value="Show panel" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding Camera.IsVisible}" Value="True">
-                                                <Setter Property="Text" Value="Hide panel" />
+                                                <Setter Property="Text" Value="Hide" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

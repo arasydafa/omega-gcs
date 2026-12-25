@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Geo;
 using Gcs.Core.Health;
+using Gcs.Core.Navigation;
 using Gcs.Core.Models;
 using Gcs.Core.Profile;
 using Gcs.Core.Units;
@@ -29,6 +30,10 @@ public sealed partial class FlightDataViewModel : ObservableObject
     private readonly GcsAppServices _services;
     private readonly HashSet<string> _activeLimitAlarmKeys = new(StringComparer.Ordinal);
     private double _maxAltitude;
+    private readonly VerticalRate _rate = new();
+
+    [ObservableProperty]
+    private string verticalRateText = string.Empty;
     private double _altitude;
     private double _temperature;
     private double _gpsAltitude = double.NaN;
@@ -183,12 +188,16 @@ public sealed partial class FlightDataViewModel : ObservableObject
     private void OnStreamFrame(object? sender, TelemetryPacket packet)
     {
         // The primary stream is handled with the rest of its frame.
-        if (packet.IsPrimary || !packet.SuppliesPosition)
+        if (packet.IsPrimary)
             return;
 
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
         {
-            ShowPosition(packet);
+            if (packet.SuppliesPosition)
+                ShowPosition(packet);
+
+            if (packet.Origin == TelemetryOrigin.Link)
+                PublishLimitAlarms(FieldLimits.Evaluate(_services.Profile.Limits, packet), packet.Stream);
         });
     }
 
@@ -220,6 +229,14 @@ public sealed partial class FlightDataViewModel : ObservableObject
                 ? Units.FormatTemperature(_temperature, _services.UnitSystem) : "—";
             AltitudeValue = packet.Has(FieldRoles.Altitude)
                 ? Units.FormatAltitude(_altitude, _services.UnitSystem) : "—";
+
+            double? rate = packet.Has(FieldRoles.Altitude)
+                ? _rate.Add(container.MissionTime, container.Altitude)
+                : null;
+            VerticalRateText = rate is { } metres
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"{Units.Altitude(metres, _services.UnitSystem):+0.0;-0.0;0.0} {Units.AltitudeUnit(_services.UnitSystem)}/s")
+                : string.Empty;
 
             if (packet.Has(FieldRoles.Altitude) && _altitude > _maxAltitude)
             {
@@ -286,20 +303,28 @@ public sealed partial class FlightDataViewModel : ObservableObject
         IReadOnlyList<LimitAlarm> alarms =
             FieldLimits.Evaluate(_services.Profile.Limits, packet);
 
-        AltitudeSeverity = SeverityOf(alarms, "container", "altitude");
-        VoltageSeverity = SeverityOf(alarms, "container", "voltage");
-        TemperatureSeverity = SeverityOf(alarms, "container", "temperature");
-        ContainerPacketCountSeverity = SeverityOf(alarms, "container", "packetCount");
-        GpsLatitudeSeverity = SeverityOf(alarms, "container", "latitude");
-        GpsLongitudeSeverity = SeverityOf(alarms, "container", "longitude");
-        GpsAltitudeSeverity = SeverityOf(alarms, "container", "gpsAltitude");
-        GpsSatellitesSeverity = SeverityOf(alarms, "container", "gpsSatellites");
+        // A stream names its own columns, so a readout finds its limit through the role.
+        StreamDefinition? stream = _services.Profile.Streams.FirstOrDefault(s => s.Name == packet.Stream);
+        string Severity(string field, string role)
+            => stream is null
+                ? SeverityOf(alarms, "container", field)
+                : SeverityOf(alarms, stream.Name,
+                    stream.Fields.FirstOrDefault(column => column.Role == role)?.Name ?? string.Empty);
+
+        AltitudeSeverity = Severity("altitude", FieldRoles.Altitude);
+        VoltageSeverity = Severity("voltage", FieldRoles.Voltage);
+        TemperatureSeverity = Severity("temperature", FieldRoles.Temperature);
+        ContainerPacketCountSeverity = Severity("packetCount", FieldRoles.PacketCount);
+        GpsLatitudeSeverity = Severity("latitude", FieldRoles.Latitude);
+        GpsLongitudeSeverity = Severity("longitude", FieldRoles.Longitude);
+        GpsAltitudeSeverity = Severity("gpsAltitude", FieldRoles.GpsAltitude);
+        GpsSatellitesSeverity = Severity("gpsSatellites", FieldRoles.Satellites);
 
         foreach (PayloadCardViewModel card in Payloads)
             card.ApplyLimits(alarms);
 
         if (packet.Origin == TelemetryOrigin.Link)
-            PublishLimitAlarms(alarms);
+            PublishLimitAlarms(alarms, packet.Stream);
     }
 
     /// <summary>
@@ -307,7 +332,7 @@ public sealed partial class FlightDataViewModel : ObservableObject
     /// from every workspace, not only as a coloured tile on Operate. Replay frames keep
     /// their colours but never raise live alarms.
     /// </summary>
-    private void PublishLimitAlarms(IReadOnlyList<LimitAlarm> alarms)
+    private void PublishLimitAlarms(IReadOnlyList<LimitAlarm> alarms, string? stream)
     {
         var current = new HashSet<string>(StringComparer.Ordinal);
 
@@ -329,10 +354,18 @@ public sealed partial class FlightDataViewModel : ObservableObject
                 $"Outside {range}");
         }
 
-        foreach (string stale in _activeLimitAlarmKeys.Except(current))
-            _services.Alarms.Clear(stale);
+        // One stream's frame says nothing about another stream's alarms.
+        string prefix = stream is null ? "limit." : $"limit.{stream}.";
+        string[] cleared = _activeLimitAlarmKeys
+            .Where(key => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !current.Contains(key))
+            .ToArray();
 
-        _activeLimitAlarmKeys.Clear();
+        foreach (string stale in cleared)
+        {
+            _services.Alarms.Clear(stale);
+            _activeLimitAlarmKeys.Remove(stale);
+        }
+
         _activeLimitAlarmKeys.UnionWith(current);
     }
 

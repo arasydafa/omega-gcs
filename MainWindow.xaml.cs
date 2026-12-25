@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     {
         _dark = dark;
         InitializeComponent();
-        Loaded += (_, _) => ApplyViewport(ActualWidth);
+        Loaded += (_, _) => ApplyViewport(ActualWidth, ActualHeight);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -49,11 +49,11 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e) => ApplyViewport(e.NewSize.Width);
+    private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e) => ApplyViewport(e.NewSize.Width, e.NewSize.Height);
 
-    private void ApplyViewport(double width)
+    private void ApplyViewport(double width, double height)
     {
         if (DataContext is MainViewModel viewModel)
-            viewModel.SetViewport(width);
+            viewModel.SetViewport(width, height);
     }
 }

@@ -11,6 +11,7 @@ using Gcs.Core.Storage;
 using Gcs.Logging;
 using Gcs.Transport.Links;
 using Omega_Ground_Control_Station.Services;
+using Omega_Ground_Control_Station.ViewModels;
 
 namespace Gcs.UiTests;
 
@@ -97,6 +98,50 @@ public sealed class MissionPackEndToEndTests : IDisposable
         Assert.Equal(37.2, point.Latitude);
         Assert.Equal(-80.4, point.Longitude);
         AssertReplays(session, frames: 2, primary: 1);
+    }
+
+    [Fact]
+    public void A_Flight_Session_Moves_The_Csv_Logs_Into_Its_Folder_And_Back()
+    {
+        Load("cansat-2027.json");
+        Assert.True(_services.ConnectLink());
+        Assert.True(SpinWait.SpinUntil(() => _services.LinkConnected, TimeSpan.FromSeconds(10)));
+        _vehicle = _listener.AcceptTcpClient();
+        Assert.True(_services.CsvLogger.Start(CsvLogKind.Container));
+
+        // The same calls Start flight and End flight make.
+        SessionsViewModel sessions = new MainViewModel(_services, new UiSmokeTests.NoDialogs()).Sessions;
+        Assert.True(sessions.StartSession(), sessions.Error);
+        string flight = _services.CsvLogger.Options.Directory;
+        Assert.EndsWith(FlightCsvExport.FolderName, flight);
+        SendContainer(1);
+
+        sessions.StopSession();
+        Assert.Equal(GcsDataPaths.LogDataDirectory, _services.CsvLogger.Options.Directory);
+        SendContainer(2);
+
+        string[] rows = ReadShared(Directory.GetFiles(flight, "Flight_*C.csv").Single());
+        Assert.Equal(2, rows.Length);
+        Assert.Contains("1000C,1.0,", rows[1]);
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+
+        void SendContainer(int count)
+        {
+            int before = 0;
+            void Count(object? sender, TelemetryPacket packet) => Interlocked.Increment(ref before);
+            _services.StreamFrameAccepted += Count;
+            _vehicle!.GetStream().Write(Encoding.ASCII.GetBytes(
+                $"1000C,{count}.0,{count},2,F,101.5,100100,25.1,7.4,120,0x0,ASCENT,CXON\r\n"));
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref before) == 1, TimeSpan.FromSeconds(10)));
+            _services.StreamFrameAccepted -= Count;
+        }
+
+        static string[] ReadShared(string path)
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(file);
+            return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        }
     }
 
     [Fact]
