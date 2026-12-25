@@ -74,6 +74,72 @@ public class TelemetryLinkTests
     }
 
     [Fact]
+    public async Task Tcp_Link_Drops_An_Oversized_Line_And_Stays_Up()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        using var link = new TcpTelemetryLink("127.0.0.1", port, TimeSpan.FromSeconds(5));
+        var lines = new List<string>();
+        link.LineReceived += (_, line) =>
+        {
+            lock (lines)
+                lines.Add(line);
+        };
+        Assert.True(link.Open(), link.LastError);
+
+        using var server = await listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        byte[] sent = Encoding.ASCII.GetBytes("A\r\nB\rC\n" + new string('x', 40_000) + "\nGOOD\n");
+        await server.GetStream().WriteAsync(sent);
+
+        await WaitUntilAsync(() =>
+        {
+            lock (lines)
+                return lines.Count >= 5;
+        });
+        lock (lines)
+        {
+            Assert.Equal(new[] { "A", "B", "C", "<oversized line dropped>", "GOOD" }, lines);
+        }
+
+        Assert.True(link.IsConnected);
+        listener.Stop();
+    }
+
+    [Fact]
+    public async Task Udp_Link_Ignores_Senders_Outside_The_Allowed_Address()
+    {
+        using var strict = new UdpTelemetryLink(0, allowedSender: "10.255.255.1");
+        using var local = new UdpTelemetryLink(0, allowedSender: "127.0.0.1");
+        var fromStrict = new List<string>();
+        var fromLocal = new List<string>();
+        strict.LineReceived += (_, line) => { lock (fromStrict) fromStrict.Add(line); };
+        local.LineReceived += (_, line) => { lock (fromLocal) fromLocal.Add(line); };
+        Assert.True(strict.Open(), strict.LastError);
+        Assert.True(local.Open(), local.LastError);
+
+        using var sender = new UdpClient();
+        byte[] frame = Encoding.ASCII.GetBytes("FRAME");
+        await sender.SendAsync(frame, frame.Length, "127.0.0.1", strict.BoundPort);
+        await sender.SendAsync(frame, frame.Length, "127.0.0.1", local.BoundPort);
+
+        await WaitUntilAsync(() => { lock (fromLocal) return fromLocal.Count == 1; });
+        await Task.Delay(200);
+        lock (fromStrict)
+            Assert.Empty(fromStrict);
+    }
+
+    [Fact]
+    public void Udp_Link_Refuses_An_Unreadable_Sender_Filter()
+    {
+        using var link = new UdpTelemetryLink(0, allowedSender: "the radio");
+
+        Assert.False(link.Open());
+        Assert.Contains("not an IP address", link.LastError);
+    }
+
+    [Fact]
     public void Tcp_Link_To_A_Closed_Port_Fails_Softly()
     {
         var probe = new TcpListener(IPAddress.Loopback, 0);
