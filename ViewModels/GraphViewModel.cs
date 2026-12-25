@@ -139,7 +139,7 @@ public sealed partial class GraphViewModel : ObservableObject, IDisposable
         _altitudeChip = new LegendChip("Altitude", Units.AltitudeUnit(units), "Icon.Box", "#FF9933", "000.0");
         _temperatureChip = new LegendChip("Temperature", Units.TemperatureUnit(units), "Icon.Box", "#FF9933", "00.0");
         _voltageChip = new LegendChip("Voltage", "Volt", "Icon.Box", "#FF9933", "0.00");
-        _gpsChip = new LegendChip("GPS Altitude", Units.AltitudeUnit(units), "Icon.Gps", "#34A853", "000.0");
+        _gpsChip = new LegendChip("GPS Altitude", Units.AltitudeUnit(units), "Icon.Gps", "#34A853", _services.Profile.Streams.Count > 0 ? "—" : "000.0");
 
         // Series, payload buffers and payload legend chips follow the mission profile
         // and are rebuilt in place when the operator swaps the profile live.
