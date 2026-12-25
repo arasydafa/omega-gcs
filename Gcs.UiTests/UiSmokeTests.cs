@@ -77,6 +77,9 @@ public sealed class UiSmokeTests
             AssertView(new SettingsView { DataContext = viewModel.Settings });
             AssertView(new ProfileManagerView { DataContext = viewModel.ProfileManager });
 
+            // The reference profile at laptop size, to compare the pack layouts with.
+            Capture(new OperateView { DataContext = viewModel }, "operate-laptop-reference", 1366, 660);
+
             // The shipped CanSat pack, installed next to the app, drawn with a frame in it.
             var loader = new ProfileLoader();
             MissionProfile? pack = loader.FromJson(File.ReadAllText(
@@ -99,6 +102,8 @@ public sealed class UiSmokeTests
 
             StreamCard container = viewModel.Streams.Streams[0];
             Assert.Equal(100.5, container.Charts.Single(chart => chart.Title == "ALTITUDE (m)").Points[0].Y);
+
+            Assert.Equal("37.2000", viewModel.FlightData.GpsLatitude); // from the second stream
 
             Capture(new StreamsView { DataContext = viewModel.Streams }, "streams", 1920, 1080);
             Capture(new StreamsView { DataContext = viewModel.Streams }, "streams-laptop", 1366, 768);

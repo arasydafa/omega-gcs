@@ -39,6 +39,7 @@ public sealed partial class FlightDataViewModel : ObservableObject
         _services = services;
         State = state;
         _services.FrameAccepted += OnFrameAccepted;
+        _services.StreamFrameAccepted += OnStreamFrame;
         _services.ProfileChanged += OnProfileChanged;
         _services.UnitsChanged += OnUnitsChanged;
 
@@ -179,6 +180,32 @@ public sealed partial class FlightDataViewModel : ObservableObject
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Apply(packet));
     }
 
+    private void OnStreamFrame(object? sender, TelemetryPacket packet)
+    {
+        // The primary stream is handled with the rest of its frame.
+        if (packet.IsPrimary || !packet.SuppliesPosition)
+            return;
+
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            _gpsAltitude = packet.Container.GpsAltitude;
+            ShowPosition(packet);
+        });
+    }
+
+    /// <summary>The GPS card, from whichever stream reports the position.</summary>
+    private void ShowPosition(TelemetryPacket packet)
+    {
+        ContainerTelemetry container = packet.Container;
+        bool hasFix = GeoDistance.HasFix(container.Latitude, container.Longitude);
+        GpsLatitude = hasFix ? F(container.Latitude, "0.0000") : "—";
+        GpsLongitude = hasFix ? F(container.Longitude, "000.0000") : "—";
+        GpsTime = container.GpsTime;
+        GpsAltitude = packet.Has(FieldRoles.GpsAltitude)
+            ? Units.FormatAltitude(container.GpsAltitude, _services.UnitSystem) : "—";
+        GpsSatellites = packet.Has(FieldRoles.Satellites) ? F(container.GpsSatellites, "00") : "—";
+    }
+
     private void Apply(TelemetryPacket packet)
     {
         if (packet.Container is { } container)
@@ -201,13 +228,9 @@ public sealed partial class FlightDataViewModel : ObservableObject
                 AltitudeMaxValue = Units.FormatAltitude(_maxAltitude, _services.UnitSystem);
             }
 
-            bool hasFix = GeoDistance.HasFix(container.Latitude, container.Longitude);
-            GpsLatitude = hasFix ? F(container.Latitude, "0.0000") : "—";
-            GpsLongitude = hasFix ? F(container.Longitude, "000.0000") : "—";
-            GpsTime = container.GpsTime;
-            GpsAltitude = packet.Has(FieldRoles.GpsAltitude)
-                ? Units.FormatAltitude(_gpsAltitude, _services.UnitSystem) : "—";
-            GpsSatellites = packet.Has(FieldRoles.Satellites) ? F(container.GpsSatellites, "00") : "—";
+            // When another stream reports position, this frame must not blank it.
+            if (packet.SuppliesPosition || _services.Profile.PositionStream() is null)
+                ShowPosition(packet);
 
             ApplyReleased(Payloads, 0, container.Sp1Released);
             ApplyReleased(Payloads, 1, container.Sp2Released);

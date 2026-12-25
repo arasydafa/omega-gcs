@@ -23,10 +23,10 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <!-- Fixed strip: palette row (~78) + the CMD/serial cards, which keep the
-                 same 270 they had before the palette existed. -->
-            <RowDefinition Height="348" />
+            <RowDefinition Height="1.7*" />
+            <!-- Command strip: 348 on a tall screen. On a laptop it gives height back to the
+                 map, which would otherwise be squeezed to a line. -->
+            <RowDefinition Height="*" MinHeight="250" MaxHeight="348" />
         </Grid.RowDefinitions>
 
         <!-- Ground track: map with trail, markers, zoom and layer controls. -->
