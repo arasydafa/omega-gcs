@@ -58,6 +58,7 @@ public sealed class ReadoutsTests
         {
             RawLine = string.Empty,
             RawFields = System.Array.Empty<string>(),
+            Container = new ContainerTelemetry(),
             Stream = "main",
         };
 
