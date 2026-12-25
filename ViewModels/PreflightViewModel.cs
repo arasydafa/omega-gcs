@@ -1,3 +1,5 @@
+using Gcs.Core.Profile;
+using Gcs.Core.Health;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
@@ -232,21 +234,28 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
             ? $"Live · last frame {age!.Value.TotalSeconds:0.0} s ago"
             : link ? "No live frame in the last 3 s" : "Waiting for the link");
 
-        // A vehicle that reports no position cannot be asked for a GPS fix.
-        bool usesPosition = _services.Profile.PrimaryReports(FieldRoles.Latitude, "latitude");
-        bool usesSatellites = _services.Profile.PrimaryReports(FieldRoles.Satellites, "gpsSatellites");
-        ContainerTelemetry? container = _services.LastLivePacket?.Container;
-        bool gps = !usesPosition
-            || (data
-                && container is not null
-                && GeoDistance.HasFix(container.Latitude, container.Longitude)
-                && (!usesSatellites || container.GpsSatellites >= MinimumSatellites));
-        GpsCheck.Set(gps ? "ok" : "bad", !usesPosition
-            ? "Not reported by this mission's primary source"
-            : container is null
-                ? "No GPS frame yet"
-                : $"{container.GpsSatellites} satellites"
-                  + (GeoDistance.HasFix(container.Latitude, container.Longitude) ? " · fix" : " · no fix"));
+        MissionProfile profile = _services.Profile;
+        string? positionStream = profile.PositionStream();
+        StreamDefinition? declared = profile.Streams.FirstOrDefault(stream => stream.Name == positionStream);
+        TelemetryPacket? position = _services.LastPositionPacket;
+        ContainerTelemetry? fix = position?.Container;
+
+        GpsVerdict gpsVerdict = GpsReadiness.Evaluate(
+            new GpsInput(
+                MissionHasPosition: profile.Streams.Count > 0
+                    ? declared is not null
+                    : profile.PrimaryReports(FieldRoles.Latitude, "latitude"),
+                Source: positionStream,
+                SourceIsPrimary: declared is null || declared == profile.Streams[0],
+                Age: link ? _services.LastPositionAge : null,
+                HasFix: fix is not null && GeoDistance.HasFix(fix.Latitude, fix.Longitude),
+                ReportsSatellites: declared is null
+                    ? profile.PrimaryReports(FieldRoles.Satellites, "gpsSatellites")
+                    : declared.Fields.Any(field => field.Role == FieldRoles.Satellites),
+                Satellites: fix?.GpsSatellites ?? 0),
+            MinimumSatellites);
+        GpsCheck.Set(gpsVerdict.State, gpsVerdict.Detail);
+        bool gps = gpsVerdict.State != "bad";
 
         // Each declared source by itself: the vehicle can be heard while a second is silent.
         var sources = _services.Profile.Streams
@@ -321,7 +330,7 @@ public sealed partial class PreflightViewModel : ObservableObject, IDisposable
     {
         foreach (PreflightCheckViewModel check in Checks)
         {
-            if (check.Required && check.State != "ok")
+            if (check.Required && check.State == "bad")
                 return $"{check.Label} — {check.Detail}";
         }
 

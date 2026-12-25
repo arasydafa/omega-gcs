@@ -251,6 +251,14 @@ public sealed class GcsAppServices : IDisposable
     /// </summary>
     public event EventHandler<TelemetryPacket>? StreamFrameAccepted;
 
+    /// <summary>The last live frame of whichever source reports position.</summary>
+    public TelemetryPacket? LastPositionPacket { get; private set; }
+
+    private DateTimeOffset _lastPositionAt;
+
+    public TimeSpan? LastPositionAge
+        => LastPositionPacket is null ? null : DateTimeOffset.UtcNow - _lastPositionAt;
+
     /// <summary>Time since the last live frame of a stream; null when never heard.</summary>
     public TimeSpan? StreamAge(string stream)
         => _streamSeen.TryGetValue(stream, out DateTimeOffset at) ? DateTimeOffset.UtcNow - at : null;
@@ -381,6 +389,7 @@ public sealed class GcsAppServices : IDisposable
             _parser = CreateParser(Settings, profile);
             Sequence.Reset();
             _streamSeen.Clear();
+            LastPositionPacket = null;
 
             // CSV logger: one payload log per payload block, so the count change
             // forces a rotation onto files that match the new profile.
@@ -937,6 +946,12 @@ public sealed class GcsAppServices : IDisposable
 
                 if (packet.Stream is { } source)
                     _streamSeen[source] = now;
+
+                if (packet.SuppliesPosition)
+                {
+                    LastPositionPacket = packet;
+                    _lastPositionAt = now;
+                }
 
                 if (packet.IsPrimary)
                 {
