@@ -24,6 +24,9 @@
          workspace content. Three workspaces driven by MainViewModel.Workspace:
          OPERATE (map + telemetry + CMD), ANALYZE (graphs + CSV), CONFIG (settings). -->
     <DockPanel>
+        <DockPanel.LayoutTransform>
+            <ScaleTransform ScaleX="{Binding UiScale}" ScaleY="{Binding UiScale}" />
+        </DockPanel.LayoutTransform>
         <views:TopBarView DockPanel.Dock="Top" />
 
         <!-- Station-wide alarm banner + history: link health, profile limits and

@@ -108,20 +108,9 @@
                                         <StackPanel>
                                             <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Label}"
                                                        FontSize="19" />
-                                            <TextBlock Text="{Binding Detail}" FontSize="19" MaxWidth="150"
-                                                       TextTrimming="CharacterEllipsis">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Muted}">
-                                                        <Style.Triggers>
-                                                            <!-- The tooltip keeps the detail on a low window. -->
-                                                            <DataTrigger Binding="{Binding DataContext.IsShort, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                         Value="True">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Muted}"
+                                                       FontSize="19" MaxWidth="150"
+                                                       TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Border>
                                 </DataTemplate>

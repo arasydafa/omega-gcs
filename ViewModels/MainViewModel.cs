@@ -141,9 +141,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _isTelemetryVisible = true;
 
     /// <summary>Narrow chrome: short wordmark instead of the full station name.</summary>
-    /// <summary>True on a low window, where panels drop detail so the map keeps room.</summary>
+    /// <summary>
+    /// The layout needs about 960 units of height at 14 pt text. A shorter window draws
+    /// the whole station smaller instead of squeezing the map out.
+    /// </summary>
     [ObservableProperty]
-    private bool _isShort;
+    private double _uiScale = 1;
 
     [ObservableProperty]
     private bool _isCompact;
@@ -165,7 +168,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public void SetViewport(double width, double height = double.PositiveInfinity)
     {
-        IsShort = height < 900;
+        UiScale = Math.Clamp(height / 960, 0.7, 1);
+        width /= UiScale;
         IsCompact = width < 1320;
         if (!_railPinned)
             IsRailVisible = width >= 1120;
