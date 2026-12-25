@@ -711,7 +711,8 @@ public sealed partial class CmdViewModel : ObservableObject, IDisposable
                 baseline,
                 DateTimeOffset.UtcNow,
                 last?.CmdEcho,
-                last?.Mode);
+                last?.Mode,
+                _services.SecondaryBaselines());
         }
         else
         {

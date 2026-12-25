@@ -259,6 +259,15 @@ public sealed class GcsAppServices : IDisposable
     public TimeSpan? LastPositionAge
         => LastPositionPacket is null ? null : DateTimeOffset.UtcNow - _lastPositionAt;
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TelemetryPacket> _lastStreamPacket = new();
+
+    /// <summary>The last live frame of each second source, as command baselines.</summary>
+    public IReadOnlyDictionary<string, SourceBaseline> SecondaryBaselines()
+        => _lastStreamPacket.ToDictionary(
+            pair => pair.Key,
+            pair => new SourceBaseline(
+                pair.Value.Container.PacketCount, pair.Value.Container.CmdEcho, pair.Value.Container.Mode));
+
     /// <summary>Time since the last live frame of a stream; null when never heard.</summary>
     public TimeSpan? StreamAge(string stream)
         => _streamSeen.TryGetValue(stream, out DateTimeOffset at) ? DateTimeOffset.UtcNow - at : null;
@@ -389,6 +398,7 @@ public sealed class GcsAppServices : IDisposable
             _parser = CreateParser(Settings, profile);
             Sequence.Reset();
             _streamSeen.Clear();
+            _lastStreamPacket.Clear();
             LastPositionPacket = null;
 
             // CSV logger: one payload log per payload block, so the count change
@@ -947,7 +957,14 @@ public sealed class GcsAppServices : IDisposable
                 _silentLink.Progress(now);
 
                 if (packet.Stream is { } source)
+                {
                     _streamSeen[source] = now;
+                    if (!packet.IsPrimary)
+                    {
+                        _lastStreamPacket[source] = packet;
+                        Commands.Observe(packet.Container, now, packet.Has(FieldRoles.PacketCount), source);
+                    }
+                }
 
                 if (packet.SuppliesPosition)
                 {
