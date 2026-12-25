@@ -62,7 +62,7 @@ public sealed class UiSmokeTests
         AddTheme(app, "Themes/OmegaIcons.xaml");
 
         using var services = new GcsAppServices();
-        var viewModel = new MainViewModel(services, new YesDialogs());
+        var viewModel = new MainViewModel(services, new NoDialogs());
 
         try
         {
@@ -242,6 +242,18 @@ public sealed class UiSmokeTests
                 Capture(content, "window-flight-laptop-open", 1366, 720);
                 station.IsChecked = false;
                 readouts.IsChecked = false;
+
+                // A value chosen from the profile appears as a tile and follows the frames.
+                viewModel.Readouts.Choices.Single(choice => choice.Label == "container PRESSURE").IsChosen = true;
+                Frame(61);
+                Assert.Equal("95000", viewModel.Readouts.Tiles.Single(tile => tile.Label == "container PRESSURE").Value);
+                viewModel.Readouts.Choices.Single(choice => choice.Label == "container PRESSURE").IsChosen = false;
+                Assert.Equal(3, viewModel.Readouts.Tiles.Count);
+
+                viewModel.Map.UseVehicleAsStationCommand.Execute(null);
+                Assert.True(viewModel.Map.LocationOk);
+                Assert.Equal(string.Empty, viewModel.Map.DistanceNote);
+                Assert.Equal("0000", viewModel.Map.DistanceText);
                 viewModel.ToggleCommandsCommand.Execute(null);
 
                 viewModel.Preflight.ToggleFlightCommand.Execute(null);
@@ -425,18 +437,6 @@ public sealed class UiSmokeTests
     }
 
     internal sealed class NoDialogs : IAppDialogs
-    {
-        public bool Confirm(string message, string title) => true;
-
-        public string? PickFolder(string title) => null;
-
-        public string? PickCsvFile(string title = "Import CSV File") => null;
-
-        public string? SaveFile(string title, string filter, string defaultFileName) => null;
-    }
-
-    /// <summary>Answers every question with yes, so no message box blocks the test.</summary>
-    private sealed class YesDialogs : IAppDialogs
     {
         public bool Confirm(string message, string title) => true;
 
