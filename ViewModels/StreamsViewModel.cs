@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gcs.Core.Models;
+using Gcs.Core.Navigation;
 using Gcs.Core.Parsing;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
@@ -33,6 +34,11 @@ public sealed class StreamChart
     private const int Capacity = 600;
 
     private readonly ObservableCollection<ObservablePoint> _points = new();
+
+    /// <summary>A chart fed by the station instead of by a frame column.</summary>
+    public StreamChart(string name, string unit) : this(new StreamField { Name = name, Unit = unit }, -1)
+    {
+    }
 
     public StreamChart(StreamField field, int column)
     {
@@ -85,10 +91,11 @@ public sealed partial class StreamCard : ObservableObject
     {
         Name = definition.Name;
         Role = isPrimary ? "PRIMARY" : "SECONDARY";
-        Rows = definition.Fields
+        var rows = definition.Fields
             .OrderBy(column => column.Index)
             .Select(column => new StreamRow(column.Name, column.Unit))
             .ToList();
+        Rows = rows;
 
         // Counters, identifiers and coordinates are read, not plotted; position is on the map.
         Charts = definition.Fields
@@ -98,6 +105,45 @@ public sealed partial class StreamCard : ObservableObject
                 FieldRoles.TeamId or FieldRoles.PacketCount or FieldRoles.Latitude or FieldRoles.Longitude))
             .Select(item => new StreamChart(item.column, item.position))
             .ToList();
+
+        bool Declares(params string[] roles) => roles.All(role => definition.Fields.Any(f => f.Role == role));
+
+        if (!Declares(FieldRoles.AccelX, FieldRoles.AccelY, FieldRoles.AccelZ))
+            return;
+
+        string[] names = Declares(FieldRoles.MagX, FieldRoles.MagY, FieldRoles.MagZ)
+            ? ["ROLL (estimated)", "PITCH (estimated)", "HEADING (estimated)"]
+            : ["ROLL (estimated)", "PITCH (estimated)"];
+        _attitude = names.Select(name => (new StreamRow(name, "deg"), new StreamChart(name, "deg"))).ToList();
+        rows.AddRange(_attitude.Select(item => item.Row));
+        // First, so orientation is not buried under the raw sensor charts.
+        Charts = _attitude.Select(item => item.Chart).Concat(Charts).ToList();
+    }
+
+    private readonly List<(StreamRow Row, StreamChart Chart)> _attitude = new();
+
+    private void ApplyAttitude(TelemetryPacket packet, double seconds)
+    {
+        (double, double, double)? Vector(string x, string y, string z)
+            => packet.Roles.TryGetValue(x, out StreamValue? a) && a.Number is { } i
+                && packet.Roles.TryGetValue(y, out StreamValue? b) && b.Number is { } j
+                && packet.Roles.TryGetValue(z, out StreamValue? c) && c.Number is { } k
+                    ? (i, j, k)
+                    : null;
+
+        AttitudeEstimate? estimate = Vector(FieldRoles.AccelX, FieldRoles.AccelY, FieldRoles.AccelZ) is { } accel
+            ? Attitude.Estimate(accel, Vector(FieldRoles.MagX, FieldRoles.MagY, FieldRoles.MagZ))
+            : null;
+        double?[] values = [estimate?.Roll, estimate?.Pitch, estimate?.Heading];
+
+        for (int i = 0; i < _attitude.Count; i++)
+        {
+            _attitude[i].Row.Value = values[i] is { } shown
+                ? shown.ToString("0.0", CultureInfo.InvariantCulture)
+                : "—";
+            if (values[i] is { } plotted)
+                _attitude[i].Chart.Push(seconds, plotted);
+        }
     }
 
     public IReadOnlyList<StreamChart> Charts { get; }
@@ -135,9 +181,15 @@ public sealed partial class StreamCard : ObservableObject
 
         foreach (StreamChart chart in Charts)
         {
-            if (chart.Column < packet.Values.Count && packet.Values[chart.Column].Number is { } number)
+            if (chart.Column >= 0 && chart.Column < packet.Values.Count
+                && packet.Values[chart.Column].Number is { } number)
+            {
                 chart.Push(seconds, number);
+            }
         }
+
+        if (_attitude.Count > 0)
+            ApplyAttitude(packet, seconds);
 
         Refresh(DateTimeOffset.UtcNow);
     }
