@@ -424,7 +424,11 @@ public sealed class GMapHost : IDisposable
         GMapProvider provider = ProviderFor(layer, _viewModel.UsesMapTiler);
 
         if (!ReferenceEquals(_map.MapProvider, provider))
+        {
             _map.MapProvider = provider;
+            // Loads still running for the old source can leave its tiles behind.
+            _map.ReloadMap();
+        }
     }
 
     /// <summary>MapTiler once the operator has entered a key, otherwise Google as before.</summary>

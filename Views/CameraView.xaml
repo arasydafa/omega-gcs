@@ -48,11 +48,11 @@
     </UserControl.Resources>
 
     <Border Style="{StaticResource Border.Card}"
-            Visibility="{Binding IsVisible}">
+            Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="204" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -150,7 +150,21 @@
             </Border>
 
             <!-- Video stage: dark letterbox, placeholder until the first frame lands. -->
-            <Grid Grid.Row="1" Background="#0A0E17">
+            <Grid Grid.Row="1" Background="#0A0E17" Height="204">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsLive}" Value="False" />
+                                    <Condition Binding="{Binding IsConnecting}" Value="False" />
+                                    <Condition Binding="{Binding IsFaulted}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Image Stretch="Uniform"
                        RenderOptions.BitmapScalingMode="Fant"
                        AutomationProperties.Name="Live camera stream"
@@ -191,7 +205,7 @@
                                Foreground="#8A97B0"
                                FontSize="19"
                                FontWeight="SemiBold" />
-                    <TextBlock Text="Start a stream from the CAMERA card in the left rail."
+                    <TextBlock Text="Start a stream from the Camera section in Setup."
                                HorizontalAlignment="Center"
                                TextAlignment="Center"
                                TextWrapping="Wrap"
@@ -207,6 +221,20 @@
                     Padding="12,7"
                     BorderThickness="0,1,0,0"
                     BorderBrush="{StaticResource Brush.Border}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsLive}" Value="False" />
+                                    <Condition Binding="{Binding IsConnecting}" Value="False" />
+                                    <Condition Binding="{Binding IsFaulted}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

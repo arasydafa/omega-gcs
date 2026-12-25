@@ -166,8 +166,9 @@
                         <TextBlock DockPanel.Dock="Right" Text="{Binding SessionsSummary}"
                                    Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" />
                     </DockPanel>
+                    <TextBlock Text="Search" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
                     <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             Margin="0,6,0,0"
+                             Margin="0,2,0,0"
                              AutomationProperties.Name="Search saved sessions"
                              ToolTip="Filter by session id, time, profile, team, operator, notes, mode or state" />
                 </StackPanel>

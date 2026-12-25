@@ -111,8 +111,9 @@
                         <TextBlock DockPanel.Dock="Right" Text="{Binding EventsSummary}"
                                    Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" />
                     </DockPanel>
+                    <TextBlock Text="Search" Style="{StaticResource Text.Muted}" Margin="0,6,0,0" />
                     <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             Margin="0,6,0,0"
+                             Margin="0,2,0,0"
                              AutomationProperties.Name="Search station events"
                              ToolTip="Filter by message, kind, source or detail" />
                     <CheckBox Content="Warnings and alarms only"

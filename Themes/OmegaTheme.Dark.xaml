@@ -356,6 +356,35 @@
         <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
 
+    <!-- A toolbar button that stays pressed while its panel is open. -->
+    <Style x:Key="Toggle.Toolbar" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Surface2}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+        <Setter Property="FontSize" Value="{StaticResource Size.Sm}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Visual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource Radius.Sm}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{StaticResource Brush.NavyBg}" />
+                <Setter Property="BorderBrush" Value="{StaticResource Brush.Navy}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Primary call-to-action with a shared min width so rows of
          Send / Stop / Connect / Save line up across every screen. -->
     <Style x:Key="Button.Cta" TargetType="Button" BasedOn="{StaticResource Button.Base}">
@@ -991,7 +1020,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <!-- Narrow columns clip the header text without an ellipsis (e.g. "GPS
              Latitude" reads as "GPS"); hover keeps the full name reachable. -->
-        <Setter Property="ToolTip" Value="{Binding Content}" />
+        <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
     </Style>
 
     <Style x:Key="DataGrid.Cell" TargetType="DataGridCell">

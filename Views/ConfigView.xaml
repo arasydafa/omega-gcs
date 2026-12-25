@@ -28,10 +28,6 @@
         <Border Grid.Column="1" Width="1" Margin="0,24"
                 Background="{StaticResource Brush.Border}" />
 
-        <ScrollViewer Grid.Column="2"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-            <views:SettingsView DataContext="{Binding Settings}" />
-        </ScrollViewer>
+        <views:SettingsView Grid.Column="2" DataContext="{Binding Settings}" />
     </Grid>
 </UserControl>
